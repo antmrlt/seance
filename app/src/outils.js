@@ -1,0 +1,72 @@
+// Appels au serveur local et mise en forme des valeurs.
+
+export async function api(methode, chemin, corps) {
+  let r
+  try {
+    r = await fetch(`/api/${chemin}`, {
+      method: methode,
+      headers: { 'X-Seance': '1', ...(corps ? { 'Content-Type': 'application/json' } : {}) },
+      body: corps ? JSON.stringify(corps) : undefined
+    })
+  } catch {
+    throw new Error('Séance ne tourne plus. Relance-la depuis son icône.')
+  }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.erreur ?? 'Erreur inattendue.')
+  return j
+}
+
+const nombre = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d })
+export const taille = (o) => (o >= 1024 ** 3 ? `${nombre(o / 1024 ** 3)} Go` : `${nombre(o / 1024 ** 2, 0)} Mo`)
+export const debit = (o) => (o >= 1024 ** 2 ? `${nombre(o / 1024 ** 2)} Mo/s` : `${nombre(o / 1024, 0)} Ko/s`)
+export const pct = (v) => `${Math.floor(v * 100)} %`
+export const accord = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
+export const entier = (n) => nombre(n, 0)
+
+export function duree(s) {
+  if (!s) return ''
+  if (s < 60) return 'moins d’une minute'
+  const m = Math.round(s / 60)
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
+}
+export const dureeFilm = (minutes) => (minutes ? duree(minutes * 60) : '')
+
+const LANGUES = {
+  English: 'anglais', French: 'français', German: 'allemand', Italian: 'italien', Spanish: 'espagnol', Japanese: 'japonais',
+  Korean: 'coréen', Chinese: 'chinois', Russian: 'russe', Portuguese: 'portugais', Swedish: 'suédois', Danish: 'danois',
+  Norwegian: 'norvégien', Dutch: 'néerlandais', Polish: 'polonais', Hindi: 'hindi', Persian: 'persan', Turkish: 'turc',
+  Arabic: 'arabe', Greek: 'grec', Czech: 'tchèque', Hungarian: 'hongrois', Finnish: 'finnois', Romanian: 'roumain', Hebrew: 'hébreu',
+  Thai: 'thaï', Cantonese: 'cantonais', Mandarin: 'mandarin', 'Portuguese (Brazil)': 'portugais', 'Spanish (Latino)': 'espagnol'
+}
+export const langue = (nom) => LANGUES[nom] ?? (nom ? nom.toLowerCase() : '')
+
+/** Ce qui fait hésiter avant d'ajouter : la langue du film. */
+export function repereLangue(nom) {
+  if (!nom) return ''
+  return nom === 'French' ? 'Film français' : `VO ${langue(nom)}`
+}
+
+const GENRES = {
+  Action: 'action', Adventure: 'aventure', Animation: 'animation', Comedy: 'comédie', Crime: 'policier', Documentary: 'documentaire',
+  Drama: 'drame', Family: 'famille', Fantasy: 'fantastique', History: 'histoire', Horror: 'horreur', Music: 'musique',
+  Mystery: 'mystère', Romance: 'romance', 'Science Fiction': 'science-fiction', Thriller: 'thriller', War: 'guerre', Western: 'western',
+  'TV Movie': 'téléfilm', 'Science-Fiction': 'science-fiction', 'Sci-Fi & Fantasy': 'science-fiction', 'Action & Adventure': 'action',
+  Anime: 'anime', Supernatural: 'surnaturel', Legal: 'judiciaire', Medical: 'médical', Espionage: 'espionnage', Suspense: 'suspense',
+  'Mini-Series': 'mini-série', Children: 'jeunesse', Reality: 'téléréalité', Food: 'cuisine', Sport: 'sport', Sports: 'sport'
+}
+export const genre = (g) => GENRES[g] ?? g?.toLowerCase() ?? ''
+
+/** Les routes du serveur pour ce titre : films/… ou series/… */
+export const chemin = (f) => (f.type === 'serie' ? 'series' : 'films')
+export const saisons = (n) => (n ? accord(n, 'saison', 'saisons') : '')
+
+/** « 1979 · 1 h 47 · drame », ou « 2015 · 5 saisons · drame » pour une série. */
+export const ligneInfos = (f) =>
+  [f.annee, f.type === 'serie' ? saisons(f.saisons?.length) : dureeFilm(f.duree), f.genres?.[0] && genre(f.genres[0])].filter(Boolean).join(' · ')
+
+/** Teinte stable tirée du titre, pour une affiche absente. */
+export function teinte(titre = '') {
+  let h = 0
+  for (const c of titre) h = (h * 31 + c.charCodeAt(0)) % 360
+  return { fond: `hsl(${h} 22% 17%)`, encre: `hsl(${h} 35% 82%)` }
+}

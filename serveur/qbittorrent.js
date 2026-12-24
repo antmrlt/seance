@@ -1,0 +1,99 @@
+// qBittorrent : vitesse, pause, reprise, suppression. Sans identifiant, le suivi passe par Radarr seul.
+import { Erreur } from './arr.js'
+
+export function creerQb(base, coffre) {
+  let cookie = ''
+  /** undefined = pas encore lu, null = aucun */
+  let identifiant
+  /** qBittorrent bannit après plusieurs échecs : un mot de passe refusé n'est jamais retenté tout seul. */
+  let refuse = false
+
+  async function brut(chemin, champs) {
+    try {
+      return await fetch(`${base}/api/v2/${chemin}`, {
+        method: champs ? 'POST' : 'GET',
+        headers: { Referer: base, ...(cookie ? { Cookie: cookie } : {}) },
+        body: champs ? new URLSearchParams(champs) : undefined,
+        signal: AbortSignal.timeout(8000)
+      })
+    } catch {
+      throw new Erreur('qBittorrent ne répond pas.')
+    }
+  }
+
+  async function ouvrir({ utilisateur, motDePasse }) {
+    cookie = ''
+    const r = await brut('auth/login', { username: utilisateur, password: motDePasse })
+    const corps = await r.text()
+    if (r.status === 403) throw new Erreur('qBittorrent bloque les connexions après trop d’essais. Redémarre-le puis réessaie.', 400)
+    const c = /(?:^|,\s*)([^=;,\s]*SID[^=;,\s]*=[^;]+)/i.exec(r.headers.get('set-cookie') ?? '')?.[1]
+    if (!r.ok || /^fails/i.test(corps) || !c) throw new Erreur('Identifiant ou mot de passe refusé par qBittorrent.', 400)
+    cookie = c
+  }
+
+  async function appel(chemin, champs) {
+    if (identifiant === undefined) identifiant = await coffre.lire()
+    if (!identifiant || refuse) throw new Erreur('Connecte qBittorrent pour utiliser cette commande.', 409)
+    const session = async () => {
+      try {
+        await ouvrir(identifiant)
+      } catch (e) {
+        if (e.statut === 400) refuse = true
+        throw e
+      }
+    }
+    if (!cookie) await session()
+    let r = await brut(chemin, champs)
+    if (r.status === 403) {
+      await session()
+      r = await brut(chemin, champs)
+    }
+    if (!r.ok) throw new Erreur(`qBittorrent : erreur ${r.status}`, r.status === 404 ? 404 : 502)
+    return r
+  }
+
+  /** La version 5 a renommé pause/resume en stop/start. */
+  async function selon(ancien, nouveau, champs) {
+    try {
+      await appel(ancien, champs)
+    } catch (e) {
+      if (e.statut !== 404) throw e
+      await appel(nouveau, champs)
+    }
+  }
+
+  return {
+    /** L'identifiant gardé par Séance, ou null. */
+    async identifiant() {
+      if (identifiant === undefined) identifiant = await coffre.lire()
+      return identifiant
+    },
+    async connecter(id) {
+      await ouvrir(id)
+      await coffre.ecrire(id)
+      identifiant = id
+      refuse = false
+    },
+    /** 'eteint' | 'deconnecte' | 'ok' */
+    async etat() {
+      try {
+        await appel('app/version')
+        return 'ok'
+      } catch (e) {
+        if (e.statut === 409 || e.statut === 400) return (await brut('app/version').then(() => true, () => false)) ? 'deconnecte' : 'eteint'
+        return 'eteint'
+      }
+    },
+    torrents: async (categorie) => (await appel(`torrents/info?category=${encodeURIComponent(categorie)}`)).json(),
+    transfert: async () => (await appel('transfer/info')).json(),
+    pause: (hash) => selon('torrents/pause', 'torrents/stop', { hashes: hash }),
+    reprendre: (hash) => selon('torrents/resume', 'torrents/start', { hashes: hash }),
+    supprimer: (hashes) => appel('torrents/delete', { hashes: hashes.join('|'), deleteFiles: 'true' }),
+    limiter: (octets) => appel('transfer/setDownloadLimit', { limit: String(octets) }),
+    /** Fermeture propre : qBittorrent enregistre l'état des téléchargements avant de quitter. */
+    arreter: () => appel('app/shutdown', {}),
+    /** Une catégorie déjà présente n'est pas une erreur. */
+    creerCategorie: (nom, dossier) => appel('torrents/createCategory', { category: nom, savePath: dossier }).catch((e) => (e.statut === 409 || /409/.test(e.message) ? null : Promise.reject(e))),
+    categories: async () => (await appel('torrents/categories')).json()
+  }
+}

@@ -1,0 +1,3 @@
+# Windows lit ces fichiers : fins de ligne CRLF (cmd perd ses étiquettes sinon).
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

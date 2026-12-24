@@ -1,0 +1,467 @@
+// Ce que l'interface peut demander. Chaque route renvoie du JSON.
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFile, statfs } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import { creerArr, Erreur } from './arr.js'
+import { affiche, apercu, champs, motif, correspond, dernierEtat, disponibilite, film, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
+import { creerSeries } from './series.js'
+
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const TITRE_ANNEE = '{Movie Title} ({Release Year})'
+// Radarr exige l'année (ou le nom d'origine) dans le nom de fichier : « Titre (Année) » est le plus court possible.
+const TITRE = TITRE_ANNEE
+/** Langue voulue → langue du profil de Radarr, et le nom du profil jumeau qui la porte. */
+const LANGUES = { vo: [{ id: -2, name: 'Original' }, 'VO'], vf: [{ id: 2, name: 'French' }, 'VF'], tous: [{ id: -1, name: 'Any' }, 'toutes langues'] }
+const JUMEAU = ' · '
+const AVEC_QUALITE = '{Movie Title} ({Release Year}) {Quality Full}'
+const FRANCAIS = 2
+const ANGLAIS = 1
+const lancer = (exe, args, options = {}) => spawn(exe, args, { detached: true, stdio: 'ignore', ...options }).on('error', () => {}).unref()
+
+/** Garde une réponse quelques secondes : l'interface interroge le serveur en continu. */
+function memo(ms, lire) {
+  let date = 0
+  let promesse = null
+  const f = () => {
+    if (!promesse || Date.now() - date > ms) {
+      date = Date.now()
+      promesse = lire()
+      promesse.catch(() => (promesse = null))
+    }
+    return promesse
+  }
+  f.oublier = () => (promesse = null)
+  return f
+}
+
+/** systeme : les programmes derrière Séance (serveur/systeme), facultatif dans les tests. */
+export function creerApplication(config, qb, systeme = null) {
+  const radarr = creerArr('Radarr', `${config.radarr}/api/v3`, config.configRadarr)
+  const prowlarr = creerArr('Prowlarr', `${config.prowlarr}/api/v1`, config.configProwlarr)
+  const sonarr = creerArr('Sonarr', `${config.sonarr}/api/v3`, config.configSonarr)
+  const journal = join(config.outils, 'sous-titres.jsonl')
+
+  const films = memo(4000, () => radarr('GET', 'movie'))
+  const sources = memo(8000, () => prowlarr('GET', 'indexer'))
+  const catalogue = memo(3600_000, () => prowlarr('GET', 'indexer/schema', undefined, 60000))
+  const etatQb = memo(4000, () => qb.etat())
+  const importes = memo(15000, async () => {
+    // 3 = import terminé
+    const h = await radarr('GET', 'history?eventType=3&pageSize=500&sortKey=date&sortDirection=descending')
+    return new Set(h.records.map((r) => (r.downloadId ?? '').toLowerCase()).filter(Boolean))
+  })
+  const lireSousTitres = async () => dernierEtat((await readFile(journal, 'utf8').catch(() => '')).split('\n').filter(Boolean))
+  const file = async () => (await radarr('GET', 'queue?pageSize=200&includeMovie=true&includeUnknownMovieItems=true')).records
+
+  const filmDe = async (id) => {
+    const m = await radarr('GET', `movie/${id}`)
+    if (!m.hasFile) throw new Erreur('Ce film n’a pas encore de fichier.', 400)
+    return m
+  }
+  /** Les versions jugées par Radarr, gardées 10 minutes par film : rouvrir la liste est immédiat. */
+  const releases = new Map()
+  const releasesDe = (id, frais = false) => {
+    const e = releases.get(id)
+    if (!frais && e && Date.now() - e.date < 600_000) return e.promesse
+    const promesse = radarr('GET', `release?movieId=${id}`, undefined, 120000)
+    releases.set(id, { date: Date.now(), promesse })
+    promesse.catch(() => releases.get(id)?.promesse === promesse && releases.delete(id))
+    return promesse
+  }
+  /** Versions vues par les sources, pour pouvoir en envoyer une sans attendre Radarr. */
+  const apercus = new Map()
+  const garder = (r) => {
+    apercus.set(r.guid, r)
+    if (apercus.size > 2000) apercus.delete(apercus.keys().next().value)
+  }
+
+  /** Mode « le plus léger » : Séance prend elle-même la plus petite version acceptée, sinon Radarr cherche comme d'habitude. */
+  /** Surveillé : Radarr le cherche (et le cherchera encore). Arrêté : il le laisse tranquille. */
+  async function surveiller(id, oui) {
+    const m = await radarr('GET', `movie/${id}`)
+    if (m.monitored !== oui) await radarr('PUT', `movie/${id}`, { ...m, monitored: oui })
+    films.oublier()
+  }
+
+  async function chercher(id, leger) {
+    await surveiller(id, true)
+    if (leger) {
+      try {
+        const choix = plusLegere(await releasesDe(id, true))
+        if (choix) {
+          await radarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
+          releases.delete(id)
+          return
+        }
+      } catch {
+        // Radarr cherchera lui-même
+      }
+    }
+    await radarr('POST', 'command', { name: 'MoviesSearch', movieIds: [id] })
+  }
+
+  /** Disponibilité des films et séries proposés : trois recherches à la fois, gardées 12 heures. Clés : f:tmdbId, s:tvdbId. */
+  const listes = memo(3600_000, () => radarr('GET', 'importlist/movie?includeRecommendations=true&includeTrending=true&includePopular=true', undefined, 60000))
+  // Gardée sur le disque (donnees/decouverte.json) : un redémarrage ne relance pas toutes les vérifications.
+  const fichierDispos = config.donnees && join(config.donnees, 'decouverte.json')
+  const dispos = new Map(
+    (() => {
+      try {
+        return fichierDispos ? Object.entries(JSON.parse(readFileSync(fichierDispos, 'utf8'))).map(([k, v]) => [/^\d+$/.test(k) ? `f:${k}` : k, v]) : []
+      } catch {
+        return []
+      }
+    })()
+  )
+  const enregistrerDispos = () => {
+    if (!fichierDispos) return
+    try {
+      mkdirSync(config.donnees, { recursive: true })
+      writeFileSync(fichierDispos, JSON.stringify(Object.fromEntries([...dispos].filter(([, v]) => Date.now() - v.date < 12 * 3600_000))))
+    } catch {
+      // seulement un raccourci
+    }
+  }
+  const aVerifier = new Map()
+  let verification = null
+  const verifierUn = async (cle, controle) => {
+    try {
+      dispos.set(cle, { date: Date.now(), ...(await controle()) })
+    } catch {
+      dispos.set(cle, { date: Date.now() - 11 * 3600_000, etat: 'inconnu' })
+    }
+    aVerifier.delete(cle)
+    enregistrerDispos()
+  }
+  /** À vérifier si jamais vu ou vu il y a plus de 12 heures. La vérification démarre seule. */
+  const planifier = (cle, controle) => {
+    const d = dispos.get(cle)
+    if (!aVerifier.has(cle) && (!d || Date.now() - d.date > 12 * 3600_000)) aVerifier.set(cle, controle)
+    if (aVerifier.size) void verifier()
+  }
+  const dispoDe = (cle) => (aVerifier.has(cle) && !dispos.has(cle) ? null : dispos.get(cle))
+  const controleFilm = (m) => async () => {
+    const r = await prowlarr('GET', `search?query=${encodeURIComponent(`${m.title} ${m.year}`)}&type=movie&categories=2000&limit=100`, undefined, 90000)
+    return disponibilite(r.filter((x) => correspond(x.title, [m.title], m.year)))
+  }
+  // Trois films à la fois : assez pour finir en une ou deux minutes, sans assaillir les sources.
+  const verifier = () =>
+    (verification ??= (async () => {
+      const enCours = new Set()
+      while (aVerifier.size) {
+        const suivant = [...aVerifier].find(([id]) => !enCours.has(id))
+        if (!suivant || enCours.size >= 3) {
+          await pause(200)
+          continue
+        }
+        enCours.add(suivant[0])
+        void verifierUn(...suivant).finally(() => enCours.delete(suivant[0]))
+        await pause(300)
+      }
+      verification = null
+    })())
+
+  /** Renommer : Radarr relit les titres si la langue change, déplace les dossiers, puis renomme les fichiers. */
+  async function attendre(commande) {
+    for (let i = 0; i < 300; i++) {
+      const c = await radarr('GET', `command/${commande.id}`)
+      if (!['queued', 'started'].includes(c.status)) return
+      await pause(2000)
+    }
+  }
+  async function toutRenommer(langueChangee) {
+    let liste = await radarr('GET', 'movie')
+    if (langueChangee) {
+      await attendre(await radarr('POST', 'command', { name: 'RefreshMovie', movieIds: liste.map((m) => m.id) }))
+      liste = await radarr('GET', 'movie')
+      for (const racine of new Set(liste.map((m) => m.rootFolderPath).filter(Boolean)))
+        await radarr('PUT', 'movie/editor', { movieIds: liste.filter((m) => m.rootFolderPath === racine).map((m) => m.id), rootFolderPath: racine, moveFiles: true }, 120000)
+    }
+    const avecFichier = liste.filter((m) => m.hasFile).map((m) => m.id)
+    if (avecFichier.length) await radarr('POST', 'command', { name: 'RenameMovie', movieIds: avecFichier })
+    films.oublier()
+  }
+
+  /** Le profil de qualité choisi, dans la langue voulue : un profil jumeau est créé la première fois (« HD-1080p · VF »). */
+  async function profilPour(id, langue) {
+    const voulue = LANGUES[langue]
+    const profils = await radarr('GET', 'qualityprofile')
+    const choisi = profils.find((p) => p.id === Number(id))
+    if (!choisi) throw new Erreur('Profil de qualité inconnu.', 400)
+    if (!voulue) return choisi.id
+    const base = choisi.name.includes(JUMEAU) ? (profils.find((p) => p.name === choisi.name.split(JUMEAU)[0]) ?? choisi) : choisi
+    const meme = (p) => p.language?.id === voulue[0].id
+    if (meme(base)) return base.id
+    const nom = `${base.name}${JUMEAU}${voulue[1]}`
+    const jumeau = profils.find((p) => p.name === nom)
+    if (jumeau) return jumeau.id
+    const { id: _, ...copie } = base
+    return (await radarr('POST', 'qualityprofile', { ...copie, name: nom, language: voulue[0] })).id
+  }
+
+  async function ajouter({ tmdbId, profil, langue, recherche }) {
+    const m = await radarr('GET', `movie/lookup/tmdb?tmdbId=${Number(tmdbId)}`, undefined, 30000)
+    if (m.id) return { id: m.id, nouveau: false }
+    const dossiers = await radarr('GET', 'rootfolder')
+    if (!dossiers.length) throw new Erreur('Aucun dossier de films n’est réglé dans Radarr.', 400)
+    const voulu = resolve(config.films).toLowerCase()
+    const dossier = dossiers.find((d) => resolve(d.path).toLowerCase() === voulu) ?? dossiers[0]
+    const r = await radarr('POST', 'movie', {
+      ...m,
+      qualityProfileId: await profilPour(profil, langue),
+      rootFolderPath: dossier.path,
+      monitored: true,
+      minimumAvailability: 'released',
+      addOptions: { searchForMovie: recherche }
+    })
+    films.oublier()
+    return { id: r.id, nouveau: true }
+  }
+
+  /** Une version précise : Radarr la retrouve dans sa recherche et la prend même si ses réglages la refusent, sinon il la reçoit. */
+  async function prendre(id, guid, indexerId) {
+    const connue = Number.isInteger(indexerId) ? { indexerId } : (await releasesDe(id).catch(() => [])).find((r) => r.guid === guid)
+    if (connue) await radarr('POST', 'release', { guid, indexerId: connue.indexerId }, 60000)
+    else {
+      const b = apercus.get(guid)
+      if (!b) throw new Erreur('Cette version n’est plus proposée. Rouvre la liste.', 400)
+      const f = await radarr('GET', `movie/${id}`)
+      const r = await radarr('POST', 'release/push', { movieId: id, tmdbId: f.tmdbId, imdbId: f.imdbId, title: b.title, downloadUrl: b.downloadUrl ?? b.magnetUrl, magnetUrl: b.magnetUrl, infoUrl: b.infoUrl, guid: b.guid, protocol: b.protocol, publishDate: b.publishDate, size: b.size, indexer: b.indexer, seeders: b.seeders, leechers: b.leechers }, 60000)
+      const d = Array.isArray(r) ? r[0] : r
+      if (d?.rejected) throw new Erreur(`Radarr refuse cette version : ${motif(d.rejections?.[0])}`, 400)
+    }
+    releases.delete(id)
+  }
+
+  const series = creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, apercus, planifier, dispoDe, lancer })
+  /** Les torrents des films et des séries : chacun sa catégorie dans qBittorrent. */
+  const tousTorrents = async () => (await Promise.all([qb.torrents(config.categorie), qb.torrents(config.categorieSeries)])).flat()
+  const torrentsConnus = async () => ((await etatQb()) === 'ok' ? tousTorrents() : null)
+  /** Sonarr éteint ou absent : ni sa file ni ses imports ne comptent. */
+  const fileSeries = () => series.file().catch(() => [])
+  const tousImportes = async () => new Set([...(await importes()), ...(await series.importes().catch(() => []))])
+
+  async function etat() {
+    const [f, l, s, q, st, disque, fs, ls, sys] = await Promise.allSettled([file(), films(), sources(), etatQb(), lireSousTitres(), statfs(config.media), series.file(), series.liste(), systeme?.resume() ?? null])
+    const connexion = q.status === 'fulfilled' ? q.value : 'eteint'
+    let torrents = null
+    let transfert = null
+    if (connexion === 'ok') [torrents, transfert] = await Promise.all([tousTorrents(), qb.transfert()]).catch(() => [null, null])
+    const records = f.status === 'fulfilled' ? f.value : []
+    const recordsSeries = fs.status === 'fulfilled' ? fs.value : []
+    const enCours = new Set(records.map((r) => r.movieId))
+    const seriesEnCours = new Set(recordsSeries.map((r) => r.seriesId))
+    const aSupprimer = torrents && f.status === 'fulfilled' ? menage(torrents, [...records, ...recordsSeries], await tousImportes().catch(() => new Set())) : []
+    return {
+      services: { radarr: f.status === 'fulfilled', prowlarr: s.status === 'fulfilled', qbittorrent: connexion, sonarr: fs.status === 'fulfilled' },
+      telechargements: [...telechargements(records, torrents), ...telechargementsSeries(recordsSeries, torrents)],
+      films: l.status === 'fulfilled' ? l.value.map((m) => film(m, enCours, st.value ?? {}, config.langueSousTitres)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)) : null,
+      series: ls.status === 'fulfilled' && fs.status === 'fulfilled' ? ls.value.map((x) => serie(x, seriesEnCours)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)) : null,
+      sources: s.status === 'fulfilled' ? s.value.length : null,
+      vitesse: transfert ? { actuelle: transfert.dl_info_speed, limite: transfert.dl_rate_limit } : null,
+      disque: disque.status === 'fulfilled' ? { libre: disque.value.bavail * disque.value.bsize, total: disque.value.blocks * disque.value.bsize } : null,
+      menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer },
+      systeme: sys.status === 'fulfilled' ? sys.value : null
+    }
+  }
+
+  const source = (i) => ({ id: i.id, nom: i.name, active: i.enable, acces: i.privacy, langue: i.language, description: i.description ?? '' })
+
+  const routes = {
+    'GET etat': etat,
+
+    'GET recherche': async (_, __, params) => {
+      const q = (params.get('q') ?? '').trim()
+      if (!q) return []
+      const connus = new Map((await films()).map((m) => [m.tmdbId, m.id]))
+      const r = await radarr('GET', `movie/lookup?term=${encodeURIComponent(q)}`, undefined, 30000)
+      return r.slice(0, 30).map((m) => ({
+        tmdbId: m.tmdbId,
+        titre: m.title,
+        annee: m.year,
+        affiche: affiche(m),
+        resume: m.overview ?? '',
+        duree: m.runtime ?? 0,
+        langue: m.originalLanguage?.name ?? '',
+        titreOriginal: m.originalTitle ?? '',
+        genres: (m.genres ?? []).slice(0, 2),
+        sorti: m.isAvailable ?? m.status === 'released',
+        filmId: connus.get(m.tmdbId) ?? 0
+      }))
+    },
+    'GET profils': async () => (await radarr('GET', 'qualityprofile')).filter((p) => !p.name.includes(JUMEAU)).map((p) => ({ id: p.id, nom: p.name })),
+    /** recherche: false ajoute le film sans lancer la recherche. taille: 'leger' prend la plus petite. langue: vo, vf ou tous. */
+    'POST films': async (_, { tmdbId, profil, recherche, taille, langue }) => {
+      const r = await ajouter({ tmdbId, profil, langue, recherche: recherche !== false && taille !== 'leger' })
+      if (recherche !== false && taille === 'leger') void chercher(r.id, true).catch(() => {})
+      return { id: r.id }
+    },
+    /** Choisir une version d'un film pas encore ajouté : il n'est ajouté qu'à ce moment, et retiré si Radarr refuse. */
+    'POST versions/choisir': async (_, { tmdbId, profil, langue, guid }) => {
+      if (typeof guid !== 'string' || !guid) throw new Erreur('Version inconnue.', 400)
+      const { id, nouveau } = await ajouter({ tmdbId, profil, langue, recherche: false })
+      try {
+        await prendre(id, guid)
+      } catch (e) {
+        if (nouveau) await radarr('DELETE', `movie/${id}?deleteFiles=false&addImportExclusion=false`).catch(() => {})
+        films.oublier()
+        throw e
+      }
+      return { id }
+    },
+    'GET films/:id/versions': async ([id]) => versions(await releasesDe(id)),
+    /** Une source à la fois : l'interface affiche chaque réponse dès qu'elle arrive. */
+    'GET versions/apercu': async (_, __, params) => {
+      const titres = params.getAll('titre').map((t) => t.trim()).filter(Boolean).slice(0, 2)
+      const annee = Number(params.get('annee')) || 0
+      const source = Number(params.get('source'))
+      if (!titres.length || !Number.isInteger(source)) throw new Erreur('Recherche invalide.', 400)
+      const vus = new Set()
+      const trouves = []
+      for (const r of await Promise.all(titres.map((t) => prowlarr('GET', `search?query=${encodeURIComponent(annee ? `${t} ${annee}` : t)}&type=movie&categories=2000&indexerIds=${source}&limit=100`, undefined, 60000))))
+        for (const x of r) if (x.guid && !vus.has(x.guid) && correspond(x.title, titres, annee)) vus.add(x.guid) && trouves.push(x)
+      trouves.forEach(garder)
+      return apercu(trouves)
+    },
+    /** indexerId vient de la liste de Radarr ; sans lui, la version vient d'une source et Radarr la retrouve, ou la reçoit. */
+    'POST films/:id/versions': async ([id], { guid, indexerId }) => {
+      if (typeof guid !== 'string' || !guid) throw new Erreur('Version inconnue.', 400)
+      if (indexerId !== undefined && !Number.isInteger(indexerId)) throw new Erreur('Version inconnue.', 400)
+      await prendre(id, guid, indexerId)
+    },
+    'POST films/:id/chercher': async ([id], { taille }) => void (await chercher(id, taille === 'leger')),
+
+    'GET decouverte': async () => {
+      const connus = new Set((await films()).map((m) => m.tmdbId))
+      const l = (await listes()).filter((m) => !m.isExisting && !m.isExcluded && !connus.has(m.tmdbId))
+      const rang = (m) => (m.isTrending ? 0 : m.isPopular ? 1 : 2)
+      for (const m of [...l].sort((a, b) => rang(a) - rang(b))) if (m.status === 'released') planifier(`f:${m.tmdbId}`, controleFilm(m))
+      return l.map((m) => suggestion(m, dispoDe(`f:${m.tmdbId}`)))
+    },
+
+    'GET reglages/noms': async () => {
+      const [n, ui] = await Promise.all([radarr('GET', 'config/naming'), radarr('GET', 'config/ui')])
+      return { renommer: n.renameMovies && n.standardMovieFormat === TITRE, francais: ui.movieInfoLanguage === FRANCAIS }
+    },
+    'PUT reglages/noms': async (_, { renommer, francais }) => {
+      const [n, ui] = await Promise.all([radarr('GET', 'config/naming'), radarr('GET', 'config/ui')])
+      await radarr('PUT', 'config/naming', { ...n, renameMovies: true, standardMovieFormat: renommer === true ? TITRE : AVEC_QUALITE, movieFolderFormat: TITRE_ANNEE })
+      const langueChangee = (ui.movieInfoLanguage === FRANCAIS) !== (francais === true)
+      if (langueChangee) await radarr('PUT', 'config/ui', { ...ui, movieInfoLanguage: francais === true ? FRANCAIS : ANGLAIS })
+      void toutRenommer(langueChangee).catch(() => {})
+    },
+    'DELETE films/:id': async ([id], __, params) => {
+      await radarr('DELETE', `movie/${id}?deleteFiles=${params.get('fichiers') === 'oui'}&addImportExclusion=false`)
+      films.oublier()
+    },
+    'POST films/:id/ouvrir': async ([id]) => {
+      const m = await filmDe(id)
+      lancer('explorer.exe', [`/select,"${m.movieFile.path}"`], { windowsVerbatimArguments: true })
+    },
+    'POST films/:id/sous-titres': async ([id]) => {
+      const m = await filmDe(id)
+      const chemin = resolve(m.movieFile.path)
+      if (!chemin.toLowerCase().startsWith(resolve(config.films).toLowerCase() + sep)) throw new Erreur('Ce film n’est pas dans le dossier des films.', 400)
+      const script = join(config.outils, 'sous-titres.js')
+      if (!existsSync(script)) throw new Erreur('Le script de sous-titres est introuvable.', 400)
+      lancer(process.execPath, [script, chemin, String(id)], { windowsHide: true })
+    },
+
+    'POST telechargements/:hash/pause': ([h]) => qb.pause(h).then(() => null),
+    'POST telechargements/:hash/reprendre': ([h]) => qb.reprendre(h).then(() => null),
+    /** Annuler arrête aussi la recherche du film : sinon Radarr repartirait aussitôt en chercher un autre. */
+    'DELETE telechargements/:id': async ([id], __, params) => {
+      await radarr('DELETE', `queue/${id}?removeFromClient=true&blocklist=false`)
+      const film = Number(params.get('film'))
+      if (Number.isInteger(film) && film > 0) await surveiller(film, false)
+    },
+    'POST vitesse': async (_, { limite }) => {
+      const n = Number(limite)
+      if (!Number.isInteger(n) || n < 0) throw new Erreur('Limite de vitesse invalide.', 400)
+      await qb.limiter(n)
+    },
+    'POST qbittorrent/connexion': async (_, { utilisateur, motDePasse }) => {
+      if (!utilisateur || !motDePasse) throw new Erreur('Saisis l’identifiant et le mot de passe.', 400)
+      await qb.connecter({ utilisateur: String(utilisateur), motDePasse: String(motDePasse) })
+      etatQb.oublier()
+    },
+    'POST qbittorrent/demarrer': async () => {
+      if (!existsSync(config.qbittorrentExe)) throw new Erreur('qBittorrent est introuvable sur ce PC.', 400)
+      if (systeme) await systeme.demarrer('qbittorrent', { attendrePort: false })
+      else lancer(config.qbittorrentExe, [])
+      etatQb.oublier()
+    },
+    /** Seuls les torrents affichés à l'utilisateur sont supprimés, et seulement s'ils sont toujours éligibles. */
+    'POST menage': async (_, { hashes }) => {
+      const torrents = await torrentsConnus()
+      if (!torrents) throw new Erreur('Connecte qBittorrent pour faire le ménage.', 409)
+      importes.oublier()
+      series.importes.oublier()
+      const permis = new Set(menage(torrents, [...(await file()), ...(await fileSeries())], await tousImportes()).map((t) => t.hash))
+      const choisis = (Array.isArray(hashes) ? hashes : []).filter((h) => permis.has(h))
+      if (choisis.length) await qb.supprimer(choisis)
+      return { nombre: choisis.length }
+    },
+
+    'GET sources': async () => {
+      const [l, statuts] = await Promise.all([prowlarr('GET', 'indexer'), prowlarr('GET', 'indexerstatus').catch(() => [])])
+      const enPanne = new Map(statuts.map((s) => [s.indexerId, s.disabledTill]))
+      return l.map((i) => ({ ...source(i), enPanneJusqua: enPanne.get(i.id) ?? null })).sort((a, b) => a.nom.localeCompare(b.nom))
+    },
+    'GET sources/catalogue': async () =>
+      (await catalogue()).map((s, n) => ({ n, nom: s.name, acces: s.privacy, langue: s.language, description: s.description ?? '', protocole: s.protocol })),
+    'GET sources/catalogue/:n': async ([n]) => {
+      const s = (await catalogue())[n]
+      if (!s) throw new Erreur('Source inconnue.', 404)
+      return { n, nom: s.name, acces: s.privacy, description: s.description ?? '', champs: champs(s) }
+    },
+    'POST sources': async (_, { n, valeurs }) => {
+      const modele = (await catalogue())[Number(n)]
+      if (!modele) throw new Erreur('Source inconnue.', 404)
+      const s = structuredClone(modele)
+      const permis = new Map(champs(s).map((c) => [c.nom, c]))
+      for (const f of s.fields) {
+        const c = permis.get(f.name)
+        if (!c || c.type === 'info') continue
+        f.value = valeurs && Object.hasOwn(valeurs, f.name) ? valeurs[f.name] : c.valeur
+      }
+      const [profil] = await prowlarr('GET', 'appprofile')
+      await prowlarr('POST', 'indexer', { ...s, enable: true, appProfileId: profil.id }, 110000)
+      sources.oublier()
+    },
+    'POST sources/:id/tester': async ([id]) => void (await prowlarr('POST', 'indexer/test', await prowlarr('GET', `indexer/${id}`), 110000)),
+    'PUT sources/:id': async ([id], { active }) => {
+      await prowlarr('PUT', `indexer/${id}`, { ...(await prowlarr('GET', `indexer/${id}`)), enable: active === true }, 110000)
+      sources.oublier()
+    },
+    'DELETE sources/:id': async ([id]) => {
+      await prowlarr('DELETE', `indexer/${id}`)
+      sources.oublier()
+    },
+    ...series.routes,
+    ...systeme?.routes
+  }
+
+  /** :hash → empreinte de torrent, :nom → nom de service, sinon un nombre. */
+  const MOTIFS = { hash: '([0-9a-fA-F]{40,64})', nom: '([a-z]+)' }
+  const table = Object.entries(routes).map(([cle, action]) => {
+    const [methode, chemin] = cle.split(' ')
+    const noms = [...chemin.matchAll(/:(\w+)/g)].map((m) => m[1])
+    const motif = chemin.replace(/:(\w+)/g, (_, nom) => MOTIFS[nom] ?? '(\\d+)')
+    return { methode, motif: new RegExp(`^${motif}$`), action, convertir: (valeurs) => valeurs.map((v, i) => (MOTIFS[noms[i]] ? v : Number(v))) }
+  })
+
+  return {
+    journal,
+    films,
+    series: series.liste,
+    async traiter(methode, chemin, corps, params) {
+      for (const r of table) {
+        const m = r.methode === methode && r.motif.exec(chemin)
+        if (m) return (await r.action(r.convertir(m.slice(1)), corps ?? {}, params)) ?? null
+      }
+      throw new Erreur('Adresse inconnue.', 404)
+    }
+  }
+}

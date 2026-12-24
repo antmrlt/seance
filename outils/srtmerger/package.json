@@ -1,0 +1,8 @@
+{
+  "name": "srtmerger-cli",
+  "version": "0.1.0",
+  "description": "Copie compilée de la ligne de commande de SRT Merger (branche feat/cli de github.com/antmrlt/srtmerger).",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "dependencies": { "ffmpeg-static": "5.3.0", "ffprobe-static": "3.1.0" }
+}
