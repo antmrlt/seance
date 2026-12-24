@@ -3,6 +3,7 @@ import { useSeance } from '../App.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
+import { Vpn } from '../composants/Vpn.jsx'
 import { api, DISTANT } from '../outils.js'
 
 /** La liste des programmes, relue toutes les 2 secondes (chaque seconde pendant une opération). */
@@ -313,6 +314,7 @@ export function Services() {
           {!DISTANT && (
             <>
               <h2 className="sur-titre services-seance">Réseau</h2>
+              <Vpn />
               <Telephone />
             </>
           )}

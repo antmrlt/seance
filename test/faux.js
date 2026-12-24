@@ -29,6 +29,8 @@ const modele = (name, definitionName, privacy, language, cats, plus) => ({ name,
 
 export function donnees() {
   return {
+    cartes: [{ name: 'Wi-Fi', value: 'ieee80211_1' }, { name: 'ProtonVPN', value: 'ppp_7' }],
+    carteLiee: '',
     films: [
       f(1, 'Night of the Living Dead', 1968, { ...fichier('Night', 'fre'), ...affiche('cnVAhFo8S8tVQL91RKmK53ZoXUD') }),
       f(2, 'Nosferatu', 1922, fichier('Nosferatu', '')),
@@ -235,6 +237,9 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     if (req.method === 'POST') d.appels.push({ chemin: c, corps: Object.fromEntries(p) })
     if (c === 'torrents/info') return [200, d.torrents.filter((t) => (t.category ?? 'radarr') === url.searchParams.get('category'))]
     if (c === 'transfer/info') return [200, { dl_info_speed: 5.4 * 1024 ** 2, dl_rate_limit: 0 }]
+    if (c === 'app/networkInterfaceList') return [200, d.cartes]
+    if (c === 'app/preferences') return [200, { current_network_interface: d.carteLiee }]
+    if (c === 'app/setPreferences') return (d.carteLiee = JSON.parse(p.get('json')).current_network_interface ?? d.carteLiee), [200, 'Ok.']
     if (['torrents/pause', 'torrents/resume'].includes(c) && d.version5) return [404, 'Not Found']
     return [200, 'v']
   })
@@ -252,7 +257,7 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
   await acces.demarrer(application)
   const seance = creerServeur(application)
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
-  return { d, config, application, programmes, pareFeu, telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), fermer: () => acces.fermer() || [seance, radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  return { d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), fermer: () => acces.fermer() || [seance, radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
 }
 
 if (process.argv[1] === import.meta.filename) {

@@ -8,6 +8,7 @@ import { affiche, apercu, champs, memeVersion, motif, correspond, dernierEtat, d
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
 import { ecrireLangues, lireLangues } from './langues.js'
+import { creerVpn } from './vpn.js'
 import { creerSeries } from './series.js'
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -45,6 +46,8 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
   const sonarr = creerArr('Sonarr', `${config.sonarr}/api/v3`, config.configSonarr)
   const journal = join(config.outils, 'sous-titres.jsonl')
   const langues = () => lireLangues(config.outils, config.langueSousTitres)
+  // En Docker, le VPN se place devant le conteneur de qBittorrent (docker-compose.vpn.yml).
+  const vpn = config.docker ? null : creerVpn({ donnees: config.donnees, qb, cartes: config.cartesReseau })
   /** « Ouvrir le dossier » n'a de sens que sur le PC : en conteneur il n'y a pas d'explorateur. */
   const ouvrirDossier = config.docker
     ? () => {
@@ -291,7 +294,8 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
       disque: disque.status === 'fulfilled' ? { libre: disque.value.bavail * disque.value.bsize, total: disque.value.blocks * disque.value.bsize } : null,
       menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer },
       systeme: sys.status === 'fulfilled' ? sys.value : null,
-      docker: Boolean(config.docker)
+      docker: Boolean(config.docker),
+      vpn: vpn?.resume() ?? null
     }
   }
 
@@ -498,7 +502,8 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
     ...creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste }).routes,
     ...series.routes,
     ...systeme?.routes,
-    ...acces?.routes
+    ...acces?.routes,
+    ...vpn?.routes
   }
 
   /** :hash → empreinte de torrent, :nom → nom de service, sinon un nombre. */
@@ -525,6 +530,7 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
     series: series.liste,
     fichier,
     remplacements,
+    vpn,
     async traiter(methode, chemin, corps, params) {
       for (const r of table) {
         const m = r.methode === methode && r.motif.exec(chemin)

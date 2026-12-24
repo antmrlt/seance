@@ -32,6 +32,7 @@ export function Alertes({ panne, page }) {
       if (etat.docker) l.push({ texte: 'qBittorrent ne répond pas : aucun téléchargement ne peut avancer.', bouton: 'Services', action: services })
       else l.push({ texte: 'qBittorrent est fermé : aucun téléchargement ne peut avancer.', bouton: 'Démarrer qBittorrent', action: () => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent démarre.') })
     }
+    if (etat.vpn?.connecte === false) l.push({ texte: 'Ton VPN est coupé : rien ne se télécharge tant qu’il n’est pas reconnecté.', ...(page !== 'services' && { bouton: 'Services', action: services }) })
     if (etat.sources === 0) l.push({ texte: 'Aucune source : les films ajoutés ne pourront pas être trouvés.', bouton: 'Ajouter une source', action: () => (location.hash = '#/sources') })
   }
   if (!l.length) return null

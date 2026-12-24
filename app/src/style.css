@@ -527,6 +527,10 @@ input[type='checkbox'][role='switch']:checked::before { transform: translateX(14
 .versions-saisons .pastille { min-height: 34px; padding: 0 14px; }
 .arrivee-episode { margin-left: 6px; color: var(--ambre); font-weight: 500; font-size: 14px; }
 
+/* ---------- vpn ---------- */
+.vpn-autres summary { cursor: pointer; min-height: 32px; display: list-item; align-content: center; color: var(--texte-2); }
+.vpn-autres .choix { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
 /* ---------- langues ---------- */
 .langues { display: grid; gap: 12px; }
 .langues fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

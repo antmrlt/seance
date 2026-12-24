@@ -63,8 +63,8 @@ async function envoyer(req, res, chemin) {
   pipeline(createReadStream(chemin, { start: debut, end: fin }), res, () => {})
 }
 
-/** Réservé au PC : les mots de passe, et le réglage de l'accès lui-même. */
-const RESERVE = /^(systeme\/identifiants|acces)(\/|$)/
+/** Réservé au PC : les mots de passe, le réglage de l'accès lui-même et le VPN. */
+const RESERVE = /^(systeme\/identifiants|acces|vpn)(\/|$)/
 
 /** admet : remplace la vérification de l'adresse demandée quand le navigateur n'est pas sur la même machine que le serveur (Docker). */
 export function creerServeur(application, porte = null, admet = null) {

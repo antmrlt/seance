@@ -95,6 +95,11 @@ export function creerQb(base, coffre) {
     arreter: () => appel('app/shutdown', {}),
     /** Une catégorie déjà présente n'est pas une erreur. */
     creerCategorie: (nom, dossier) => appel('torrents/createCategory', { category: nom, savePath: dossier }).catch((e) => (e.statut === 409 || /409/.test(e.message) ? null : Promise.reject(e))),
-    categories: async () => (await appel('torrents/categories')).json()
+    categories: async () => (await appel('torrents/categories')).json(),
+    /** Les cartes réseau utilisables : seules celles qui ont une adresse sont listées. */
+    cartes: async () => (await appel('app/networkInterfaceList')).json(),
+    carteLiee: async () => (await (await appel('app/preferences')).json()).current_network_interface ?? '',
+    /** '' : toutes les cartes. */
+    lierCarte: (valeur) => appel('app/setPreferences', { json: JSON.stringify({ current_network_interface: valeur }) })
   }
 }

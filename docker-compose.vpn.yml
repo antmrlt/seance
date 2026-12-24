@@ -1,0 +1,43 @@
+# Proton VPN devant qBittorrent : il ne sort sur Internet que par le VPN (conteneur gluetun), et plus du tout s'il tombe.
+# Séance, Radarr et Sonarr continuent de le joindre à la même adresse. Dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+#   WIREGUARD_PRIVATE_KEY=...   la clé d'un fichier WireGuard créé sur account.proton.me
+# Il faut un abonnement Proton payant : l'offre gratuite bloque le torrent.
+services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?Mets ta clé WireGuard Proton dans .env}
+      SERVER_COUNTRIES: ${SERVER_COUNTRIES:-Netherlands}
+      # Serveurs P2P seulement.
+      PORT_FORWARD_ONLY: "on"
+      # La page de qBittorrent reste joignable par les autres conteneurs.
+      FIREWALL_INPUT_PORTS: ${QBITTORRENT_PORT:-8090}
+    ports:
+      - "127.0.0.1:${QBITTORRENT_PORT:-8090}:${QBITTORRENT_PORT:-8090}"
+    networks:
+      default:
+        aliases:
+          - qbittorrent
+    healthcheck:
+      # Le premier serveur essayé peut ne pas répondre : gluetun a le temps d'en changer avant que Docker abandonne.
+      start_period: 90s
+
+  qbittorrent:
+    network_mode: service:gluetun
+    ports: !reset []
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+      # VPN pas établi : qBittorrent ne démarre pas.
+      gluetun:
+        condition: service_healthy
+        restart: true

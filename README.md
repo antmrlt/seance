@@ -33,6 +33,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Changement de version d'un film ou d'une saison.
 - Ajout de sources avec les filtres de Prowlarr.
 - Accès depuis un téléphone ou un autre PC, avec téléchargement sur l'appareil.
+- Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
 - Installation et mises à jour des programmes depuis la page **Services**.
 - Notifications Windows, limite de vitesse, espace disque et ménage des téléchargements terminés.
 
@@ -139,6 +140,24 @@ Page **Services**, bloc **Autres appareils** : active « Accès réseau », puis
 
 « Télécharger ici » (sur la fiche d'un film) et « Télécharger » (à côté d'un épisode) enregistrent la vidéo sur l'appareil. Sur un PC, clic droit puis « Enregistrer le lien sous… » pour choisir le dossier.
 
+### VPN (Proton)
+
+qBittorrent ne télécharge qu'à travers le VPN, et plus du tout s'il se coupe. Il faut un abonnement Proton payant : [l'offre gratuite bloque le torrent](https://protonvpn.com/support/p2p-vpn-redirection).
+
+**Sur Windows**, installe l'application Proton VPN et connecte-toi, puis page **Services**, bloc **VPN** : « Passer par Proton VPN ». Séance ne voit jamais ton compte Proton. qBittorrent garde le réglage, même Séance fermée. Le même bloc accepte la carte réseau d'un autre VPN. Seul qBittorrent est attaché au VPN : pour les recherches et le reste du PC, c'est l'application Proton qui décide.
+
+**Avec Docker**, un conteneur [gluetun](https://github.com/qdm12/gluetun) se place devant qBittorrent. Sur account.proton.me, crée une configuration WireGuard, puis mets dans `.env` sa valeur `PrivateKey` :
+
+```sh
+COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+WIREGUARD_PRIVATE_KEY=...
+SERVER_COUNTRIES=Netherlands
+```
+
+Lance `docker compose up -d`, puis vérifie la sortie : `docker compose exec qbittorrent curl -s https://api.ipify.org` doit afficher une autre adresse que celle de ta box. Si le VPN ne s'établit pas, qBittorrent ne démarre pas.
+
+La redirection de port de Proton n'est pas réglée par Séance : les téléchargements fonctionnent sans, mais moins de pairs peuvent se connecter à toi.
+
 ### La page Services
 
 ![La page Services](docs/services.png)
@@ -198,7 +217,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Par défaut, Séance n'écoute que sur `127.0.0.1` et refuse les demandes venant d'autres sites.
 - Sur le PC, elle n'a pas de mot de passe : toute personne qui utilise ta session peut s'en servir et voir les identifiants des programmes.
 - Les clés API ne quittent pas le serveur. Sur Windows, les identifiants sont chiffrés pour ton compte ; en Docker, ils sont dans un fichier non chiffré, lisible par le seul utilisateur de Séance.
-- L'accès réseau, coupé par défaut, est un second port (7911) limité au réseau local et protégé par un code, avec un nombre d'essais limité. Les identifiants et ce réglage restent réservés au PC.
+- L'accès réseau, coupé par défaut, est un second port (7911) limité au réseau local et protégé par un code, avec un nombre d'essais limité. Les identifiants, ce réglage et le VPN restent réservés au PC.
 - La liaison est en HTTP, sans chiffrement : n'active l'accès que sur un réseau de confiance.
 
 ## Dépannage
@@ -213,6 +232,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 ## Limites connues
 
 - Torrents uniquement : l'Usenet n'est pas géré.
+- Le VPN n'a pas été essayé avec un compte Proton réel. Sous Windows, la liaison est testée avec un faux qBittorrent ; sous Docker, la coupure est vérifiée avec un serveur VPN injoignable.
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 
