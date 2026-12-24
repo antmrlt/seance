@@ -40,12 +40,24 @@ export function Telephone() {
               <div>
                 <dt>Adresse</dt>
                 <dd>
-                  {a.adresses.map((x) => (
-                    <code key={x}>{x}</code>
-                  ))}
-                  {!a.adresses.length && <span>http://adresse-du-serveur:7911</span>}
+                  {a.nom ? (
+                    <code className="telephone-nom">{a.nom}</code>
+                  ) : (
+                    a.adresses.map((x) => <code key={x}>{x}</code>)
+                  )}
+                  {!a.nom && !a.adresses.length && <span>http://adresse-du-serveur:7911</span>}
                 </dd>
               </div>
+              {a.nom && a.adresses.length > 0 && (
+                <div>
+                  <dt>Sinon</dt>
+                  <dd>
+                    {a.adresses.map((x) => (
+                      <code key={x}>{x}</code>
+                    ))}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Code</dt>
                 <dd>

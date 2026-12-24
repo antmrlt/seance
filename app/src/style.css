@@ -549,6 +549,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .telephone div { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; }
 .telephone dt { color: var(--texte-3); }
 .telephone dd { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; user-select: all; }
+.telephone-nom { font-size: 18px; }
 .telephone-code { font-size: 20px; letter-spacing: 0.08em; }
 .connexion { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 32px; padding: 24px; }
 .connexion form { display: grid; gap: 12px; width: min(320px, 100%); text-align: center; }

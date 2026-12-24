@@ -32,7 +32,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.
 - Changement de version d'un film ou d'une saison.
 - Ajout de sources avec les filtres de Prowlarr.
-- Accès depuis un téléphone ou un autre PC, avec téléchargement sur l'appareil.
+- Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
 - Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
 - Installation et mises à jour des programmes depuis la page **Services**.
 - Notifications Windows, limite de vitesse, espace disque et ménage des téléchargements terminés.
@@ -92,7 +92,7 @@ Dans `.env` :
 ```bash
 SEANCE_ECOUTE_RESEAU=0.0.0.0     # ouvre le port 7911 au réseau
 SEANCE_ACCES_RESEAU=1            # active l'accès sans passer par l'interface
-SEANCE_ADRESSE=192.168.1.20      # l'adresse du serveur, pour l'afficher
+SEANCE_ADRESSE=192.168.1.20      # l'adresse (ou le nom, ex. serveur.local) du serveur, pour l'afficher
 ```
 
 Puis `docker compose up -d`, et `docker compose exec seance node serveur/docker/code.js` donne le code à 8 chiffres. Ouvre `http://192.168.1.20:7911` et saisis-le. La liaison n'est pas chiffrée : réseau local de confiance seulement, jamais sur Internet.
@@ -136,7 +136,9 @@ Utile quand une version a des sous-titres incrustés ou une mauvaise image : « 
 
 ### Depuis un téléphone ou un autre PC
 
-Page **Services**, bloc **Autres appareils** : active « Accès réseau », puis ouvre sur l'autre appareil l'adresse affichée et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme le port et oublie les appareils.
+Page **Services**, bloc **Autres appareils** : active « Accès réseau », puis ouvre `http://seance.local` sur l'autre appareil et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme les ports et oublie les appareils.
+
+Séance annonce elle-même ce nom sur le réseau (mDNS) : rien à régler sur la box ni sur le téléphone. Il faut un iPhone, un Android 12 ou plus récent, un PC Windows ou un Mac ; sinon, l'adresse en chiffres affichée en dessous marche aussi. Si un autre programme occupe le port 80 du PC, l'adresse devient `http://seance.local:7911`. Si l'accès était déjà activé avant que ce nom existe, coupe-le puis réactive-le pour ouvrir le pare-feu. Avec Docker, Séance n'annonce pas ce nom : mets celui de ton serveur dans `SEANCE_ADRESSE`.
 
 « Télécharger ici » (sur la fiche d'un film) et « Télécharger » (à côté d'un épisode) enregistrent la vidéo sur l'appareil. Sur un PC, clic droit puis « Enregistrer le lien sous… » pour choisir le dossier.
 
@@ -217,14 +219,14 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Par défaut, Séance n'écoute que sur `127.0.0.1` et refuse les demandes venant d'autres sites.
 - Sur le PC, elle n'a pas de mot de passe : toute personne qui utilise ta session peut s'en servir et voir les identifiants des programmes.
 - Les clés API ne quittent pas le serveur. Sur Windows, les identifiants sont chiffrés pour ton compte ; en Docker, ils sont dans un fichier non chiffré, lisible par le seul utilisateur de Séance.
-- L'accès réseau, coupé par défaut, est un second port (7911) limité au réseau local et protégé par un code, avec un nombre d'essais limité. Les identifiants, ce réglage et le VPN restent réservés au PC.
+- L'accès réseau, coupé par défaut, ouvre les ports 80 et 7911 (Docker : 7911 seul), limités au réseau local et protégés par un code, avec un nombre d'essais limité. Les identifiants, ce réglage et le VPN restent réservés au PC.
 - La liaison est en HTTP, sans chiffrement : n'active l'accès que sur un réseau de confiance.
 
 ## Dépannage
 
 | Problème | À vérifier |
 |---|---|
-| Le téléphone n'atteint pas Séance | Windows classe peut-être le réseau comme « public » : passe-le en « privé » |
+| Le téléphone n'atteint pas Séance | Windows classe peut-être le réseau comme « public » : passe-le en « privé ». Si seul `seance.local` échoue, utilise l'adresse en chiffres |
 | « Accès refusé » avec Docker | `docker compose logs seance` donne l'adresse à ajouter dans `SEANCE_SOURCES` |
 | Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
 | Un programme ne démarre pas | Page **Services**, puis les journaux `seance.log` et `services.log` |
@@ -232,6 +234,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 ## Limites connues
 
 - Torrents uniquement : l'Usenet n'est pas géré.
+- `http://seance.local` a été vérifié depuis le PC sous Windows, pas encore depuis un téléphone. Deux PC avec Séance sur le même réseau se disputeraient ce nom.
 - Le VPN n'a pas été essayé avec un compte Proton réel. Sous Windows, la liaison est testée avec un faux qBittorrent ; sous Docker, la coupure est vérifiée avec un serveur VPN injoignable.
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.

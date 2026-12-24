@@ -1,5 +1,6 @@
 // L'accès depuis le téléphone : un second port (7911), ouvert au réseau local seulement quand on l'active,
 // protégé par un code saisi une fois. Le port du PC (127.0.0.1) ne change pas et ne demande rien.
+// Quand c'est possible, on l'ouvre aussi à l'adresse http://seance.local (nom.js, port 80).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
@@ -8,7 +9,9 @@ import { Erreur } from './arr.js'
 import { creerServeur } from './http.js'
 import { eleve, powershell } from './systeme/commandes.js'
 
-const REGLE = 'Seance (telephone)'
+const REGLE = 'Seance (reseau local)'
+/** La règle d'avant le nom seance.local, qui n'ouvrait que le port 7911. */
+const ANCIENNE = 'Seance (telephone)'
 const COOKIE = 'seance'
 const QUART = 15 * 60_000
 
@@ -19,7 +22,7 @@ const mesAdresses = () => Object.values(networkInterfaces()).flat().filter((i) =
 const empreinte = (t) => createHash('sha256').update(t).digest('hex')
 
 /** Ce que Windows doit faire et dire : le pare-feu et le type du réseau. Remplacé dans les tests. */
-export function reseauWindows(port, programme = process.execPath) {
+export function reseauWindows(ports, programme = process.execPath) {
   const q = (s) => `'${s.replaceAll("'", "''")}'`
   return {
     async regleOuverte() {
@@ -30,9 +33,10 @@ export function reseauWindows(port, programme = process.execPath) {
     async ouvrir() {
       const script = [
         `$ErrorActionPreference='Stop'`,
-        `Get-NetFirewallRule -DisplayName ${q(REGLE)} -ErrorAction SilentlyContinue|Remove-NetFirewallRule`,
+        `Get-NetFirewallRule -DisplayName ${q(REGLE)},${q(ANCIENNE)} -ErrorAction SilentlyContinue|Remove-NetFirewallRule`,
         `Get-NetFirewallApplicationFilter -Program ${q(programme)} -ErrorAction SilentlyContinue|Get-NetFirewallRule|Where-Object{$_.Direction -eq 'Inbound' -and $_.Action -eq 'Block'}|Remove-NetFirewallRule`,
-        `New-NetFirewallRule -DisplayName ${q(REGLE)} -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${port} -Program ${q(programme)} -Profile Private -RemoteAddress LocalSubnet|Out-Null`
+        // 5353 : les questions « qui est seance.local ? ».
+        ...[['TCP', ports.join(',')], ['UDP', 5353]].map(([protocole, p]) => `New-NetFirewallRule -DisplayName ${q(REGLE)} -Direction Inbound -Action Allow -Protocol ${protocole} -LocalPort ${p} -Program ${q(programme)} -Profile Private -RemoteAddress LocalSubnet|Out-Null`)
       ].join(';')
       const code = await eleve('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')])
       if (code !== 0) throw new Erreur('Le pare-feu de Windows a refusé la règle.')
@@ -46,7 +50,7 @@ export function reseauWindows(port, programme = process.execPath) {
 }
 
 /** En Docker : portPublic est le port vu de l'extérieur du conteneur, et hoteAdmis juge l'adresse demandée. */
-export function creerAcces({ donnees, port = 7911, reseau = reseauWindows(port), ecoute = '0.0.0.0', adresses = mesAdresses, portPublic = port, hoteAdmis = null }) {
+export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = null, reseau = reseauWindows(portCourt ? [port, portCourt] : [port]), ecoute = '0.0.0.0', adresses = mesAdresses, portPublic = port, hoteAdmis = null }) {
   const fichier = join(donnees, 'acces.json')
   const lire = () => {
     try {
@@ -63,6 +67,8 @@ export function creerAcces({ donnees, port = 7911, reseau = reseauWindows(port),
 
   let application = null
   let serveur = null
+  /** Le même, sur le port court, pour une adresse sans numéro. null si ce port est pris. */
+  let court = null
   let memo = { date: 0, promesse: null }
   const echecs = new Map()
 
@@ -72,20 +78,26 @@ export function creerAcces({ donnees, port = 7911, reseau = reseauWindows(port),
   }
 
   function fermer() {
-    serveur?.closeAllConnections()
-    serveur?.close()
-    serveur = null
+    for (const s of [serveur, court]) {
+      s?.closeAllConnections()
+      s?.close()
+    }
+    serveur = court = null
+    annonce?.fermer()
   }
-  function ouvrir() {
-    if (serveur) return Promise.resolve()
+  function ecouter(p) {
     const s = creerServeur(application, porte)
     return new Promise((ok, non) => {
-      s.once('error', (e) => non(new Erreur(e.code === 'EADDRINUSE' ? `Le port ${port} est pris par un autre programme.` : e.message)))
-      s.listen(port, ecoute, () => {
-        serveur = s
-        ok()
-      })
+      s.once('error', (e) => non(new Erreur(e.code === 'EADDRINUSE' ? `Le port ${p} est pris par un autre programme.` : e.message)))
+      s.listen(p, ecoute, () => ok(s))
     })
+  }
+  async function ouvrir() {
+    if (serveur) return
+    serveur = await ecouter(port)
+    // Le nom et le port court sont un confort : sans eux, l'adresse en chiffres marche toujours.
+    if (portCourt) court = await ecouter(portCourt).catch(() => null)
+    await annonce?.ouvrir().catch(() => {})
   }
 
   /** Cinq essais ratés par appareil, vingt en tout, par quart d'heure : deviner le code prendrait des années. */
@@ -97,7 +109,11 @@ export function creerAcces({ donnees, port = 7911, reseau = reseauWindows(port),
     admet(req) {
       const ip = nue(req.socket.remoteAddress)
       const p = req.socket.localPort
-      return (privee(ip) || ip === '127.0.0.1') && (hoteAdmis ? hoteAdmis(req.headers.host ?? '') : [...adresses(), '127.0.0.1'].some((a) => req.headers.host === `${a}:${p}`))
+      const hote = (req.headers.host ?? '').toLowerCase()
+      // Le navigateur ne dit pas le port 80.
+      const demande = /:\d+$/.test(hote) ? hote : `${hote}:80`
+      const noms = [...adresses(), '127.0.0.1', ...(annonce ? [annonce.nom] : [])]
+      return (privee(ip) || ip === '127.0.0.1') && (hoteAdmis ? hoteAdmis(hote) : noms.some((a) => demande === `${a}:${p}`))
     },
     connecte(req) {
       const jeton = new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})`).exec(req.headers.cookie ?? '')?.[1]
@@ -130,6 +146,7 @@ export function creerAcces({ donnees, port = 7911, reseau = reseauWindows(port),
       actif: true,
       enEcoute: Boolean(serveur),
       code: v.code,
+      nom: annonce?.actif() ? `http://${annonce.nom}${!court ? `:${portPublic}` : portCourt === 80 ? '' : `:${portCourt}`}` : null,
       adresses: liste.map((a) => `http://${a.ip}:${portPublic}`),
       reseauPublic: liste.length > 0 && liste.every((a) => a.public),
       appareils: v.sessions?.length ?? 0

@@ -124,7 +124,7 @@ const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase
 const fiches = (l, terme) => l.filter((x) => sansAccents(terme).startsWith(sansAccents(x.title)))
 
 /** systeme: false pour une application sans gestion des programmes. */
-export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
+export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null } = {}) {
   const d = donnees()
   const media = mkdtempSync(join(tmpdir(), 'seance-'))
   mkdirSync(join(media, 'outils'))
@@ -252,7 +252,7 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
   // Le pare-feu et le réseau sont faux, et le port du téléphone reste sur ce PC.
   const pareFeu = { ouverte: false, async regleOuverte() { return this.ouverte }, async ouvrir() { this.ouverte = true }, async profils() { return [{ ip: '192.168.1.20', public: false }] } }
   const portTelephone = await new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)) }) })
-  const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, reseau: pareFeu, ecoute: '127.0.0.1' })
+  const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, annonce, portCourt, reseau: pareFeu, ecoute: '127.0.0.1' })
   const application = creerApplication(config, qb, programmes?.systeme, acces)
   await acces.demarrer(application)
   const seance = creerServeur(application)

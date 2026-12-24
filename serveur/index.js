@@ -6,6 +6,7 @@ import { DONNEES, lireConfig } from './config.js'
 import { creerServeur } from './http.js'
 import { surveiller } from './notifications.js'
 import { creerQb } from './qbittorrent.js'
+import { creerNom } from './nom.js'
 import { creerCoffre } from './secret.js'
 import { creerSysteme } from './systeme/systeme.js'
 
@@ -19,7 +20,7 @@ process.on('uncaughtException', (e) => {
 const config = lireConfig()
 const qb = creerQb(config.qbittorrent, creerCoffre(join(DONNEES, 'qbittorrent.secret')))
 const systeme = creerSysteme({ config, donnees: DONNEES, qb, coffre: creerCoffre(join(DONNEES, 'identifiants.secret')) })
-const acces = creerAcces({ donnees: DONNEES, port: config.portTelephone })
+const acces = creerAcces({ donnees: DONNEES, port: config.portTelephone, portCourt: 80, annonce: creerNom() })
 const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces)
 
 surveiller(application.journal, async (e) => {
