@@ -1,0 +1,13 @@
+# Le relais HTTPS devant Séance (docker-compose.internet.yml). Caddy demande et renouvelle seul le certificat, et
+# renvoie vers HTTPS ce qui arrive en HTTP. Il remplace X-Forwarded-For par l'adresse qu'il voit : c'est elle que
+# Séance compte pour limiter les essais de connexion.
+{$SEANCE_DOMAINE} {
+	# Seulement les fichiers de l'interface : compresser des réponses privées aide à en deviner le contenu.
+	@interface path / /assets/*
+	encode @interface zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	header -Server
+	reverse_proxy seance:7912
+}

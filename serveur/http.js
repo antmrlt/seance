@@ -1,8 +1,11 @@
-// Serveur de l'interface et de son API. Celui du PC n'écoute que sur 127.0.0.1 ; celui du téléphone
-// (acces.js) passe en plus par une porte : réseau local et code de connexion.
+// Serveur de l'interface et de son API. Trois portes, et aucune sans contrôle :
+//  - celle du PC, qui n'écoute que sur 127.0.0.1, demande le compte (compte/compte.js) ;
+//  - celle d'Internet, derrière un relais HTTPS (docker-compose.internet.yml), demande le compte ;
+//  - celle du téléphone (acces.js), sur le réseau local, demande le code affiché sur le PC.
 import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
 import { basename, extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream'
 
@@ -15,24 +18,36 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2'
 }
+/** Sans les deux « publickey-credentials », pas de clé d'accès. */
+const PERMISSIONS = 'camera=(), geolocation=(), microphone=(), payment=(), usb=(), publickey-credentials-create=(self), publickey-credentials-get=(self)'
 const SECURITE = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com https://static.tvmaze.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': PERMISSIONS,
+  'X-Robots-Tag': 'noindex, nofollow',
   'Cache-Control': 'no-store'
 }
 
-async function lireCorps(req) {
-  let texte = ''
+async function lireCorps(req, max = 200_000) {
+  const morceaux = []
+  let taille = 0
   for await (const m of req) {
-    texte += m
-    if (texte.length > 200_000) throw Object.assign(new Error('Demande trop longue.'), { statut: 413 })
+    taille += m.length
+    if (taille > max) throw Object.assign(new Error('Demande trop longue.'), { statut: 413 })
+    morceaux.push(m)
   }
+  let corps = {}
   try {
-    return texte ? JSON.parse(texte) : {}
+    if (taille) corps = JSON.parse(Buffer.concat(morceaux).toString('utf8'))
   } catch {
-    throw Object.assign(new Error('Demande illisible.'), { statut: 400 })
+    // refusé juste après
+    corps = null
   }
+  if (!corps || typeof corps !== 'object') throw Object.assign(new Error('Demande illisible.'), { statut: 400 })
+  return corps
 }
 
 /** Envoie une vidéo à enregistrer sur l'appareil. Les reprises (Range) marchent : un film pèse des gigaoctets. */
@@ -63,21 +78,46 @@ async function envoyer(req, res, chemin) {
   pipeline(createReadStream(chemin, { start: debut, end: fin }), res, () => {})
 }
 
-/** Réservé au PC : les mots de passe, le réglage de l'accès lui-même et le VPN. */
+/** Réservé au PC : les mots de passe des programmes, le réglage de l'accès lui-même et le VPN. */
 const RESERVE = /^(systeme\/identifiants|acces|vpn)(\/|$)/
+/** À confirmer même connecté : ce qui montre un mot de passe ou ouvre une autre porte. */
+const SENSIBLE = /^(GET systeme\/identifiants|PUT acces|POST acces\/code)$/
 
-/** admet : remplace la vérification de l'adresse demandée quand le navigateur n'est pas sur la même machine que le serveur (Docker). */
-export function creerServeur(application, porte = null, admet = null) {
+/**
+ * Derrière le relais HTTPS : seulement notre nom, seulement ce qui est arrivé en HTTPS. L'adresse du visiteur est la
+ * dernière de la liste, celle que le relais a vue lui-même ; les précédentes viennent du visiteur, donc de n'importe où.
+ */
+function lireRelais(req, domaine) {
+  const hote = (req.headers.host ?? '').toLowerCase()
+  const ip = String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim()
+  return hote === domaine && req.headers['x-forwarded-proto'] === 'https' && isIP(ip) ? { ip, https: true } : null
+}
+
+/** Une demande qui change quelque chose doit venir de nos pages. Un programme sans navigateur n'envoie pas ces en-têtes. */
+const memeOrigine = (req, origine) => [undefined, origine].includes(req.headers.origin) && [undefined, 'same-origin'].includes(req.headers['sec-fetch-site'])
+
+/**
+ * compte : demande d'être connecté. porte : la porte du téléphone, avec son code. Il faut l'un des deux ; seuls les
+ * tests et la démonstration, sur de fausses données, s'en passent en le disant (sansCompte).
+ * domaine : ce serveur est derrière le relais HTTPS, à cette adresse.
+ * admet : remplace la vérification de l'adresse demandée quand le navigateur n'est pas sur la même machine que le serveur (Docker).
+ */
+export function creerServeur(application, { porte = null, compte = null, domaine = null, admet = null, sansCompte = false } = {}) {
+  if (!porte && !compte && !sansCompte) throw new Error('Un serveur sans contrôle d’accès : refusé.')
+  if (domaine && !compte) throw new Error('Une adresse sur Internet demande un compte.')
+  const securite = domaine ? { ...SECURITE, 'Strict-Transport-Security': 'max-age=31536000' } : SECURITE
   return createServer(async (req, res) => {
-    const repondre = (statut, type, corps) => res.writeHead(statut, { ...SECURITE, 'Content-Type': type }).end(corps)
+    const repondre = (statut, type, corps) => res.writeHead(statut, { ...securite, 'Content-Type': type }).end(corps)
     const json = (statut, v) => repondre(statut, 'application/json; charset=utf-8', JSON.stringify(v))
     try {
       // Un site web ouvert dans le navigateur ne doit pas pouvoir piloter l'outil : on vérifie l'adresse
       // demandée (DNS rebinding) et un en-tête qu'une autre origine n'a pas le droit d'envoyer (CSRF).
       const { port } = req.socket.address()
-      const admis = porte ? porte.admet(req) : admet ? admet(req) : [`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)
+      const relais = domaine && lireRelais(req, domaine)
+      const admis = domaine ? Boolean(relais) : porte ? porte.admet(req) : admet ? admet(req) : [`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)
       if (!admis) return json(403, { erreur: 'Accès refusé.' })
       const url = new URL(req.url, 'http://127.0.0.1')
+      const client = compte?.client(req, relais || { ip: (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '') })
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-seance'] !== '1') return json(403, { erreur: 'Accès refusé.' })
         const route = url.pathname.slice(5)
@@ -86,8 +126,20 @@ export function creerServeur(application, porte = null, admet = null) {
             res.setHeader('Set-Cookie', porte.connexion(req, (await lireCorps(req)).code))
             return json(200, null)
           }
-          if (!porte.connecte(req)) return json(401, { erreur: 'Saisis le code affiché sur le PC.' })
+          if (!porte.connecte(req)) return json(401, { erreur: 'Saisis le code affiché sur le PC.', mode: 'code' })
           if (RESERVE.test(route)) return json(403, { erreur: 'À faire sur le PC.' })
+        }
+        if (compte) {
+          if (req.method !== 'GET' && !memeOrigine(req, client.origine)) return json(403, { erreur: 'Accès refusé.' })
+          if (/^(session|compte)(\/|$)/.test(route)) {
+            const r = await compte.traiter(client, req.method, route, req.method === 'GET' ? undefined : await lireCorps(req, 20_000))
+            if (r.cookies.length) res.setHeader('Set-Cookie', r.cookies)
+            return json(200, r.corps)
+          }
+          const session = compte.session(client)
+          if (!session) return json(401, { erreur: 'Connecte-toi.', mode: 'compte' })
+          if (domaine && RESERVE.test(route)) return json(403, { erreur: 'À faire sur le serveur.' })
+          if (SENSIBLE.test(`${req.method} ${route}`)) compte.exigerVerifiee(session)
         }
         const corps = req.method === 'GET' ? undefined : await lireCorps(req)
         return json(200, await application.traiter(req.method, route, corps, url.searchParams))
@@ -96,6 +148,7 @@ export function creerServeur(application, porte = null, admet = null) {
       const video = ['GET', 'HEAD'].includes(req.method) && /^\/fichier\/(films|series)\/(\d+)(?:\/(\d+))?$/.exec(url.pathname)
       if (video) {
         if (porte && !porte.connecte(req)) return json(401, { erreur: 'Saisis d’abord le code dans Séance.' })
+        if (compte && !compte.session(client)) return json(401, { erreur: 'Connecte-toi d’abord dans Séance.' })
         if (![undefined, 'same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return json(403, { erreur: 'Accès refusé.' })
         return await envoyer(req, res, await application.fichier(video[1], Number(video[2]), Number(video[3] ?? 0)))
       }
@@ -113,7 +166,8 @@ export function creerServeur(application, porte = null, admet = null) {
       return repondre(200, type, contenu)
     } catch (e) {
       if (!e.statut) console.error(e)
-      json(e.statut ?? 500, { erreur: e.statut ? e.message : 'Erreur interne de Séance.' })
+      if (res.headersSent) return void res.destroy()
+      json(e.statut ?? 500, { erreur: e.statut ? e.message : 'Erreur interne de Séance.', ...(e.confirmer && { confirmer: true }), ...(e.mode && { mode: e.mode }) })
     }
   })
 }

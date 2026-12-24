@@ -34,7 +34,7 @@ services:
       preparer:
         condition: service_completed_successfully
     ports:
-      # Sans code : ne jamais publier ailleurs que sur 127.0.0.1.
+      # Pas chiffré : ne jamais publier ailleurs que sur 127.0.0.1. Pour Internet : docker-compose.internet.yml.
       - "127.0.0.1:${SEANCE_PORT:-7900}:7900"
       # Autres appareils, avec code : ouvert au réseau seulement si SEANCE_ECOUTE_RESEAU=0.0.0.0,
       # et le port ne répond que si l'accès est activé dans Séance.

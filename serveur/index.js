@@ -1,7 +1,8 @@
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { creerAcces } from './acces.js'
 import { creerApplication } from './application.js'
+import { creerCompte } from './compte/compte.js'
 import { DONNEES, lireConfig } from './config.js'
 import { creerServeur } from './http.js'
 import { surveiller } from './notifications.js'
@@ -35,7 +36,9 @@ surveiller(application.journal, async (e) => {
 // Après une mise à jour, la nouvelle copie attend que l'ancienne libère le port.
 const relance = process.argv.includes('--relance')
 const debut = Date.now()
-const serveur = creerServeur(application)
+// Personne d'autre que ce PC n'atteint cette adresse : le compte s'y crée sans code d'installation.
+const compte = creerCompte({ donnees: DONNEES })
+const serveur = creerServeur(application, { compte })
 serveur.on('error', (e) => {
   if (e.code !== 'EADDRINUSE') throw e
   if (relance && Date.now() - debut < 20000) return void setTimeout(() => serveur.listen(config.port, '127.0.0.1'), 500)
@@ -46,6 +49,12 @@ serveur.on('listening', () => {
   console.log(`Séance : http://127.0.0.1:${config.port}`)
   // Les programmes qui doivent rester lancés démarrent avec Séance, et sont relancés s'ils s'arrêtent.
   systeme.surveiller()
+  // L'installeur n'a pas de compte : il laisse sa demande dans les données, que seul cet utilisateur Windows peut écrire.
+  const demande = join(DONNEES, 'a-installer')
+  if (existsSync(demande)) {
+    rmSync(demande, { force: true })
+    void application.traiter('POST', 'systeme/installer').catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} installation : ${e.message}\n`))
+  }
   // Le téléphone, si l'accès est activé. Un port pris n'empêche pas Séance de tourner sur le PC.
   acces.demarrer(application).catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} téléphone : ${e.message}\n`))
 })

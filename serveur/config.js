@@ -65,6 +65,13 @@ const ENVIRONNEMENT = {
   configProwlarr: 'SEANCE_CONFIG_PROWLARR'
 }
 const liste = (texte) => String(texte ?? '').split(/[\s,]+/).filter(Boolean)
+/** « https://Films.exemple.fr/ » est compris ; une adresse en chiffres ou un nom sans point, non : pas de certificat. */
+function domaine(texte) {
+  if (!texte) return null
+  const nom = texte.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '')
+  if (!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(nom)) throw new Error(`SEANCE_DOMAINE : « ${texte} » n’est pas un nom de domaine (ex. films.exemple.fr).`)
+  return nom
+}
 
 /** `donnees/config.json` (facultatif) remplace les valeurs par défaut. Ex. : { "media": "D:\\Media" } */
 export function lireConfig(env = process.env) {
@@ -88,6 +95,8 @@ export function lireConfig(env = process.env) {
       /** Adresses supplémentaires admises sans code (la passerelle du réseau Docker l'est déjà). */
       sources: liste(env.SEANCE_SOURCES),
       accesReseau: env.SEANCE_ACCES_RESEAU === '1',
+      /** Le nom sur Internet, derrière le relais HTTPS (docker-compose.internet.yml). */
+      domaine: domaine(env.SEANCE_DOMAINE),
       /** Les pages des programmes, telles que le navigateur les ouvre. */
       pages: { qbittorrent: env.SEANCE_OUVRIR_QBITTORRENT, prowlarr: env.SEANCE_OUVRIR_PROWLARR, radarr: env.SEANCE_OUVRIR_RADARR, sonarr: env.SEANCE_OUVRIR_SONARR }
     }

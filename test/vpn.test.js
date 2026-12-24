@@ -17,7 +17,7 @@ async function monter(t) {
   const { creerQb } = await import('../serveur/qbittorrent.js')
   const qb = creerQb(s.qbittorrent, { lire: async () => ({ utilisateur: 'admin', motDePasse: 'bon' }) })
   const application = creerApplication(s.config, qb)
-  const serveur = creerServeur(application)
+  const serveur = creerServeur(application, { sansCompte: true })
   await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok))
   t.after(() => (serveur.closeAllConnections(), serveur.close()))
   return { ...s, application, base: `http://127.0.0.1:${serveur.address().port}` }

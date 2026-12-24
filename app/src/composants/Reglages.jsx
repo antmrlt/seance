@@ -83,7 +83,7 @@ function Noms() {
 }
 
 export function Reglages() {
-  const { etat, agir, confirmer } = useSeance()
+  const { etat, agir, confirmer, avecCompte, quitter } = useSeance()
   const [connexion, setConnexion] = useState(false)
   if (!etat) return <div className="reglages" role="dialog" aria-label="Réglages"><p className="texte-second">Chargement…</p></div>
   const { disque: d, menage: m } = etat
@@ -146,6 +146,19 @@ export function Reglages() {
                 Connecter qBittorrent
               </button>
             )}
+          </section>
+        )}
+        {avecCompte && (
+          <section>
+            <h2 className="sur-titre">Compte</h2>
+            <div className="reglages-compte">
+              <a className="bouton discret" href="#/compte">
+                Sécurité
+              </a>
+              <button type="button" className="bouton discret" onClick={quitter}>
+                Se déconnecter
+              </button>
+            </div>
           </section>
         )}
       </div>

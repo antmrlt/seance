@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { creerAcces } from '../serveur/acces.js'
 import { creerApplication } from '../serveur/application.js'
+import { creerCompte } from '../serveur/compte/compte.js'
 import { creerServeur } from '../serveur/http.js'
 import { creerQb } from '../serveur/qbittorrent.js'
 import { systemeFaux } from './faux-systeme.js'
@@ -123,8 +124,11 @@ const adresse = (s) => `http://127.0.0.1:${s.address().port}`
 const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const fiches = (l, terme) => l.filter((x) => sansAccents(terme).startsWith(sansAccents(x.title)))
 
-/** systeme: false pour une application sans gestion des programmes. */
-export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null } = {}) {
+/**
+ * systeme: false pour une application sans gestion des programmes. compte : les réglages de creerCompte, pour demander
+ * la connexion comme en vrai (avec un calcul allégé) ; sans, l'application est ouverte. domaine : la porte d'Internet en plus.
+ */
+export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null, compte: reglages = null, domaine = null } = {}) {
   const d = donnees()
   const media = mkdtempSync(join(tmpdir(), 'seance-'))
   mkdirSync(join(media, 'outils'))
@@ -255,9 +259,12 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, annonce, portCourt, reseau: pareFeu, ecoute: '127.0.0.1' })
   const application = creerApplication(config, qb, programmes?.systeme, acces)
   await acces.demarrer(application)
-  const seance = creerServeur(application)
+  const compte = reglages && creerCompte({ donnees: join(media, 'compte'), cout: 1024, ...reglages })
+  const seance = creerServeur(application, compte ? { compte } : { sansCompte: true })
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
-  return { d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), fermer: () => acces.fermer() || [seance, radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  const internet = domaine && creerServeur(application, { compte, domaine })
+  if (internet) await new Promise((ok) => internet.listen(0, '127.0.0.1', ok))
+  return { d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
 }
 
 if (process.argv[1] === import.meta.filename) {

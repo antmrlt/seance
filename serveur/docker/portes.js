@@ -1,7 +1,7 @@
-// Qui peut parler à Séance quand elle tourne dans un conteneur. Docker ne publie le port sans code que sur
+// Qui peut parler à Séance quand elle tourne dans un conteneur. Docker ne publie le port principal que sur
 // 127.0.0.1 de l'hôte : les demandes arrivent alors de la passerelle du réseau Docker. Tout le reste (un autre
-// conteneur, ou le réseau local si quelqu'un a changé la publication du port) est refusé et doit passer par le
-// port protégé par le code.
+// conteneur, ou le réseau local si quelqu'un a changé la publication du port) est refusé : cette liaison n'est pas
+// chiffrée, le mot de passe du compte n'a pas à y passer.
 import { readFileSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
 import { privee } from '../acces.js'
@@ -26,7 +26,7 @@ export function passerelle(table) {
 }
 
 /**
- * La porte du port principal, sans code.
+ * La porte du port principal, avant même le compte.
  * port : dans le conteneur. portPublic : sur l'hôte. sources : adresses admises en plus (« * » pour toutes,
  * un préfixe s'il finit par un point).
  */
@@ -38,7 +38,7 @@ export function porteLocale({ port, portPublic = port, sources = [], voie = pass
     if (!boucle(ip) && !admises.some((a) => a === '*' || a === ip || (a.endsWith('.') && ip.startsWith(a)))) {
       if (!refusees.has(ip) && refusees.size < 50) {
         refusees.add(ip)
-        signaler(`Demande refusée depuis ${ip} sur le port sans code. Si c’est bien cet ordinateur, ajoute SEANCE_SOURCES=${ip} dans .env.`)
+        signaler(`Demande refusée depuis ${ip} sur le port principal. Si c’est bien cet ordinateur, ajoute SEANCE_SOURCES=${ip} dans .env.`)
       }
       return false
     }

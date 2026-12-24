@@ -558,6 +558,32 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .connexion input { min-height: 56px; border: 1px solid var(--trait-2); border-radius: var(--rayon); background: var(--surface); color: var(--texte); text-align: center; font: 500 24px/32px 'Inter Variable', system-ui, sans-serif; letter-spacing: 0.1em; }
 .connexion .bouton { justify-content: center; min-height: 44px; }
 
+/* ---------- entrer, et le compte ---------- */
+.entree { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 32px; padding: 32px 24px; }
+.entree form, .entree-bloc { width: min(360px, 100%); }
+.entree h1 { font-size: 24px; line-height: 32px; margin-bottom: 4px; }
+.entree .bouton.large { min-height: 44px; margin-top: 24px; }
+.entree .souci { margin-top: 16px; }
+.entree-ou { margin-top: 20px; color: var(--texte-3); font-size: 13px; text-align: center; }
+.champ-secret { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.champ-secret input { grid-area: 1 / 1 / 2 / 3; padding-right: 96px; }
+.champ-secret .bouton { grid-area: 1 / 2; margin-right: 4px; box-shadow: none; }
+.champ-code { font: 500 16px/24px ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.08em; }
+.lien-bouton { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--texte-2); font-size: 13px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--trait-3); }
+.lien-bouton:hover { color: var(--texte); }
+.qr { display: grid; justify-items: center; gap: 12px; margin-top: 16px; text-align: center; font-size: 13px; }
+.qr svg { width: 200px; border-radius: var(--rayon); fill: #0b0b0c; }
+.qr-fond { fill: #fff; }
+.qr code { font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: all; }
+.codes-secours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 16px; padding: 16px; border: 1px solid var(--trait-2); border-radius: var(--rayon); background: var(--surface); }
+.codes-secours code { font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: nowrap; }
+.codes-secours + .boutons { margin-top: 16px; }
+.reglages-compte { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.sur-titre + .texte-second + .sources { margin-top: 16px; }
+.journal { font-size: 13px; }
+.journal li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
+.journal time, .journal small { color: var(--texte-3); font-size: 13px; }
+
 /* ---------- téléphone ---------- */
 @media (max-width: 720px) {
   :root { --carte: 120px; --barre: 53px; }
@@ -577,6 +603,8 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .filtre-nom { min-width: 0; width: 100%; }
   .dialogue-versions .dialogue-corps { padding: 20px; }
   .barre-droite { right: 8px; top: 6px; }
+  .codes-secours { grid-template-columns: 1fr; justify-items: center; }
+  .journal li { grid-template-columns: 1fr; gap: 0; }
   .reglages { right: 8px; top: 52px; }
   .accueil-recherche { min-height: calc(100svh - var(--barre) - 160px); }
   .recherche { height: 56px; padding-left: 16px; }

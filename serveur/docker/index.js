@@ -1,12 +1,14 @@
 // Séance en conteneur (docker compose). Même application que sous Windows, sans rien de ce qui appartient à
 // Windows : ni gestion des programmes, ni DPAPI, ni pare-feu, ni notifications.
-// Deux ports : le principal, sans code, que Docker ne publie que sur 127.0.0.1 de l'hôte ; et celui des autres
-// appareils, qui demande le code, ouvert seulement quand on l'active.
+// Trois ports : le principal, que Docker ne publie que sur 127.0.0.1 de l'hôte ; celui du relais HTTPS, quand Séance
+// est ouverte à Internet ; et celui des autres appareils du réseau local, qui demande un code, quand on l'active.
+// Les deux premiers demandent le compte.
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { creerAcces } from '../acces.js'
 import { creerApplication } from '../application.js'
 import { creerArr } from '../arr.js'
+import { creerCompte } from '../compte/compte.js'
 import { DONNEES, lireConfig } from '../config.js'
 import { creerServeur } from '../http.js'
 import { creerQb } from '../qbittorrent.js'
@@ -32,8 +34,11 @@ rmSync(join(config.outils, 'sous-titres.lock'), { force: true })
 
 const qb = creerQb(config.qbittorrent, creerCoffreFichier(join(DONNEES, 'qbittorrent.secret')))
 const systeme = creerSystemeDocker({ config, donnees: DONNEES, qb, coffre: creerCoffreFichier(join(DONNEES, 'identifiants.secret')) })
-const { adresses, sources, accesReseau, port: portPublic, portTelephone } = config.docker
-const acces = creerAcces({
+const { adresses, sources, accesReseau, domaine, port: portPublic, portTelephone } = config.docker
+/** Le port que le relais joint, sur leur réseau à eux. Jamais publié. */
+const PORT_RELAIS = 7912
+// Ouverte à Internet, Séance n'a qu'une sorte d'entrée : un code à 8 chiffres sans chiffrement n'y a pas sa place.
+const acces = domaine ? null : creerAcces({
   donnees: DONNEES,
   port: config.portTelephone,
   portPublic: portTelephone,
@@ -52,11 +57,18 @@ const imports = creerImports({
   }
 })
 
-const serveur = creerServeur(application, null, porteLocale({ port: config.port, portPublic, sources }))
+const compte = creerCompte({ donnees: DONNEES, exigerCode: true, dire: (m) => console.log(m) })
+const serveur = creerServeur(application, { compte, admet: porteLocale({ port: config.port, portPublic, sources }) })
+if (domaine) creerServeur(application, { compte, domaine }).listen(PORT_RELAIS, '0.0.0.0', () => console.log(`Séance : https://${domaine}`))
 serveur.listen(config.port, '0.0.0.0', async () => {
   console.log(`Séance : http://127.0.0.1:${portPublic}`)
+  compte.demarrer()
   void systeme.surveiller()
   imports.surveiller()
+  if (!acces) {
+    if (accesReseau) console.log('SEANCE_ACCES_RESEAU est ignoré : avec SEANCE_DOMAINE, on entre par le compte.')
+    return
+  }
   try {
     await acces.demarrer(application)
     // Serveur sans écran : l'accès s'active depuis .env, et le code se lit avec serveur/docker/code.js.

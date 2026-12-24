@@ -135,20 +135,18 @@ try {
     Set-ItemProperty $cle EstimatedSize $taille -Type DWord
 
     # ---- 7. Lancer Séance et lui confier le reste ----
+    # Séance demande un compte : la demande passe par un fichier, qu'elle lit et efface à son démarrage.
+    New-Item -ItemType Directory -Force $Donnees | Out-Null
+    New-Item -ItemType File -Force (Join-Path $Donnees 'a-installer') | Out-Null
     explorer.exe $Lien
     for ($i = 0; -not (Test-Port); $i++) {
         if ($i -ge 60) { throw "Séance ne démarre pas : voir $Donnees\seance.log" }
         Start-Sleep -Milliseconds 500
     }
     Write-Etape 'Séance tourne'
-    try {
-        [void](Invoke-RestMethod "http://127.0.0.1:$Port/api/systeme/installer" -Method Post -Headers @{ 'X-Seance' = '1' } -ContentType 'application/json' -Body '{}' -UseBasicParsing)
-    } catch {
-        Write-Host "    $($_.Exception.Message)"
-    }
     if (-not $SansOuvrir) { Start-Process $Node -ArgumentList "`"$(Join-Path $App 'serveur\ouvrir.js')`"", '#/services' -WindowStyle Hidden }
     Write-Host "`nSéance installe maintenant qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres (ou les met à jour)."
-    Write-Host 'Tu suis l''avancement dans sa fenêtre, page Services. Windows demandera une autorisation pour qBittorrent.'
+    Write-Host 'Crée ton compte dans sa fenêtre, puis suis l''avancement page Services. Windows demandera une autorisation pour qBittorrent.'
 } catch {
     Write-Host "`nL'installation s'est arrêtée : $($_.Exception.Message)" -ForegroundColor Red
     exit 1

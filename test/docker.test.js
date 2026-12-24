@@ -119,7 +119,7 @@ test('téléphone en Docker : adresse privée ou déclarée au port publié, pui
 })
 
 test('serveur : « admet » remplace la vérification de l’adresse demandée', async (t) => {
-  const serveur = creerServeur({ traiter: async () => ({}) }, null, porteLocale({ port: 7900, portPublic: 17900, voie: null }))
+  const serveur = creerServeur({ traiter: async () => ({}) }, { sansCompte: true, admet: porteLocale({ port: 7900, portPublic: 17900, voie: null }) })
   const base = await ecouter(serveur)
   t.after(() => serveur.close())
   assert.equal(await statut(base, '127.0.0.1:17900', '/api/etat'), 200)

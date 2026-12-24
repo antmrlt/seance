@@ -3,6 +3,10 @@
 /** Ouverte ailleurs que sur le PC (le téléphone) : ce qui n'agit que sur le PC est masqué. */
 export const DISTANT = !['127.0.0.1', 'localhost'].includes(globalThis.location?.hostname ?? 'localhost')
 
+/** Demande de confirmer son identité ; renvoie false si on renonce. Donné par App. */
+let confirmeur = null
+export const definirConfirmeur = (f) => (confirmeur = f)
+
 export async function api(methode, chemin, corps) {
   let r
   try {
@@ -12,11 +16,15 @@ export async function api(methode, chemin, corps) {
       body: corps ? JSON.stringify(corps) : undefined
     })
   } catch {
-    throw new Error('Séance ne tourne plus. Relance-la depuis son icône.')
+    throw new Error(DISTANT ? 'Séance ne répond pas. Vérifie ta connexion.' : 'Séance ne tourne plus. Relance-la depuis son icône.')
   }
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(j.erreur ?? 'Erreur inattendue.'), { statut: r.status })
-  return j
+  if (r.ok) return j
+  if (j.confirmer && confirmeur) {
+    if (await confirmeur()) return api(methode, chemin, corps)
+    throw Object.assign(new Error('Annulé : rien n’a changé.'), { annule: true })
+  }
+  throw Object.assign(new Error(j.erreur ?? 'Erreur inattendue.'), { statut: r.status, mode: j.mode })
 }
 
 const nombre = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d })

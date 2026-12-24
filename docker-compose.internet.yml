@@ -1,0 +1,55 @@
+# Séance sur un serveur, ouverte à Internet en HTTPS. Dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.internet.yml
+#   SEANCE_DOMAINE=films.exemple.fr   un nom qui pointe déjà vers ce serveur
+# Seuls les ports 80 et 443 s'ouvrent, et ils mènent à la page de connexion. qBittorrent, Prowlarr, Radarr et Sonarr
+# restent sur 127.0.0.1.
+services:
+  relais:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - seance
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SEANCE_DOMAINE: ${SEANCE_DOMAINE:?Mets ton nom de domaine dans .env}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Les certificats : à garder, Let's Encrypt en limite le nombre par semaine.
+      - relais-donnees:/data
+      - relais-config:/config
+    # Un réseau à part : si le relais était compromis, il ne verrait que la page de connexion.
+    networks:
+      - facade
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+  seance:
+    environment:
+      SEANCE_DOMAINE: ${SEANCE_DOMAINE:?Mets ton nom de domaine dans .env}
+    networks:
+      # La sortie par défaut reste celle du réseau principal : c'est par elle que l'hôte joint le port 7900.
+      default:
+        gw_priority: 1
+      facade: {}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  facade:
+    # Sans cela, tous les visiteurs en IPv6 auraient la même adresse, celle de Docker : cinq essais ratés par l'un
+    # d'eux bloqueraient les autres. SEANCE_IPV6=false si le noyau du serveur n'a pas l'IPv6.
+    enable_ipv6: ${SEANCE_IPV6:-true}
+
+volumes:
+  relais-donnees:
+  relais-config:

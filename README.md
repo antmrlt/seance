@@ -32,6 +32,8 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.
 - Changement de version d'un film ou d'une saison.
 - Ajout de sources avec les filtres de Prowlarr.
+- Compte protégé par un mot de passe et un code à usage unique, ou par une clé d'accès (empreinte, visage).
+- Hébergement sur un serveur Linux, ouvert à Internet en HTTPS.
 - Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
 - Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
 - Installation et mises à jour des programmes depuis la page **Services**.
@@ -57,7 +59,7 @@ L'installeur :
 3. reprend les réglages d'une installation précédente ;
 4. la fait démarrer avec Windows et ajoute une icône sur le Bureau et dans le menu Démarrer ;
 5. l'inscrit dans Paramètres > Applications ;
-6. l'ouvre sur la page **Services**, qui installe ou met à jour les programmes puis les relie.
+6. l'ouvre : tu crées ton compte, pendant que la page **Services** installe ou met à jour les programmes puis les relie.
 
 Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Les films et séries vont dans `C:\Media` ; pour un autre dossier : `installer.cmd -Media D:\Media`. Relancer l'installeur d'une version plus récente met Séance à jour sans perdre les réglages.
 
@@ -71,7 +73,7 @@ cp .env.example .env      # PUID et PGID : ce que répondent `id -u` et `id -g`
 docker compose up -d
 ```
 
-Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement.
+Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement. Pour créer ton compte, il faut le code d'installation, que donne `docker compose exec seance node serveur/compte/secours.js`.
 
 | Variable de `.env` | Rôle | Par défaut |
 |---|---|---|
@@ -84,8 +86,25 @@ Mettre à jour : `git pull`, `docker compose pull`, puis `docker compose up -d -
 
 En Docker, c'est Docker qui installe et relance les programmes : les boutons correspondants n'existent pas, ni « Ouvrir le dossier » ni les notifications Windows.
 
+### Sur un serveur, ouvert à Internet
+
+Il faut un serveur Linux avec Docker, un nom de domaine qui pointe vers lui (enregistrement A, et AAAA s'il a une adresse IPv6), et ses ports 80 et 443 ouverts (TCP, plus UDP 443 pour HTTP/3). Après l'installation ci-dessus, ajoute dans `.env` :
+
+```sh
+COMPOSE_FILE=docker-compose.yml:docker-compose.internet.yml
+SEANCE_DOMAINE=films.exemple.fr
+```
+
+Lance `docker compose up -d`, lis le code d'installation avec `docker compose exec seance node serveur/compte/secours.js`, puis ouvre `https://films.exemple.fr` et crée ton compte. Ajoute ensuite une clé d'accès sur ton téléphone, page **Compte**.
+
+[Caddy](https://caddyserver.com) obtient et renouvelle le certificat. Seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
+
+Avec le VPN en plus : `COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml:docker-compose.internet.yml`. Vérifie que ton hébergeur accepte le torrent : beaucoup l'interdisent ou suspendent le serveur à la première plainte.
+
+Séance ne protège pas le serveur lui-même : SSH par clé uniquement, mises à jour automatiques du système, et une sauvegarde du dossier `config`.
+
 <details>
-<summary><b>Serveur sans écran, ou accès depuis le réseau</b></summary>
+<summary><b>Serveur sans écran, sur le réseau local seulement</b></summary>
 
 Dans `.env` :
 
@@ -97,7 +116,7 @@ SEANCE_ADRESSE=192.168.1.20      # l'adresse (ou le nom, ex. serveur.local) du s
 
 Puis `docker compose up -d`, et `docker compose exec seance node serveur/docker/code.js` donne le code à 8 chiffres. Ouvre `http://192.168.1.20:7911` et saisis-le. La liaison n'est pas chiffrée : réseau local de confiance seulement, jamais sur Internet.
 
-Pour tout gérer à distance, identifiants compris, passe par un tunnel SSH avec le même numéro de port : `ssh -L 7900:127.0.0.1:7900 utilisateur@serveur`. Ne change pas la publication du port 7900 sur `127.0.0.1` : il n'a pas de code.
+Pour tout gérer à distance, identifiants compris, passe par un tunnel SSH avec le même numéro de port : `ssh -L 7900:127.0.0.1:7900 utilisateur@serveur`. Ne change pas la publication du port 7900 sur `127.0.0.1` : il n'est pas chiffré.
 
 qBittorrent télécharge sans port entrant ouvert. Pour mieux partager, décommente les lignes `6881` de `docker-compose.yml` et redirige ce port sur ta box.
 
@@ -133,6 +152,25 @@ Un changement vaut pour les prochaines arrivées. Pour un film déjà là, sa fi
 ### Changer de version
 
 Utile quand une version a des sous-titres incrustés ou une mauvaise image : « Changer de version » sur la fiche d'un film, « Versions » sur une saison. La version choisie remplace l'ancienne, même si Radarr ou Sonarr la jugent moins bonne, et le film n'est plus surveillé pour que l'ancienne ne revienne pas. Les versions dont le nom annonce des sous-titres incrustés (KORSUB, HC…) sont signalées et jamais conseillées ; un nom qui ne l'annonce pas ne garantit rien.
+
+### Ton compte
+
+Séance demande de se connecter partout, y compris sur le PC où elle tourne. Il n'y a qu'un compte. Pour entrer :
+
+- le mot de passe **et** un code à 6 chiffres donné par une application (Google Authenticator, 2FAS, Aegis, un gestionnaire de mots de passe) ;
+- ou une clé d'accès : l'empreinte, le visage ou le code de l'appareil. Elle demande l'adresse HTTPS du serveur ; sur le PC, ouvre `http://localhost:7900` au lieu de `127.0.0.1`.
+
+Dix codes de secours, affichés à la création, remplacent le téléphone une fois chacun. La page **Compte** (réglages, puis Sécurité) change le mot de passe et l'application de codes, ajoute et retire des clés, montre et déconnecte les appareils, et tient le journal des connexions.
+
+**Mot de passe perdu.** Depuis la machine où tourne Séance, cette commande efface le compte pour en créer un nouveau. Les films et les réglages ne bougent pas.
+
+```sh
+docker compose exec seance node serveur/compte/secours.js effacer
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Seance\node\node.exe" "$env:LOCALAPPDATA\Seance\app\serveur\compte\secours.js" effacer
+```
 
 ### Depuis un téléphone ou un autre PC
 
@@ -216,11 +254,15 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 
 ## Sécurité
 
-- Par défaut, Séance n'écoute que sur `127.0.0.1` et refuse les demandes venant d'autres sites.
-- Sur le PC, elle n'a pas de mot de passe : toute personne qui utilise ta session peut s'en servir et voir les identifiants des programmes.
+- Par défaut, Séance n'écoute que sur `127.0.0.1`, demande de se connecter et refuse les demandes venant d'autres sites.
+- Le mot de passe est haché avec scrypt (128 Mo par essai). Le secret des codes est chiffré avec une clé tirée du mot de passe. Des sessions et des codes de secours, il ne reste que l'empreinte : le fichier du compte ne suffit pas pour entrer.
+- Cinq essais ratés par adresse et cinquante en tout, par quart d'heure. Un appareil déjà connecté une fois et les clés d'accès ont leur propre limite : une attaque ne peut pas t'enfermer dehors. La réponse ne dit pas si c'est le mot de passe ou le code qui est faux.
+- Une session dure 12 heures (2 sans s'en servir), ou 30 jours (7 sans s'en servir) avec « Rester connecté ». Les réglages de sécurité redemandent une vérification après dix minutes.
+- Sur un serveur, créer le compte demande un code écrit dans les données de Séance : le premier venu ne peut pas le prendre à ta place.
+- Quelqu'un qui a la main sur la machine ou sur ta session Windows peut lire les données de Séance et effacer le compte.
 - Les clés API ne quittent pas le serveur. Sur Windows, les identifiants sont chiffrés pour ton compte ; en Docker, ils sont dans un fichier non chiffré, lisible par le seul utilisateur de Séance.
 - L'accès réseau, coupé par défaut, ouvre les ports 80 et 7911 (Docker : 7911 seul), limités au réseau local et protégés par un code, avec un nombre d'essais limité. Les identifiants, ce réglage et le VPN restent réservés au PC.
-- La liaison est en HTTP, sans chiffrement : n'active l'accès que sur un réseau de confiance.
+- L'accès réseau est en HTTP, sans chiffrement, et son code remplace le compte : ne l'active que sur un réseau de confiance. Il n'existe pas quand Séance est ouverte à Internet (`SEANCE_DOMAINE`).
 
 ## Dépannage
 
@@ -228,6 +270,8 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 |---|---|
 | Le téléphone n'atteint pas Séance | Windows classe peut-être le réseau comme « public » : passe-le en « privé ». Si seul `seance.local` échoue, utilise l'adresse en chiffres |
 | « Accès refusé » avec Docker | `docker compose logs seance` donne l'adresse à ajouter dans `SEANCE_SOURCES` |
+| Pas de certificat HTTPS | Le nom doit pointer vers le serveur et les ports 80 et 443 être ouverts : `docker compose logs relais` dit ce qui bloque |
+| « Trop d'essais » | Attends un quart d'heure, ou utilise une clé d'accès |
 | Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
 | Un programme ne démarre pas | Page **Services**, puis les journaux `seance.log` et `services.log` |
 
@@ -235,6 +279,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 
 - Torrents uniquement : l'Usenet n'est pas géré.
 - `http://seance.local` a été vérifié depuis le PC sous Windows, pas encore depuis un téléphone. Deux PC avec Séance sur le même réseau se disputeraient ce nom.
+- L'ouverture à Internet a été essayée avec un certificat local, pas encore avec un vrai nom de domaine. Les clés d'accès ont été essayées avec un appareil simulé dans Edge. Le code de connexion n'a pas été audité par quelqu'un d'extérieur.
 - Le VPN n'a pas été essayé avec un compte Proton réel. Sous Windows, la liaison est testée avec un faux qBittorrent ; sous Docker, la coupure est vérifiée avec un serveur VPN injoignable.
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.

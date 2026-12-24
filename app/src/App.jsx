@@ -2,15 +2,18 @@ import { flushSync } from 'react-dom'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Alertes } from './composants/Alertes.jsx'
 import { Barre } from './composants/Barre.jsx'
+import { ConfirmerIdentite } from './composants/Confirmer.jsx'
 import { Connexion } from './composants/Connexion.jsx'
 import { Confirmation } from './composants/Dialogue.jsx'
+import { Entree } from './composants/Entree.jsx'
 import { Fiche } from './composants/Fiche.jsx'
 import { FicheSerie } from './composants/FicheSerie.jsx'
 import { Message } from './composants/Message.jsx'
 import { memoriserPrets } from './modele.js'
-import { api } from './outils.js'
+import { api, definirConfirmeur } from './outils.js'
 import { Arrivees } from './pages/Arrivees.jsx'
 import { Bibliotheque } from './pages/Bibliotheque.jsx'
+import { Compte } from './pages/Compte.jsx'
 import { Decouvrir } from './pages/Decouvrir.jsx'
 import { Services } from './pages/Services.jsx'
 import { Sources } from './pages/Sources.jsx'
@@ -18,14 +21,16 @@ import { Sources } from './pages/Sources.jsx'
 const Contexte = createContext(null)
 export const useSeance = () => useContext(Contexte)
 
-const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'services' }
+const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'services', '#/compte': 'compte' }
 const pageDe = (hash) => PAGES[hash] ?? 'bibliotheque'
 
 /** L'état de Séance, relu toutes les 2 secondes tant que la fenêtre est visible. */
 function useEtat() {
   const [etat, setEtat] = useState(null)
   const [panne, setPanne] = useState('')
-  const [aConnecter, setAConnecter] = useState(false)
+  /** 'compte' : se connecter. 'code' : le code affiché sur le PC, depuis le réseau local. */
+  const [aConnecter, setAConnecter] = useState('')
+  const attente = useRef(false)
   const suite = useRef(0)
   const actualiser = useCallback(async () => {
     const n = ++suite.current
@@ -34,17 +39,20 @@ function useEtat() {
       if (n !== suite.current) return
       setEtat(e)
       setPanne('')
-      setAConnecter(false)
+      setAConnecter('')
+      attente.current = false
     } catch (e) {
       if (n !== suite.current) return
-      // 401 : le téléphone n'a pas encore saisi le code (ou le code a changé).
-      if (e.statut === 401) setAConnecter(true)
-      else setPanne(e.message)
+      // 401 : pas encore connecté, ou plus.
+      if (e.statut === 401) {
+        setAConnecter(e.mode ?? 'code')
+        attente.current = true
+      } else setPanne(e.message)
     }
   }, [])
   useEffect(() => {
     void actualiser()
-    const minuteur = setInterval(() => !document.hidden && void actualiser(), 2000)
+    const minuteur = setInterval(() => !document.hidden && !attente.current && void actualiser(), 2000)
     const visible = () => !document.hidden && void actualiser()
     document.addEventListener('visibilitychange', visible)
     return () => {
@@ -61,6 +69,22 @@ export function App() {
   const [message, setMessage] = useState(null)
   const [demande, setDemande] = useState(null)
   const [fiche, setFiche] = useState({ id: 0, type: 'film' })
+  /** L'écran d'entrée reste affiché, même connecté : il montre les codes de secours. */
+  const [retenu, setRetenu] = useState(false)
+  const [identite, setIdentite] = useState(null)
+  const [avecCompte, setAvecCompte] = useState(false)
+
+  useEffect(() => {
+    // Une seule fenêtre pour toutes les demandes en cours.
+    let enCours = null
+    definirConfirmeur(() => (enCours ??= new Promise((ok) => setIdentite({ ok })).finally(() => (enCours = null))))
+    return () => definirConfirmeur(null)
+  }, [])
+  // Depuis le réseau local avec le code, ou en démonstration, il n'y a pas de compte à régler.
+  const connecte = Boolean(etat) && !aConnecter
+  useEffect(() => {
+    if (connecte) api('GET', 'session').then(() => setAvecCompte(true), () => setAvecCompte(false))
+  }, [connecte])
 
   useEffect(() => {
     // Changement d'écran en fondu (View Transitions) ; sans, le changement est direct.
@@ -93,7 +117,7 @@ export function App() {
         void actualiser()
         return r ?? true
       } catch (e) {
-        dire(e.message, true)
+        if (!e.annule) dire(e.message, true)
         return false
       }
     },
@@ -107,9 +131,20 @@ export function App() {
   const telechargementDe = useCallback((f) => (f.type === 'serie' ? parSerie.get(f.id) : parFilm.get(f.id)), [parFilm, parSerie])
   const ouvrirFiche = useCallback((id, type = 'film') => setFiche({ id, type }), [])
 
-  const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe }
+  const quitter = useCallback(
+    () =>
+      agir(async () => {
+        await api('POST', 'session/fermer', {})
+        // Tout recharger : rien de ce qui était affiché ne reste en mémoire.
+        location.replace('./')
+      }),
+    [agir]
+  )
 
-  if (aConnecter) return <Connexion connecte={actualiser} />
+  const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe, avecCompte, quitter }
+
+  if (aConnecter === 'code') return <Connexion connecte={actualiser} />
+  if (aConnecter || retenu) return <Entree connecte={actualiser} retenir={setRetenu} />
 
   return (
     <Contexte.Provider value={valeur}>
@@ -121,10 +156,12 @@ export function App() {
         {page === 'arrivees' && <Arrivees />}
         {page === 'sources' && <Sources />}
         {page === 'services' && <Services />}
+        {page === 'compte' && <Compte />}
       </main>
       <Fiche id={fiche.type === 'film' ? fiche.id : 0} fermer={() => setFiche({ id: 0, type: 'film' })} />
       <FicheSerie id={fiche.type === 'serie' ? fiche.id : 0} fermer={() => setFiche({ id: 0, type: 'serie' })} />
       <Confirmation demande={demande} fermer={() => setDemande(null)} />
+      <ConfirmerIdentite demande={identite} fermer={() => setIdentite(null)} />
       <Message message={message} />
     </Contexte.Provider>
   )
