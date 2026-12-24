@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { accord, api, debit, taille } from '../outils.js'
 import { ConnexionQb } from './ConnexionQb.jsx'
+import { Langues } from './Langues.jsx'
 
 export const LIMITES = [
   [0, 'Illimitée'],
@@ -30,11 +31,12 @@ export function ChoixVitesse() {
 }
 
 /** Une ligne sur les programmes derrière Séance : le plus important d'abord. */
-function resumeServices(s) {
+function resumeServices(s, docker) {
   if (!s) return 'qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres.'
   if (s.tache && !s.tache.fin) return `${s.tache.titre} en cours…`
   if (s.manquants.length) return `Pas encore installé : ${s.manquants.join(', ')}.`
   if (s.arretes.length) return `Arrêté : ${s.arretes.map((a) => a.titre).join(', ')}.`
+  if (docker) return 'Gérés par Docker.'
   if (s.misesAJour) return accord(s.misesAJour, 'mise à jour disponible', 'mises à jour disponibles') + '.'
   return 'Tout est installé, à jour et lancé.'
 }
@@ -119,12 +121,16 @@ export function Reglages() {
         )}
       </section>
       <section>
+        <h2 className="sur-titre">Langues</h2>
+        <Langues />
+      </section>
+      <section>
         <h2 className="sur-titre">Noms des fichiers</h2>
         <Noms />
       </section>
       <section>
         <h2 className="sur-titre">Services</h2>
-        <p className="texte-second">{resumeServices(etat.systeme)}</p>
+        <p className="texte-second">{resumeServices(etat.systeme, etat.docker)}</p>
         <a className="bouton discret large" href="#/services">
           Gérer les services
         </a>
@@ -132,7 +138,9 @@ export function Reglages() {
       {qb !== 'ok' && (
         <section>
           <h2 className="sur-titre">qBittorrent</h2>
-          {qb === 'eteint' ? (
+          {qb === 'eteint' && etat.docker ? (
+            <p className="texte-second">qBittorrent ne répond pas. Docker le relance seul ; sinon : docker compose restart qbittorrent.</p>
+          ) : qb === 'eteint' ? (
             <button type="button" className="bouton discret large" onClick={() => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent démarre.')}>
               Démarrer qBittorrent
             </button>

@@ -28,7 +28,10 @@ export function Alertes({ panne, page }) {
       else if (!sys?.manquants.includes(nom === 'radarr' ? 'Radarr' : 'Prowlarr')) l.push({ texte: `${nom === 'radarr' ? 'Radarr' : 'Prowlarr'} ne répond pas : ${RAISONS[nom]}.`, bouton: 'Services', action: services })
     }
     if (!s.sonarr && arrete('sonarr')) l.push({ texte: `Sonarr est arrêté : ${RAISONS.sonarr}.`, ...demarrer(arrete('sonarr')) })
-    if (s.qbittorrent === 'eteint' && !sys?.manquants.includes('qBittorrent')) l.push({ texte: 'qBittorrent est fermé : aucun téléchargement ne peut avancer.', bouton: 'Démarrer qBittorrent', action: () => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent démarre.') })
+    if (s.qbittorrent === 'eteint' && !sys?.manquants.includes('qBittorrent')) {
+      if (etat.docker) l.push({ texte: 'qBittorrent ne répond pas : aucun téléchargement ne peut avancer.', bouton: 'Services', action: services })
+      else l.push({ texte: 'qBittorrent est fermé : aucun téléchargement ne peut avancer.', bouton: 'Démarrer qBittorrent', action: () => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent démarre.') })
+    }
     if (etat.sources === 0) l.push({ texte: 'Aucune source : les films ajoutés ne pourront pas être trouvés.', bouton: 'Ajouter une source', action: () => (location.hash = '#/sources') })
   }
   if (!l.length) return null

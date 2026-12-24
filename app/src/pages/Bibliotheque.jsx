@@ -190,7 +190,7 @@ export function Bibliotheque() {
         <div className="accueil-texte" aria-hidden={cherche}>
           <div>
             <h1>On regarde quoi ce soir ?</h1>
-            <p>Un film ou une série : tape un titre. Séance trouve une version, la télécharge et ajoute les sous-titres français.</p>
+            <p>Un film ou une série : tape un titre. Séance trouve une version, la télécharge et ajoute les sous-titres dans tes langues.</p>
           </div>
         </div>
         <Recherche q={q} setQ={setQ} champ={champ} />

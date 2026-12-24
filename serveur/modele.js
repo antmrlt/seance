@@ -59,9 +59,13 @@ export function dernierEtat(lignes) {
   return r
 }
 
-export function film(m, enCours, sousTitres, langue) {
+/** Les mêmes langues sous leur autre code. */
+const CODE_PISTE = { fra: 'fre', deu: 'ger', nld: 'dut' }
+
+export function film(m, enCours, sousTitres, langues) {
   const st = sousTitres[m.id]
-  const integres = (m.movieFile?.mediaInfo?.subtitles ?? '').split('/').map((x) => x.trim())
+  const integres = (m.movieFile?.mediaInfo?.subtitles ?? '').split('/').map((x) => CODE_PISTE[x.trim()] ?? x.trim())
+  const presentes = langues.sousTitres.filter((l) => integres.includes(l))
   let etat = 'introuvable'
   if (enCours.has(m.id)) etat = 'telechargement'
   else if (m.hasFile) etat = 'pret'
@@ -86,7 +90,11 @@ export function film(m, enCours, sousTitres, langue) {
     sousTitres: !m.hasFile
       ? null
       : {
-          etat: st?.etat === 'debut' && Date.now() - Date.parse(st.date) < 1800_000 ? 'encours' : integres.includes(langue) ? 'ok' : st && st.etat !== 'debut' ? st.etat : 'absent',
+          etat: st?.etat === 'debut' && Date.now() - Date.parse(st.date) < 1800_000 ? 'encours' : presentes.length ? 'ok' : st && st.etat !== 'debut' ? st.etat : 'absent',
+          langues: presentes,
+          manquantes: langues.sousTitres.filter((l) => !presentes.includes(l)),
+          // Des pistes sont à retirer : appliquer les réglages à ce film a un sens même sans sous-titre manquant.
+          filtre: langues.audio.length > 0 || langues.retirer,
           source: st?.source ?? '',
           synchro: st?.synchro ?? null
         }
@@ -264,6 +272,20 @@ const MOTIFS = [
   [/(unknown movie|wrong movie|was not matched|matched to movie by)/i, () => 'Ne correspond pas à ce film'],
   [/blocklist/i, () => 'Déjà écartée après un échec']
 ]
+/** Sous-titres incrustés dans l'image, quand le nom de la version l'annonce. Ils ne s'enlèvent pas. */
+export const INCRUSTES = /(^|[ ._\-[(])(korsubs?|kor[ ._-]?subs?|korhub|hc|hcsubs?|hc[ ._-]subs?|hardsubs?|hardcoded)(?=[ ._\-\])]|$)/i
+/** Un refus qui ne tient qu'au fichier qu'on a déjà : pas un refus quand on veut justement le remplacer. */
+const FICHIER_ACTUEL = /(existing file|upgrade|cutoff)/i
+const refusDe = (r) => {
+  if (!r.rejected) return ''
+  const tous = (r.rejections ?? []).map((x) => x?.reason ?? x)
+  const vrais = tous.filter((x) => !FICHIER_ACTUEL.test(x))
+  return tous.length && !vrais.length ? '' : motif(vrais[0])
+}
+const memeNom = (t) => (t ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+/** Deux écritures du même nom de version (points, espaces, crochets). */
+export const memeVersion = (a, b) => Boolean(memeNom(a)) && memeNom(a) === memeNom(b)
+
 /** Les motifs de refus de Radarr, en clair. Un motif inconnu reste tel quel. */
 export function motif(texte) {
   for (const [r, f] of MOTIFS) {
@@ -288,7 +310,8 @@ export function versions(releases, plus = () => ({})) {
         langues: (r.languages ?? []).map((l) => l.name).filter((n) => n && n !== 'Unknown'),
         source: String(r.indexer ?? '').replace(/ \(Prowlarr\)$/, ''),
         pairs: r.protocol === 'torrent' ? (r.seeders ?? 0) : null,
-        refus: r.rejected ? motif(r.rejections?.[0]) : '',
+        refus: refusDe(r),
+        incrustes: INCRUSTES.test(r.title ?? ''),
         verifiee: true,
         rang,
         ...plus(r)
@@ -302,7 +325,7 @@ export function versions(releases, plus = () => ({})) {
 export function apercu(resultats, plus = () => ({})) {
   return resultats.map((r) => {
     const a = analyser(r.title)
-    return { guid: r.guid, titre: r.title ?? '', qualite: a.qualite, resolution: a.resolution, taille: r.size ?? 0, langues: a.langues, source: r.indexer ?? '', pairs: r.protocol === 'torrent' ? (r.seeders ?? 0) : null, refus: '', ...plus(r) }
+    return { incrustes: INCRUSTES.test(r.title ?? ''), guid: r.guid, titre: r.title ?? '', qualite: a.qualite, resolution: a.resolution, taille: r.size ?? 0, langues: a.langues, source: r.indexer ?? '', pairs: r.protocol === 'torrent' ? (r.seeders ?? 0) : null, refus: '', ...plus(r) }
   })
 }
 
@@ -313,7 +336,7 @@ export const MINIMUM_EPISODE = { 2160: 800 * Mo, 1080: 250 * Mo, 720: 150 * Mo }
 /** La plus légère des versions acceptées, assez partagée et pas suspecte de petitesse. */
 export function plusLegere(releases, minimum = (r) => MINIMUM[resolutionDe(r)] ?? 0) {
   return releases
-    .filter((r) => !r.rejected && (r.protocol !== 'torrent' || (r.seeders ?? 0) >= 3))
+    .filter((r) => !r.rejected && !INCRUSTES.test(r.title ?? '') && (r.protocol !== 'torrent' || (r.seeders ?? 0) >= 3))
     .filter((r) => (r.size ?? 0) >= minimum(r))
     .sort((a, b) => a.size - b.size)[0] ?? null
 }
@@ -351,6 +374,79 @@ export function suggestion(m, dispo) {
   }
 }
 
+/* Découverte par les sources : ce qu'un nom de version dit du titre, puis la fiche trouvée par Radarr ou Sonarr. */
+
+const ENTITES = [[/&([a-z])(?:acute|grave|circ|uml|cedil|tilde);/gi, '$1'], [/&amp;/gi, '&'], [/&#0?39;|&apos;/gi, "'"]]
+const ADRESSE = /^\s*(?:www[ .])?[\w-]+[ .](?:com|net|org|fm|tv|cc|ws|me|pw|re|to|ai|in|is|xyz|vip|bz|so|li)\b\s*[-–_:|\]]*\s*/i
+const ETIQUETTE = /^\s*[[【{][^\]】}]*[\]】}]\s*[-–]?\s*/
+const net = (s) => s.replace(/^[\s\-–:|]+|[\s([{\-–:|]+$/g, '').trim()
+
+/** Le titre et l'année qu'annonce un nom de version (« Zootopia.2.2025.MULTi… »). null si on ne peut pas s'y fier. */
+export function identite(titre, type) {
+  let t = ENTITES.reduce((s, [r, v]) => s.replace(r, v), String(titre ?? ''))
+  if (/\bxxx\b|\bporn/i.test(t)) return null
+  for (let avant; avant !== t; ) {
+    avant = t
+    t = t.replace(ETIQUETTE, '').replace(/^\s*www\.\S+\s*[-–]*\s*/i, '').replace(ADRESSE, '')
+  }
+  t = t.replace(/[._]+/g, ' ').replace(/\s+/g, ' ')
+  let nom = ''
+  let annee = 0
+  if (type === 'serie') {
+    const m = /^(.*?)(?<![a-z0-9])(?:S\d{1,2}(?: ?E\d{1,4})?|S\d{1,2} ?- ?S?\d{1,2}|(?:saison|season) ?\d{1,2})(?![a-z0-9])/i.exec(t)
+    if (!m) return null
+    nom = net(m[1])
+    const a = /^(.+?) \(?((?:19|20)\d\d)\)?$/.exec(nom)
+    if (a) [nom, annee] = [net(a[1]), +a[2]]
+  } else {
+    if (/(?<![a-z0-9])S\d{1,2} ?(E\d+)?(?![a-z0-9])/i.test(t)) return null
+    // La dernière année du nom : « 2001 A Space Odyssey 1968 », « 1917 2019 ».
+    const a = [...t.matchAll(/(?<![a-z0-9])(19\d\d|20\d\d)(?![a-z0-9])/gi)].filter((m) => m.index > 0).at(-1)
+    if (!a) return null
+    nom = net(t.slice(0, a.index))
+    annee = +a[1]
+  }
+  // Certains noms glissent un genre ou la langue avant l'année : « Phenomena Horror 1985 ».
+  const court = nom.replace(/[\s([{\-–]+(horror|sci-?fi|mystery|thriller|truefrench|french|multi|dvdrip|repack|extended)\b.*$/i, '')
+  const noms = [nom, ...nom.split(/\baka\b/i), court].map(net).filter((n, i, l) => cleNom(n) && l.indexOf(n) === i)
+  return noms.length ? { noms, annee } : null
+}
+
+/** Deux écritures d'un même titre : sans accents, ponctuation, espaces ni article en tête. */
+export const cleNom = (s) => normal(s).replace(/^(the|a|an|le|la|les|l) /, '').replace(/ /g, '')
+
+/** Parmi les réponses de Radarr ou Sonarr, celle qui porte exactement ce titre (et cette année, à un an près). */
+export function reconnaitre(resultats, noms, annee) {
+  const votes = (r) => r.ratings?.tmdb?.votes ?? r.ratings?.votes ?? 0
+  const voulus = new Set(noms.map(cleNom))
+  const porte = (r) => [r.title, r.originalTitle, r.title?.replace(/ \((19|20)\d\d\)$/, ''), ...(r.alternateTitles ?? []).map((a) => a.title)].some((t) => t && voulus.has(cleNom(t)))
+  const ecart = (r) => (annee && r.year ? Math.abs(r.year - annee) : 0)
+  return resultats.filter((r) => ecart(r) <= 1 && porte(r)).sort((a, b) => ecart(a) - ecart(b) || votes(b) - votes(a))[0] ?? null
+}
+
+const resumeCourt = (s) => (s.length > 420 ? `${s.slice(0, 420).replace(/\s+\S*$/, '')}…` : s)
+
+/** La fiche d'un film reconnu, gardée sur le disque. */
+export function ficheFilm(m) {
+  const { listes: _, dispo: __, ...f } = suggestion(m)
+  return { ...f, resume: resumeCourt(f.resume), genres: (m.genres ?? []).slice(0, 4), votes: m.ratings?.tmdb?.votes ?? m.ratings?.imdb?.votes ?? 0 }
+}
+
+/** La fiche d'une série reconnue. Les talk-shows, jeux et journaux n'en font pas partie. */
+export function ficheSerie(s) {
+  if (!s.tvdbId || (s.genres ?? []).some((g) => /talk show|news|game show|reality/i.test(g))) return null
+  const t = trouvaille(s)
+  return { type: 'serie', tvdbId: t.tvdbId, titre: t.titre, annee: t.annee, affiche: t.affiche, resume: resumeCourt(t.resume), duree: t.duree, langue: t.langue, genres: (s.genres ?? []).slice(0, 4), note: s.ratings?.value || null, votes: s.ratings?.votes ?? 0, sorti: t.sorti }
+}
+
+/** La saison d'une série à proposer : la plus récente en français s'il y en a une, sinon la plus récente. */
+export function dispoSerie(resultats) {
+  const parSaison = new Map()
+  for (const r of resultats) for (const n of portee(r.title)?.saisons ?? []) if (n > 0 && n < 100) parSaison.set(n, [...(parSaison.get(n) ?? []), r])
+  const saisons = [...parSaison].sort((a, b) => b[0] - a[0]).map(([saison, l]) => ({ saison, dispo: disponibilite(l, MINIMUM_EPISODE[1080]) })).filter((s) => s.dispo.etat === 'ok')
+  return saisons.find((s) => s.dispo.francais) ?? saisons[0] ?? null
+}
+
 const TYPES = new Set(['textbox', 'password', 'number', 'checkbox', 'select', 'info', 'cardigannCaptcha'])
 
 /** Champs à montrer pour ajouter une source : les réglages avancés gardent leur valeur par défaut. */
@@ -363,6 +459,6 @@ export function champs(schema) {
       aide: f.type === 'info' ? String(f.value ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : (f.helpText ?? ''),
       type: f.type,
       valeur: f.type === 'password' ? '' : (f.value ?? (f.name === 'baseUrl' ? (schema.indexerUrls?.[0] ?? '') : null)),
-      options: (f.name === 'baseUrl' ? (schema.indexerUrls ?? []).map((u) => ({ value: u, name: u })) : (f.selectOptions ?? [])).map((o) => ({ valeur: o.value, nom: o.name }))
+      options: (f.name === 'baseUrl' && f.type === 'select' ? (schema.indexerUrls ?? []).map((u) => ({ value: u, name: u })) : (f.selectOptions ?? [])).map((o) => ({ valeur: o.value, nom: o.name }))
     }))
 }

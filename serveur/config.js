@@ -24,6 +24,7 @@ export const VERSION = (() => {
 
 const defaut = {
   port: 7900,
+  portTelephone: 7911,
   media: 'C:\\Media',
   radarr: 'http://127.0.0.1:7878',
   sonarr: 'http://127.0.0.1:8989',
@@ -38,11 +39,59 @@ const defaut = {
   configProwlarr: join(programData, 'Prowlarr', 'config.xml')
 }
 
+/** En conteneur (docker compose), les programmes sont à côté, sur le réseau Docker, et rien de Windows n'existe. */
+const defautDocker = {
+  media: '/data',
+  radarr: 'http://radarr:7878',
+  sonarr: 'http://sonarr:8989',
+  prowlarr: 'http://prowlarr:9696',
+  qbittorrent: 'http://qbittorrent:8090',
+  qbittorrentExe: '',
+  configRadarr: '/config-arr/radarr/config.xml',
+  configSonarr: '/config-arr/sonarr/config.xml',
+  configProwlarr: '/config-arr/prowlarr/config.xml'
+}
+/** Réglages que docker-compose.yml peut donner par l'environnement (en Docker seulement). */
+const ENVIRONNEMENT = {
+  port: 'SEANCE_PORT',
+  portTelephone: 'SEANCE_PORT_TELEPHONE',
+  media: 'SEANCE_MEDIA',
+  radarr: 'SEANCE_RADARR',
+  sonarr: 'SEANCE_SONARR',
+  prowlarr: 'SEANCE_PROWLARR',
+  qbittorrent: 'SEANCE_QBITTORRENT',
+  configRadarr: 'SEANCE_CONFIG_RADARR',
+  configSonarr: 'SEANCE_CONFIG_SONARR',
+  configProwlarr: 'SEANCE_CONFIG_PROWLARR'
+}
+const liste = (texte) => String(texte ?? '').split(/[\s,]+/).filter(Boolean)
+
 /** `donnees/config.json` (facultatif) remplace les valeurs par défaut. Ex. : { "media": "D:\\Media" } */
-export function lireConfig() {
+export function lireConfig(env = process.env) {
+  const docker = env.SEANCE_DOCKER === '1'
   const f = join(DONNEES, 'config.json')
-  const c = { ...defaut, ...(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}) }
-  return { ...c, films: join(c.media, 'films'), series: join(c.media, 'series'), outils: join(c.media, 'outils') }
+  const c = { ...defaut, ...(docker ? defautDocker : {}), ...(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}) }
+  if (docker) for (const [cle, nom] of Object.entries(ENVIRONNEMENT)) if (env[nom]) c[cle] = cle.startsWith('port') ? Number(env[nom]) : env[nom]
+  const dossiers = { ...c, films: join(c.media, 'films'), series: join(c.media, 'series'), outils: join(c.media, 'outils') }
+  if (!docker) return dossiers
+  return {
+    ...dossiers,
+    // Le journal des sous-titres reste avec les données de Séance, et le script est celui de l'image.
+    outils: join(DONNEES, 'outils'),
+    scriptSousTitres: join(racine, 'outils', 'sous-titres.js'),
+    docker: {
+      /** Les ports vus de l'extérieur du conteneur. */
+      port: Number(env.SEANCE_PORT_PUBLIC) || c.port,
+      portTelephone: Number(env.SEANCE_PORT_TELEPHONE_PUBLIC) || c.portTelephone,
+      /** Adresses du serveur sur le réseau local, pour le téléphone. */
+      adresses: liste(env.SEANCE_ADRESSE),
+      /** Adresses supplémentaires admises sans code (la passerelle du réseau Docker l'est déjà). */
+      sources: liste(env.SEANCE_SOURCES),
+      accesReseau: env.SEANCE_ACCES_RESEAU === '1',
+      /** Les pages des programmes, telles que le navigateur les ouvre. */
+      pages: { qbittorrent: env.SEANCE_OUVRIR_QBITTORRENT, prowlarr: env.SEANCE_OUVRIR_PROWLARR, radarr: env.SEANCE_OUVRIR_RADARR, sonarr: env.SEANCE_OUVRIR_SONARR }
+    }
+  }
 }
 
 export function cleApi(fichier) {

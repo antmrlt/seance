@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
-import { api } from '../outils.js'
+import { Telephone } from '../composants/Telephone.jsx'
+import { api, DISTANT } from '../outils.js'
 
 /** La liste des programmes, relue toutes les 2 secondes (chaque seconde pendant une opération). */
 function useSysteme() {
@@ -35,7 +36,7 @@ function texteEtat(s) {
   return `${s.enMarche ? 'En marche' : 'Arrêté'}${v}`
 }
 
-function Ligne({ s, occupe, relire }) {
+function Ligne({ s, occupe, relire, docker }) {
   const { agir, dire } = useSeance()
   const [auto, setAuto] = useState(s.auto)
   useEffect(() => setAuto(s.auto), [s.auto])
@@ -82,20 +83,24 @@ function Ligne({ s, occupe, relire }) {
                 Mettre à jour
               </button>
             )}
-            {s.enMarche === false && (
+            {s.enMarche === false && !docker && (
               <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('demarrer', `${s.titre} est lancé.`)}>
                 Démarrer
               </button>
             )}
             {s.enMarche && (
               <>
-                <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('redemarrer', `${s.titre} a redémarré.`)}>
-                  Redémarrer
-                </button>
-                <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('arreter', `${s.titre} est arrêté.`)}>
-                  Arrêter
-                </button>
-                {s.adresse && (
+                {!docker && (
+                  <>
+                    <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('redemarrer', `${s.titre} a redémarré.`)}>
+                      Redémarrer
+                    </button>
+                    <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('arreter', `${s.titre} est arrêté.`)}>
+                      Arrêter
+                    </button>
+                  </>
+                )}
+                {s.adresse && !DISTANT && (
                   <a className="bouton discret petit" href={s.adresse} target="_blank" rel="noreferrer">
                     Ouvrir
                   </a>
@@ -151,7 +156,7 @@ function Operation({ t, masquer }) {
   )
 }
 
-function Identifiants({ ouvert, fermer }) {
+function Identifiants({ ouvert, fermer, docker }) {
   const { dire } = useSeance()
   const [liste, setListe] = useState(null)
   const [vus, setVus] = useState(new Set())
@@ -166,7 +171,7 @@ function Identifiants({ ouvert, fermer }) {
   const copier = (texte) => navigator.clipboard.writeText(texte).then(() => dire('Copié.'), () => dire('Copie impossible.', true))
   return (
     <Dialogue ouvert={ouvert} fermer={fermer} titre="Identifiants" classe="dialogue-etroit">
-      <p className="texte-second">Gardés chiffrés par Séance. Tu n’en as besoin que pour ouvrir la page d’un de ces programmes à la main.</p>
+      <p className="texte-second">Gardés {docker ? '' : 'chiffrés '}par Séance. Tu n’en as besoin que pour ouvrir la page d’un de ces programmes à la main.</p>
       {!liste ? (
         <p className="texte-second">Chargement…</p>
       ) : !liste.length ? (
@@ -216,12 +221,13 @@ function BlocSeance({ x, occupe, relire }) {
           </h3>
           <p className="texte-second">
             Moteur Node.js {x.node}
-            {!x.installee && ' · lancée depuis le projet'}
+            {x.docker ? ' · dans Docker' : !x.installee && ' · lancée depuis le projet'}
           </p>
           {x.nodeDisponible && <p className="service-maj">Moteur {x.nodeDisponible} disponible</p>}
-          <p className="texte-tertiaire">Films et séries dans {x.media}</p>
+          <p className="texte-tertiaire">{x.docker ? 'Films et séries dans le dossier MEDIA de ton fichier .env' : `Films et séries dans ${x.media}`}</p>
+          {x.docker && <p className="texte-tertiaire">Mettre à jour : docker compose pull, puis docker compose up -d --build</p>}
         </div>
-        <div className="source-actions">
+        {!x.docker && <div className="source-actions">
           <label className="bascule" title="Séance démarre à l’ouverture de session, puis lance les programmes « toujours lancés »">
             <input type="checkbox" role="switch" checked={avec} onChange={basculer} />
             <span>Avec Windows</span>
@@ -234,7 +240,7 @@ function BlocSeance({ x, occupe, relire }) {
           <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(() => api('POST', 'systeme/seance/redemarrer'), 'Séance redémarre…')}>
             Redémarrer
           </button>
-        </div>
+        </div>}
       </li>
     </ul>
   )
@@ -246,6 +252,7 @@ export function Services() {
   const [ids, setIds] = useState(false)
   const fermerIds = useCallback(() => setIds(false), [])
   const occupe = Boolean(l?.tache && !l.tache.fin)
+  const docker = Boolean(l?.seance.docker)
   const tout = () =>
     agir(async () => {
       await api('POST', 'systeme/installer')
@@ -266,7 +273,10 @@ export function Services() {
           </button>
         )}
       </div>
-      <p className="texte-second ecran-intro">Les programmes qui travaillent pour Séance. Elle les installe, les met à jour, les lance avec Windows et les relance s’ils s’arrêtent.</p>
+      <p className="texte-second ecran-intro">
+        Les programmes qui travaillent pour Séance.{' '}
+        {docker ? 'Docker les lance et les relance ; Séance les relie entre eux.' : 'Elle les installe, les met à jour, les lance avec Windows et les relance s’ils s’arrêtent.'}
+      </p>
       {l?.tache && <Operation t={l.tache} masquer={() => setL({ ...l, tache: null })} />}
       {erreur ? (
         <p className="souci">{erreur}</p>
@@ -276,29 +286,41 @@ export function Services() {
         <>
           <ul className="sources">
             {l.services.map((s) => (
-              <Ligne key={s.nom} s={s} occupe={occupe} relire={relire} />
+              <Ligne key={s.nom} s={s} occupe={occupe} relire={relire} docker={docker} />
             ))}
           </ul>
           <div className="services-outils">
-            <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(async () => setL(await api('POST', 'systeme/verifier')), 'Versions vérifiées.')}>
-              <Icone nom="relancer" taille={16} />
-              Rechercher les mises à jour
-            </button>
+            {!docker && (
+              <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(async () => setL(await api('POST', 'systeme/verifier')), 'Versions vérifiées.')}>
+                <Icone nom="relancer" taille={16} />
+                Rechercher les mises à jour
+              </button>
+            )}
             <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(async () => (await api('POST', 'systeme/relier'), relire()))}>
               Relier et réparer
             </button>
-            <button type="button" className="bouton discret petit" disabled={occupe} onClick={tout}>
-              Tout vérifier et mettre à jour
-            </button>
-            <button type="button" className="bouton discret petit" onClick={() => setIds(true)}>
-              Identifiants
-            </button>
+            {!docker && (
+              <button type="button" className="bouton discret petit" disabled={occupe} onClick={tout}>
+                Tout vérifier et mettre à jour
+              </button>
+            )}
+            {!DISTANT && (
+              <button type="button" className="bouton discret petit" onClick={() => setIds(true)}>
+                Identifiants
+              </button>
+            )}
           </div>
+          {!DISTANT && (
+            <>
+              <h2 className="sur-titre services-seance">Réseau</h2>
+              <Telephone />
+            </>
+          )}
           <h2 className="sur-titre services-seance">Séance</h2>
           <BlocSeance x={l.seance} occupe={occupe} relire={relire} />
         </>
       )}
-      <Identifiants ouvert={ids} fermer={fermerIds} />
+      <Identifiants ouvert={ids} fermer={fermerIds} docker={docker} />
     </div>
   )
 }

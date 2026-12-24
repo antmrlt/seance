@@ -1,5 +1,8 @@
 // Appels au serveur local et mise en forme des valeurs.
 
+/** Ouverte ailleurs que sur le PC (le téléphone) : ce qui n'agit que sur le PC est masqué. */
+export const DISTANT = !['127.0.0.1', 'localhost'].includes(globalThis.location?.hostname ?? 'localhost')
+
 export async function api(methode, chemin, corps) {
   let r
   try {
@@ -12,7 +15,7 @@ export async function api(methode, chemin, corps) {
     throw new Error('Séance ne tourne plus. Relance-la depuis son icône.')
   }
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.erreur ?? 'Erreur inattendue.')
+  if (!r.ok) throw Object.assign(new Error(j.erreur ?? 'Erreur inattendue.'), { statut: r.status })
   return j
 }
 

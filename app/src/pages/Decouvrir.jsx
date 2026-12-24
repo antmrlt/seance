@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { Affiche, Halo } from '../composants/Affiche.jsx'
 import { ChoixSaisons } from '../composants/ChoixSaisons.jsx'
@@ -8,16 +8,10 @@ import { Rangee } from '../composants/Rangee.jsx'
 import { Versions } from '../composants/Versions.jsx'
 import { api, dureeFilm, genre, langue, ligneInfos, taille } from '../outils.js'
 import { Preferences, usePreferences } from '../preferences.jsx'
+import { cleDe, composer, definitions, fusionner, genresDe, majuscule, TRIS } from '../suggestions.js'
 
-/** Les rangées, films et séries mêlés : [type, liste, titre]. */
-const LISTES = [
-  ['film', 'tendance', 'Films tendance de la semaine'],
-  ['serie', 'moment', 'Séries du moment'],
-  ['film', 'populaire', 'Films populaires en ce moment'],
-  ['serie', 'nouvelle', 'Nouvelles séries'],
-  ['film', 'pourToi', 'D’après ta bibliothèque']
-]
-const cleDe = (s) => (s.type === 'serie' ? `s${s.tvdbId}` : `f${s.tmdbId}`)
+/** Combien de titres la grille montre à la fois. */
+const PAS = 60
 const res = (r) => (r >= 2160 ? '2160p' : r ? `${r}p` : 'SD')
 
 /** Ce que tes sources ont pour ce titre, en quelques mots. Pour une série : la saison en cours. */
@@ -73,7 +67,7 @@ function FicheSuggestion({ s: actuelle, fermer, ajouter, versions, ajoute }) {
           </div>
           <div className="fiche-corps">
             <h2 className="fiche-titre">{s.titre}</h2>
-            <p className="fiche-sous-titre">{[s.annee, s.type === 'serie' ? `Saison ${s.saison} en cours` : dureeFilm(s.duree), s.note > 0 && `${s.note.toFixed(1).replace('.', ',')} / 10`].filter(Boolean).join(' · ')}</p>
+            <p className="fiche-sous-titre">{[s.annee, s.type === 'serie' ? `Saison ${s.saison}${s.listes.length ? ' en cours' : ''}` : dureeFilm(s.duree), s.note > 0 && `${s.note.toFixed(1).replace('.', ',')} / 10`].filter(Boolean).join(' · ')}</p>
             <p className={`fiche-dispo ${classeDispo(s.dispo)}`}>{s.dispo.etat === 'ok' ? `Disponible sur tes sources · ${texteDispo(s.dispo, s)}` : texteDispo(s.dispo, s)}</p>
             <p className="fiche-resume">{s.resume || 'Pas de résumé.'}</p>
             <dl className="fiche-infos">
@@ -113,17 +107,10 @@ function FicheSuggestion({ s: actuelle, fermer, ajouter, versions, ajoute }) {
   )
 }
 
-export function Decouvrir() {
-  const { agir } = useSeance()
-  const prefs = usePreferences()
+/** Les listes du moment (films et séries), relues tant que des titres sont en cours de vérification. Sans Sonarr : les films seuls. */
+function useListes() {
   const [liste, setListe] = useState(null)
   const [erreur, setErreur] = useState('')
-  const [ouverte, setOuverte] = useState(null)
-  const [cible, setCible] = useState(null)
-  const [saisons, setSaisons] = useState(null)
-  const [ajoutes, setAjoutes] = useState(() => new Set())
-
-  // Relu toutes les 4 secondes tant que des titres sont en cours de vérification. Sans Sonarr : les films seuls.
   const enCours = liste?.some((s) => s.dispo.etat === 'attente')
   useEffect(() => {
     let fini = false
@@ -142,6 +129,62 @@ export function Decouvrir() {
       }
     }
   }, [liste, enCours])
+  return { liste, erreur, enCours }
+}
+
+/** Tout ce que les sources ont. Séance l'explore en arrière-plan : on redemande jusqu'à ce qu'elle ait fini. */
+function useSources() {
+  const [etat, setEtat] = useState({ titres: [], avancement: null, fini: false })
+  useEffect(() => {
+    let fini = false
+    let minuteur
+    let version = ''
+    const lire = async () => {
+      try {
+        const r = await api('GET', `decouverte/sources?v=${version}`)
+        if (fini) return
+        version = r.version
+        setEtat((e) => ({ titres: r.titres ?? e.titres, avancement: r.avancement, fini: !r.avancement }))
+        if (r.avancement) minuteur = setTimeout(lire, 5000)
+      } catch {
+        if (!fini) minuteur = setTimeout(lire, 15000)
+      }
+    }
+    void lire()
+    return () => {
+      fini = true
+      clearTimeout(minuteur)
+    }
+  }, [])
+  return etat
+}
+
+function texteAvancement(a) {
+  if (a.fait < a.total) return `Exploration de tes sources : ${a.fait} sur ${a.total}`
+  return a.reste ? `Reconnaissance des titres : encore ${a.reste}` : 'Exploration de tes sources…'
+}
+
+const TYPES = [
+  ['', 'Tout'],
+  ['film', 'Films'],
+  ['serie', 'Séries']
+]
+
+export function Decouvrir() {
+  const { agir } = useSeance()
+  const prefs = usePreferences()
+  const { liste, erreur, enCours } = useListes()
+  const sources = useSources()
+  const [ouverte, setOuverte] = useState(null)
+  const [cible, setCible] = useState(null)
+  const [saisons, setSaisons] = useState(null)
+  const [ajoutes, setAjoutes] = useState(() => new Set())
+  const [type, setType] = useState('')
+  const [genreVoulu, setGenre] = useState('')
+  const [rangee, setRangee] = useState('')
+  const [tri, setTri] = useState(TRIS[0][0])
+  const [maximum, setMaximum] = useState(PAS)
+  const filtres = useRef(null)
 
   const ajouter = (s) => {
     if (s.type === 'serie') return setSaisons({ tvdbId: s.tvdbId, titre: s.titre })
@@ -153,51 +196,129 @@ export function Decouvrir() {
 
   const verifies = liste?.filter((s) => s.sorti && s.dispo.etat !== 'attente').length ?? 0
   const aVerifier = liste?.filter((s) => s.sorti).length ?? 0
+  const tout = useMemo(() => fusionner(liste ?? [], sources.titres), [liste, sources.titres])
   // Seulement ce que tes sources ont vraiment, et en VF si c'est ce que tu veux.
-  const garde = (s) => s.dispo.etat === 'ok' && (prefs.langue !== 'vf' || s.dispo.francais)
-  const disponibles = liste?.filter(garde) ?? []
+  const disponibles = useMemo(() => tout.filter((s) => s.dispo.etat === 'ok' && (prefs.langue !== 'vf' || s.dispo.francais)), [tout, prefs.langue])
+  const duType = useMemo(() => disponibles.filter((s) => !type || (s.type ?? 'film') === type), [disponibles, type])
+  const genres = useMemo(() => {
+    const n = new Map()
+    for (const s of duType) for (const g of genresDe(s)) n.set(g, (n.get(g) ?? 0) + 1)
+    return [...n].filter(([g, total]) => total >= 5 || g === genreVoulu).sort((a, b) => b[1] - a[1]).map(([g]) => g)
+  }, [duType, genreVoulu])
+  const rangees = useMemo(() => composer(duType), [duType])
+
+  // Un genre ou « Tout voir » : une grille, à la place des rangées.
+  const grille = useMemo(() => {
+    if (!genreVoulu && !rangee) return null
+    const d = definitions().find((x) => x.cle === rangee)
+    const l = duType.filter((s) => (!d || d.prend(s)) && (!genreVoulu || genresDe(s).includes(genreVoulu)))
+    return { titre: [d?.titre, genreVoulu && majuscule(genreVoulu)].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l) }
+  }, [duType, genreVoulu, rangee, tri])
+
+  /** Un autre filtre repart du début, sans laisser la page au milieu de la liste précédente. */
+  const filtrer = (action) => {
+    action()
+    setMaximum(PAS)
+    const f = filtres.current
+    if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView()
+  }
+
+  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={s} ouvrir={setOuverte} ajouter={ajouter} ajoute={ajoutes.has(cleDe(s))} />
+  const cherche = enCours || (!sources.fini && sources.avancement)
 
   return (
     <div className="decouvrir">
       <header className="decouvrir-tete">
         <div className="decouvrir-lumiere" aria-hidden="true">
-          {(disponibles.length ? disponibles : (liste ?? [])).filter((s) => s.affiche).slice(0, 5).map((s) => (
+          {(disponibles.length ? disponibles : tout).filter((s) => s.affiche).slice(0, 5).map((s) => (
             <Affiche key={cleDe(s)} film={s} classe="lumiere-affiche" />
           ))}
         </div>
         <h1>Découvrir</h1>
-        <p className="texte-second">Les films et les séries dont on parle en ce moment, et que tes sources ont{prefs.langue === 'vf' ? ' en VF' : ''}.</p>
+        <p className="texte-second">Les films et les séries dont on parle, et tout ce que tes sources ont{prefs.langue === 'vf' ? ' en VF' : ''}.</p>
         <div className="decouvrir-outils">
-          {enCours && (
+          {cherche && (
             <span className="verification">
               <span className="point-vivant" aria-hidden="true" />
-              Vérification sur tes sources : {verifies} sur {aVerifier}
+              {sources.avancement ? texteAvancement(sources.avancement) : `Vérification sur tes sources : ${verifies} sur ${aVerifier}`}
             </span>
           )}
           <Preferences {...prefs} />
         </div>
       </header>
 
-      {erreur && !liste ? (
+      {disponibles.length > 0 && (
+        <div className="decouvrir-filtres" ref={filtres}>
+          <div className="segment" role="group" aria-label="Films ou séries">
+            {TYPES.map(([k, nom]) => (
+              <button key={k} type="button" aria-pressed={type === k} onClick={() => filtrer(() => (setType(k), setRangee('')))}>
+                {nom}
+              </button>
+            ))}
+          </div>
+          <div className="decouvrir-genres" role="group" aria-label="Genre">
+            <button type="button" className="pastille" aria-pressed={!genreVoulu} onClick={() => filtrer(() => (setGenre(''), setRangee('')))}>
+              Tous les genres
+            </button>
+            {genres.map((g) => (
+              <button key={g} type="button" className="pastille" aria-pressed={genreVoulu === g} onClick={() => filtrer(() => setGenre(genreVoulu === g ? '' : g))}>
+                {majuscule(g)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {erreur && !liste && !disponibles.length ? (
         <p className="vide">{erreur}</p>
-      ) : !liste ? (
+      ) : !liste && !disponibles.length ? (
         <p className="vide">Chargement des tendances…</p>
+      ) : grille ? (
+        <section className="decouvrir-grille" aria-label={grille.titre}>
+          <div className="decouvrir-grille-tete">
+            <button type="button" className="bouton discret petit" onClick={() => filtrer(() => (setGenre(''), setRangee('')))}>
+              <Icone nom="gauche" taille={16} />
+              Retour
+            </button>
+            <h2>
+              {grille.titre}
+              <span className="compte">{grille.titres.length}</span>
+            </h2>
+            <label className="preference">
+              <span>Trier</span>
+              <select value={tri} onChange={(e) => filtrer(() => setTri(e.target.value))}>
+                {TRIS.map(([k, nom]) => (
+                  <option key={k} value={k}>{nom}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {grille.titres.length ? <div className="grille">{grille.titres.slice(0, maximum).map(carte)}</div> : <p className="vide">Rien ici pour l’instant.</p>}
+          {grille.titres.length > maximum && (
+            <button type="button" className="bouton discret decouvrir-plus" onClick={() => setMaximum(maximum + PAS)}>
+              Voir plus ({grille.titres.length - maximum} restants)
+            </button>
+          )}
+        </section>
       ) : (
         <div className="rangees">
-          {LISTES.map(([type, cle, titre]) => {
-            // Chaque titre n'apparaît qu'une fois, dans la première liste où il figure.
-            const titres = liste.filter((s) => (s.type ?? 'film') === type && s.listes[0] === cle && garde(s))
-            return (
-              titres.length > 0 && (
-                <Rangee key={cle} titre={titre} nombre={titres.length}>
-                  {titres.map((s) => (
-                    <CarteSuggestion key={cleDe(s)} s={s} ouvrir={setOuverte} ajouter={ajouter} ajoute={ajoutes.has(cleDe(s))} />
-                  ))}
-                </Rangee>
-              )
-            )
-          })}
-          {!disponibles.length && (enCours ? (
+          {rangees.map((r) => (
+            <Rangee
+              key={r.cle}
+              titre={r.titre}
+              nombre={r.total}
+              action={
+                r.total > r.titres.length && (
+                  <button type="button" className="pastille tout-voir" aria-label={`Tout voir : ${r.titre}`} onClick={() => filtrer(() => setRangee(r.cle))}>
+                    Tout voir
+                  </button>
+                )
+              }
+            >
+              {r.titres.map(carte)}
+            </Rangee>
+          ))}
+          {!disponibles.length && (cherche ? (
             <div className="rangee-fantome" aria-hidden="true">
               {Array.from({ length: 7 }, (_, i) => <span key={i} className="affiche" style={{ '--i': i }} />)}
             </div>

@@ -1,0 +1,10 @@
+# Seul ce que le Dockerfile copie part dans la construction : ni les réglages, ni les films.
+*
+!package.json
+!package-lock.json
+!vite.config.js
+!app
+!serveur
+!outils
+!docker
+**/node_modules

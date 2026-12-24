@@ -14,7 +14,7 @@ const resolution = (nom) => (/2160|ultra|4k/i.test(nom) ? 2160 : /1080/.test(nom
 const N = (n) => String(n).padStart(2, '0')
 const portePlus = (r) => ({ portee: r.fullSeason ? `Saison ${r.seasonNumber} complète` : r.episodeNumbers?.length ? textePortee({ saisons: [r.seasonNumber], episodes: r.episodeNumbers.length > 1 ? [r.episodeNumbers[0], r.episodeNumbers.at(-1)] : r.episodeNumbers }) : textePortee(portee(r.title)) })
 
-export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, apercus, planifier, dispoDe, lancer }) {
+export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, apercus, planifier, dispoDe, lancer, remplacements }) {
   const liste = memo(4000, () => sonarr('GET', 'series'))
   const file = async () => (await sonarr('GET', 'queue?pageSize=200&includeSeries=true&includeEpisode=true')).records
   const importes = memo(15000, async () => {
@@ -223,8 +223,11 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
     'POST series/:id/versions': async ([id], { guid, indexerId, saison }) => {
       if (typeof guid !== 'string' || !guid) throw new Erreur('Version inconnue.', 400)
       if (indexerId !== undefined && !Number.isInteger(indexerId)) throw new Erreur('Version inconnue.', 400)
-      await suivreSaison(id, Number(saison) || 1, true)
-      await prendre(id, Number(saison) || 1, guid, indexerId)
+      const n = Number(saison) || 1
+      await suivreSaison(id, n, true)
+      const dejaLa = (await episodesDe(id)).some((e) => e.seasonNumber === n && e.hasFile)
+      await prendre(id, n, guid, indexerId)
+      if (dejaLa) remplacements?.noter({ type: 'serie', id, saison: n })
     },
     /** Choisir une version d'une série pas encore ajoutée : ajoutée avec cette saison seulement, et retirée si Sonarr refuse. */
     'POST versions/choisir-serie': async (_, { tvdbId, profil, langue, saison, guid }) => {
@@ -283,5 +286,11 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
     }
   }
 
-  return { routes, liste, file, importes }
+  async function fichier(id, episode) {
+    const e = await sonarr('GET', `episode/${episode}`)
+    if (e.seriesId !== id || !e.hasFile) throw new Erreur('Cet épisode n’a pas de fichier.', 404)
+    return (e.episodeFile ?? (await sonarr('GET', `episodefile/${e.episodeFileId}`))).path
+  }
+
+  return { routes, liste, file, importes, fichier }
 }

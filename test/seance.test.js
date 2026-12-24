@@ -113,7 +113,7 @@ test('versions par source : vite, sans adresse secrète, et envoyées à Radarr 
   // Inconnue de Radarr : reçue par Radarr, qui peut la refuser.
   assert.equal((await api('POST', 'films/2/versions', { guid: corps[1].guid })).statut, 200)
   const pousse = dernier('release/push').corps
-  assert.deepEqual([pousse.title, pousse.movieId], ['Nosferatu 1922 1080p WEB-DL', 2])
+  assert.deepEqual([pousse.title, pousse.movieId, pousse.imdbId], ['Nosferatu 1922 1080p WEB-DL', 2, 1002])
   const refus = await api('POST', 'films/2/versions', { guid: corps[2].guid })
   assert.deepEqual([refus.statut, refus.corps.erreur ?? refus.corps.message], [400, 'Radarr refuse cette version : Version filmée en salle.'])
   assert.equal((await api('POST', 'films/2/versions', { guid: 'inconnue' })).statut, 400)

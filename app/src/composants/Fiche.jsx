@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
-import { api, dureeFilm, genre, langue, pct, taille } from '../outils.js'
+import { NOMS_LANGUES } from './Langues.jsx'
+import { api, DISTANT, dureeFilm, genre, langue, pct, taille } from '../outils.js'
 import { Affiche, Halo } from './Affiche.jsx'
 import { ActionPrincipale } from './Carte.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
 import { Icone } from './Icone.jsx'
 import { Versions } from './Versions.jsx'
+
+const liste = (codes) => codes.map((c) => NOMS_LANGUES[c] ?? c).join(', ')
 
 const SOUS_TITRES = {
   encours: 'Recherche en cours',
@@ -40,9 +43,16 @@ export function Fiche({ id, fermer }) {
     if (f.langue) infos.push(['Langue originale', langue(f.langue)])
     if (st) {
       infos.push(['Fichier', `${f.fichier} · ${taille(f.taille)}${f.qualite ? ` · ${f.qualite}` : ''}`])
-      infos.push(['Sous-titres', st.etat === 'ok' ? `Français${st.source ? `, ${st.source}` : ''}${st.synchro ? `, calés à ${pct(st.synchro)} sur la voix` : ''}` : SOUS_TITRES[st.etat]])
+      const details = `${st.source ? `, ${st.source}` : ''}${st.synchro ? `, calés à ${pct(st.synchro)} sur la voix` : ''}`
+      infos.push(['Sous-titres', st.etat === 'ok' ? `${liste(st.langues)}${details}${st.manquantes.length ? ` · manquant : ${liste(st.manquantes).toLowerCase()}` : ''}` : SOUS_TITRES[st.etat]])
     }
   }
+
+  const appliquer = () =>
+    agir(async () => {
+      if (st.filtre && !(await confirmer('Appliquer tes langues ?', 'Les pistes des langues que tu n’as pas choisies seront retirées de ce fichier.', 'Appliquer'))) return false
+      await api('POST', `films/${f.id}/sous-titres`)
+    }, st?.manquantes.length ? 'Recherche de sous-titres lancée.' : 'Tes langues sont appliquées en arrière-plan.')
 
   const supprimer = () =>
     agir(async () => {
@@ -85,14 +95,14 @@ export function Fiche({ id, fermer }) {
               <div className="boutons">
                 <ActionPrincipale film={f} telechargement={t} petit={false} />
                 {['introuvable', 'arrete', 'pret'].includes(f.etat) && (
-                  <button type="button" className="bouton discret" onClick={() => setVersions({ filmId: f.id, titre: f.titre, titreOriginal: f.titreOriginal, annee: f.annee })}>
+                  <button type="button" className="bouton discret" onClick={() => setVersions({ filmId: f.id, titre: f.titre, titreOriginal: f.titreOriginal, annee: f.annee, aFichier: Boolean(st) })}>
                     <Icone nom="liste" taille={16} />
                     {f.etat === 'pret' ? 'Changer de version' : 'Choisir une version'}
                   </button>
                 )}
-                {st && !['ok', 'encours', 'merged'].includes(st.etat) && (
-                  <button type="button" className="bouton discret" onClick={() => agir(() => api('POST', `films/${f.id}/sous-titres`), 'Recherche de sous-titres lancée.')}>
-                    Chercher des sous-titres
+                {st && !['encours', 'merged'].includes(st.etat) && (st.manquantes.length > 0 || st.filtre) && (
+                  <button type="button" className="bouton discret" onClick={appliquer}>
+                    {st.manquantes.length ? 'Chercher des sous-titres' : 'Appliquer mes langues'}
                   </button>
                 )}
                 <button type="button" className="bouton discret danger" onClick={supprimer}>
@@ -100,6 +110,7 @@ export function Fiche({ id, fermer }) {
                   Supprimer
                 </button>
               </div>
+              {DISTANT && st && <p className="astuce-telecharger">Pour choisir le dossier : clic droit sur « Télécharger ici », puis « Enregistrer le lien sous… ».</p>}
             </div>
           </div>
         )}

@@ -36,12 +36,12 @@ const solide = (v) => (v.pairs ?? 99) >= 3 && v.taille >= ((/^Épisode/.test(v.p
 /** La version que Séance prendrait : celle de Radarr, ou à défaut la meilleure selon tes préférences. */
 function conseillee(liste, { leger, langue, resolution, verifie }) {
   if (verifie) {
-    const ok = liste.filter((v) => !v.refus && v.verifiee)
+    const ok = liste.filter((v) => !v.refus && v.verifiee && !v.actuelle && !v.incrustes)
     if (!ok.length) return null
     if (!leger) return ok.reduce((a, b) => (b.rang < a.rang ? b : a))
     return ok.filter(solide).sort((a, b) => a.taille - b.taille)[0] ?? null
   }
-  let ok = liste.filter((v) => solide(v) && v.qualite !== 'Filmé en salle' && langueOk(v, langue === 'tous' ? 'toutes' : langue) && (!resolution || classeDe(v.resolution) === resolution))
+  let ok = liste.filter((v) => solide(v) && !v.actuelle && !v.incrustes && v.qualite !== 'Filmé en salle' && langueOk(v, langue === 'tous' ? 'toutes' : langue) && (!resolution || classeDe(v.resolution) === resolution))
   // Pour une saison : un pack complet plutôt qu'un épisode isolé.
   if (ok.some(estPack)) ok = ok.filter(estPack)
   return ok.sort(leger ? (a, b) => a.taille - b.taille : (a, b) => (b.pairs ?? 0) - (a.pairs ?? 0))[0] ?? null
@@ -62,7 +62,7 @@ const AUCUNE = { profil: '', profils: [], leger: false, langue: 'vo' }
  * Pour un titre pas encore ajouté, rien n'est ajouté tant qu'on ne choisit pas.
  */
 export function Versions({ cible, fermer, prefs = AUCUNE }) {
-  const { agir, actualiser } = useSeance()
+  const { agir, actualiser, confirmer } = useSeance()
   const { profil, profils, leger, langue } = prefs
   const serie = cible?.type === 'serie'
   const [saison, setSaison] = useState(1)
@@ -157,7 +157,10 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
 
   const deja = serie ? cible?.serieId : cible?.filmId
   const logiciel = serie ? 'Sonarr' : 'Radarr'
+  // Un fichier est déjà là (le film, ou des épisodes de cette saison) : choisir une version le remplace.
+  const remplace = serie ? Boolean(cible?.saisonsPleines?.includes(saison)) : Boolean(cible?.aFichier)
   const choisir = async (v) => {
+    if (remplace && !(await confirmer('Remplacer ta version ?', `Séance télécharge celle-ci, puis remplace ${serie ? 'les épisodes que tu as' : 'ton fichier actuel'}. L’ancien sera supprimé quand le nouveau sera prêt.`, 'Remplacer'))) return
     setEnvoi(v.guid)
     const envoyer = () => {
       if (serie) return deja ? api('POST', `series/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId, saison }) : api('POST', 'versions/choisir-serie', { tvdbId: cible.tvdbId, profil, langue, saison, guid: v.guid })
@@ -184,6 +187,8 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
           <strong>{v.qualite || 'Qualité inconnue'}</strong>
           {v.portee && <span className={`version-portee ${estPack(v) ? 'pack' : ''}`}>{v.portee}</span>}
           {repere(v) && <span className={`version-langue ${francais(v) ? 'vf' : ''}`}>{repere(v)}</span>}
+          {v.actuelle && <span className="version-portee">Celle que tu as</span>}
+          {v.incrustes && <span className="version-incrustes" title="Le nom de la version annonce des sous-titres écrits dans l’image : ils ne s’enlèvent pas.">Sous-titres incrustés</span>}
           {v === conseil && <span className="version-conseil">{leger ? 'La plus légère' : 'Conseillée'}</span>}
           {radarr === 'ok' && !v.verifiee && <span className="version-langue" title={`Trouvée par une source mais absente de la recherche de ${logiciel} : il la jugera à l’envoi.`}>Non vérifiée</span>}
         </span>

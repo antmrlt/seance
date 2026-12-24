@@ -221,3 +221,17 @@ test('scripts Windows : .ps1 en UTF-8 avec BOM (PowerShell 5.1), .cmd en ASCII a
     assert.ok(!/[^\r]\n/.test(t), `${f} : fins de ligne`)
   }
 })
+
+test('qBittorrent 5.3 : les réglages web déplacés dans [WebUI] sont lus et réécrits là', () => {
+  const identifiant = { utilisateur: 'admin', motDePasse: 'un-mot-de-passe' }
+  const deplace = '[WebUI]\nAddress=127.0.0.1\nEnabled=true\nPassword_PBKDF2="@ByteArray(vieux)"\nPort=8090\nUsername=autre\n'
+  assert.equal(iniPret(deplace), true)
+  assert.equal(iniPret(deplace.replace('Port=8090', 'Port=8080')), false)
+  const t = reglerQb(deplace.replace('Port=8090', 'Port=8080'), { identifiant, telechargements: 'C:\\Media\\downloads' })
+  assert.equal(lireIni(t, 'WebUI', 'Port'), '8090')
+  assert.equal(lireIni(t, 'WebUI', 'Username'), 'admin')
+  assert.notEqual(lireIni(t, 'WebUI', 'Password_PBKDF2'), '"@ByteArray(vieux)"')
+  assert.equal(iniPret(t), true)
+  // Jamais migré : rien n'est ajouté dans [WebUI].
+  assert.equal(reglerQb('', { identifiant, telechargements: 'C:\\Media\\downloads' }).includes('[WebUI]'), false)
+})

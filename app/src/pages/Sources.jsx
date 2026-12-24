@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
+import { Catalogue } from '../composants/Catalogue.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
-import { api, entier } from '../outils.js'
+import { api } from '../outils.js'
 
 const ACCES = { public: 'Accès libre', private: 'Compte nécessaire', semiPrivate: 'Inscription nécessaire' }
 
@@ -53,48 +54,16 @@ function LigneSource({ s, relire }) {
   )
 }
 
-function Catalogue({ choisir }) {
-  const [tout, setTout] = useState(null)
-  const [erreur, setErreur] = useState('')
-  const [q, setQ] = useState('')
-  useEffect(() => {
-    api('GET', 'sources/catalogue').then(setTout, (e) => setErreur(e.message))
-  }, [])
-  const t = q.trim().toLowerCase()
-  const r = tout && t ? tout.filter((s) => s.nom.toLowerCase().includes(t)).slice(0, 40) : []
-  return (
-    <>
-      <label className="champ">
-        <span className="invisible">Chercher un site</span>
-        <input type="search" placeholder="Nom du site" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-      <div className="catalogue">
-        {erreur ? (
-          <p className="souci">{erreur}</p>
-        ) : !tout ? (
-          <p className="texte-second">Chargement du catalogue…</p>
-        ) : !t ? (
-          <p className="texte-second">Tape le nom d’un site. Prowlarr en connaît {entier(tout.length)}.</p>
-        ) : !r.length ? (
-          <p className="texte-second">Prowlarr ne connaît pas ce site.</p>
-        ) : (
-          r.map((s) => (
-            <button key={s.n} type="button" onClick={() => choisir(s)}>
-              <strong>{s.nom}</strong>
-              <span>{[ACCES[s.acces] ?? s.acces, s.langue, s.description].filter(Boolean).join(' · ')}</span>
-            </button>
-          ))
-        )}
-      </div>
-    </>
-  )
-}
-
 function Formulaire({ modele, retour, fini }) {
   const { agir, dire } = useSeance()
   const [s, setS] = useState(null)
   const [valeurs, setValeurs] = useState({})
   const [attente, setAttente] = useState(false)
+  const formulaire = useRef(null)
+  // Le clavier arrive sur le premier champ, pas dans le vide laissé par la liste.
+  useEffect(() => {
+    if (s) formulaire.current?.querySelector('input, select, button')?.focus()
+  }, [s])
   useEffect(() => {
     api('GET', `sources/catalogue/${modele.n}`).then(
       (x) => {
@@ -127,7 +96,7 @@ function Formulaire({ modele, retour, fini }) {
     if (ok) fini()
   }
   return (
-    <form onSubmit={envoyer}>
+    <form ref={formulaire} onSubmit={envoyer}>
       <p className="texte-second">{[ACCES[s.acces], s.description].filter(Boolean).join('. ')}</p>
       {s.champs.map((c) => {
         const aide = c.aide && <small>{c.aide}</small>
@@ -218,8 +187,10 @@ export function Sources() {
           ))}
         </ul>
       )}
-      <Dialogue ouvert={ajout} fermer={fermer} titre={modele ? modele.nom : 'Ajouter une source'}>
-        {modele ? (
+      <Dialogue ouvert={ajout} fermer={fermer} titre={modele ? modele.nom : 'Ajouter une source'} classe={modele ? '' : 'dialogue-sources'}>
+        {/* La liste reste en place derrière le formulaire : « Retour » retrouve la recherche et les filtres. */}
+        <Catalogue choisir={setModele} cache={Boolean(modele)} />
+        {modele && (
           <Formulaire
             modele={modele}
             retour={retour}
@@ -229,8 +200,6 @@ export function Sources() {
               void actualiser()
             }}
           />
-        ) : (
-          <Catalogue choisir={setModele} />
         )}
       </Dialogue>
     </div>

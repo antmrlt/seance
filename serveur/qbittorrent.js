@@ -86,6 +86,7 @@ export function creerQb(base, coffre) {
     },
     torrents: async (categorie) => (await appel(`torrents/info?category=${encodeURIComponent(categorie)}`)).json(),
     transfert: async () => (await appel('transfer/info')).json(),
+    version: async () => (await (await appel('app/version')).text()).replace(/^v/, ''),
     pause: (hash) => selon('torrents/pause', 'torrents/stop', { hashes: hash }),
     reprendre: (hash) => selon('torrents/resume', 'torrents/start', { hashes: hash }),
     supprimer: (hashes) => appel('torrents/delete', { hashes: hashes.join('|'), deleteFiles: 'true' }),

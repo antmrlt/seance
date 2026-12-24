@@ -1,0 +1,121 @@
+# Toute la pile de Séance, pour Linux et Mac :  docker compose up -d   puis http://127.0.0.1:7900
+# Les réglages (dossiers, ports, utilisateur) se changent dans un fichier .env : voir .env.example et le README.
+name: seance
+
+x-commun: &commun
+  PUID: ${PUID:-1000}
+  PGID: ${PGID:-1000}
+  TZ: ${TZ:-Europe/Paris}
+
+services:
+  # Passe une fois avant les autres : dossiers au bon propriétaire, mot de passe de qBittorrent.
+  preparer:
+    # L'image que « seance » construit, juste en dessous.
+    image: seance:local
+    pull_policy: never
+    user: "0:0"
+    command: ["node", "serveur/docker/preparer.js"]
+    restart: "no"
+    network_mode: none
+    environment:
+      <<: *commun
+      SEANCE_QBITTORRENT: http://qbittorrent:${QBITTORRENT_PORT:-8090}
+    volumes:
+      - ${CONFIG:-./config}:/config-tout
+      - ${MEDIA:-./media}:/data
+
+  seance:
+    image: seance:local
+    build: .
+    user: "${PUID:-1000}:${PGID:-1000}"
+    init: true
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    ports:
+      # Sans code : ne jamais publier ailleurs que sur 127.0.0.1.
+      - "127.0.0.1:${SEANCE_PORT:-7900}:7900"
+      # Autres appareils, avec code : ouvert au réseau seulement si SEANCE_ECOUTE_RESEAU=0.0.0.0,
+      # et le port ne répond que si l'accès est activé dans Séance.
+      - "${SEANCE_ECOUTE_RESEAU:-127.0.0.1}:${SEANCE_PORT_TELEPHONE:-7911}:7911"
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      SEANCE_QBITTORRENT: http://qbittorrent:${QBITTORRENT_PORT:-8090}
+      SEANCE_PORT_PUBLIC: ${SEANCE_PORT:-7900}
+      SEANCE_PORT_TELEPHONE_PUBLIC: ${SEANCE_PORT_TELEPHONE:-7911}
+      SEANCE_ADRESSE: ${SEANCE_ADRESSE:-}
+      SEANCE_ACCES_RESEAU: ${SEANCE_ACCES_RESEAU:-}
+      SEANCE_SOURCES: ${SEANCE_SOURCES:-}
+      SEANCE_OUVRIR_QBITTORRENT: http://127.0.0.1:${QBITTORRENT_PORT:-8090}
+      SEANCE_OUVRIR_PROWLARR: http://127.0.0.1:${PROWLARR_PORT:-9696}
+      SEANCE_OUVRIR_RADARR: http://127.0.0.1:${RADARR_PORT:-7878}
+      SEANCE_OUVRIR_SONARR: http://127.0.0.1:${SONARR_PORT:-8989}
+    volumes:
+      - ${CONFIG:-./config}/seance:/donnees
+      - ${CONFIG:-./config}/radarr:/config-arr/radarr:ro
+      - ${CONFIG:-./config}/sonarr:/config-arr/sonarr:ro
+      - ${CONFIG:-./config}/prowlarr:/config-arr/prowlarr:ro
+      # Le même chemin /data partout : Radarr et Sonarr font des liens durs au lieu de copier.
+      - ${MEDIA:-./media}:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7900/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      start_period: 20s
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    environment:
+      <<: *commun
+      # Le même port dedans et dehors : qBittorrent refuse sinon sa propre page.
+      WEBUI_PORT: ${QBITTORRENT_PORT:-8090}
+    ports:
+      - "127.0.0.1:${QBITTORRENT_PORT:-8090}:${QBITTORRENT_PORT:-8090}"
+      # Pour accepter les connexions entrantes des autres pairs (facultatif, voir le README) :
+      # - "6881:6881"
+      # - "6881:6881/udp"
+    volumes:
+      - ${CONFIG:-./config}/qbittorrent:/config
+      - ${MEDIA:-./media}:/data
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    environment: *commun
+    ports:
+      - "127.0.0.1:${PROWLARR_PORT:-9696}:9696"
+    volumes:
+      - ${CONFIG:-./config}/prowlarr:/config
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    environment: *commun
+    ports:
+      - "127.0.0.1:${RADARR_PORT:-7878}:7878"
+    volumes:
+      - ${CONFIG:-./config}/radarr:/config
+      - ${MEDIA:-./media}:/data
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    environment: *commun
+    ports:
+      - "127.0.0.1:${SONARR_PORT:-8989}:8989"
+    volumes:
+      - ${CONFIG:-./config}/sonarr:/config
+      - ${MEDIA:-./media}:/data

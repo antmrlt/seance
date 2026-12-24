@@ -39,22 +39,28 @@ export async function securiser(app, nom, garderIdentifiant) {
   return true
 }
 
+/** Renvoie true si le dossier vient d'être ajouté. */
 async function dossierRacine(app, chemin) {
-  if (!(await app('GET', 'rootfolder')).some((d) => memeDossier(d.path, chemin))) await app('POST', 'rootfolder', { path: chemin })
+  if ((await app('GET', 'rootfolder')).some((d) => memeDossier(d.path, chemin))) return false
+  await app('POST', 'rootfolder', { path: chemin })
+  return true
 }
 
+/** Où Radarr et Sonarr joignent qBittorrent : sur ce PC, ou dans son conteneur. */
+const QB_LOCAL = { host: '127.0.0.1', port: 8090 }
+
 /** Le client qBittorrent de Radarr ou Sonarr : créé s'il manque, et toujours avec l'identifiant connu de Séance. */
-export async function clientQb(app, categorie, qbId) {
+export async function clientQb(app, categorie, qbId, hote = QB_LOCAL) {
   const existant = (await app('GET', 'downloadclient')).find((c) => c.name === 'qBittorrent')
   const id = qbId ? { username: qbId.utilisateur, password: qbId.motDePasse } : {}
   if (existant) {
     if (!qbId) return
-    champs(existant, { host: '127.0.0.1', port: 8090, ...id })
+    champs(existant, { ...hote, ...id })
     await app('PUT', `downloadclient/${existant.id}`, { ...existant, enable: true }, 60000)
     return
   }
   const s = (await app('GET', 'downloadclient/schema')).find((x) => x.implementation === 'QBittorrent')
-  champs(s, { host: '127.0.0.1', port: 8090, ...categorie, ...id })
+  champs(s, { ...hote, ...categorie, ...id })
   await app('POST', 'downloadclient', { ...s, name: 'qBittorrent', enable: Boolean(qbId) }, 60000)
 }
 
@@ -72,24 +78,29 @@ async function scriptSousTitres(app, script, premiereFois) {
   return true
 }
 
-export async function relierRadarr(radarr, config, qbId) {
-  await dossierRacine(radarr, config.films)
-  await scriptSousTitres(radarr, `${config.outils}\\sous-titres.cmd`, async () => {
+/** script: null en Docker, où c'est Séance qui lance les sous-titres après chaque import. */
+export async function relierRadarr(radarr, config, qbId, { script = `${config.outils}\\sous-titres.cmd`, qb } = {}) {
+  const neuf = await dossierRacine(radarr, config.films)
+  const premiereFois = async () => {
     const n = await radarr('GET', 'config/naming')
     await radarr('PUT', `config/naming/${n.id}`, { ...n, renameMovies: true })
     const q = (await radarr('GET', 'qualitydefinition')).find((x) => x.title === 'Bluray-1080p')
     if (q) await radarr('PUT', `qualitydefinition/${q.id}`, { ...q, maxSize: 150, preferredSize: 100 })
-  })
-  await clientQb(radarr, { movieCategory: config.categorie }, qbId)
+  }
+  if (script) await scriptSousTitres(radarr, script, premiereFois)
+  else if (neuf) await premiereFois()
+  await clientQb(radarr, { movieCategory: config.categorie }, qbId, qb)
 }
 
-export async function relierSonarr(sonarr, config, qbId) {
-  await dossierRacine(sonarr, config.series)
-  await scriptSousTitres(sonarr, `${config.outils}\\sous-titres.cmd`, async () => {
+export async function relierSonarr(sonarr, config, qbId, { script = `${config.outils}\\sous-titres.cmd`, qb } = {}) {
+  const neuf = await dossierRacine(sonarr, config.series)
+  const premiereFois = async () => {
     const n = await sonarr('GET', 'config/naming')
     await sonarr('PUT', `config/naming/${n.id}`, { ...n, renameEpisodes: true })
-  })
-  await clientQb(sonarr, { tvCategory: config.categorieSeries }, qbId)
+  }
+  if (script) await scriptSousTitres(sonarr, script, premiereFois)
+  else if (neuf) await premiereFois()
+  await clientQb(sonarr, { tvCategory: config.categorieSeries }, qbId, qb)
 }
 
 /** Prowlarr donne ses sources à Radarr et à Sonarr. */
@@ -142,19 +153,19 @@ export function reglerIni(texte, section, valeurs) {
   return r.join(nl) + nl
 }
 
+/** Un réglage de l'interface web. qBittorrent 5.3 le déplace de [Preferences] vers [WebUI], et ne lit plus l'ancien. */
+const reglageWeb = (texte, cle) => lireIni(texte, 'WebUI', cle) ?? lireIni(texte, 'Preferences', `WebUI\\${cle}`)
+
 /** L'interface web est-elle déjà ouverte comme Séance l'attend ? */
-export const iniPret = (texte) => lireIni(texte, 'Preferences', 'WebUI\\Enabled') === 'true' && lireIni(texte, 'Preferences', 'WebUI\\Port') === '8090' && Boolean(lireIni(texte, 'Preferences', 'WebUI\\Password_PBKDF2'))
+export const iniPret = (texte) => reglageWeb(texte, 'Enabled') === 'true' && reglageWeb(texte, 'Port') === '8090' && Boolean(reglageWeb(texte, 'Password_PBKDF2'))
 
 /** Interface web locale avec l'identifiant donné, dossier de téléchargement et catégories. qBittorrent doit être fermé. */
-export function reglerQb(texte, { identifiant, telechargements }) {
+export function reglerQb(texte, { identifiant, telechargements, adresse = '127.0.0.1', port = 8090 }) {
   const neuf = !texte.trim()
-  let t = reglerIni(texte, 'Preferences', {
-    'WebUI\\Enabled': 'true',
-    'WebUI\\Address': '127.0.0.1',
-    'WebUI\\Port': '8090',
-    'WebUI\\Username': identifiant.utilisateur,
-    'WebUI\\Password_PBKDF2': empreinteQb(identifiant.motDePasse)
-  })
+  const web = { Enabled: 'true', Address: adresse, Port: String(port), Username: identifiant.utilisateur, Password_PBKDF2: empreinteQb(identifiant.motDePasse) }
+  let t = reglerIni(texte, 'Preferences', Object.fromEntries(Object.entries(web).map(([cle, v]) => [`WebUI\\${cle}`, v])))
+  // Déjà passé à la nouvelle place : l'écrire là aussi, sinon qBittorrent ne le verrait pas.
+  if (lireIni(t, 'WebUI', 'Password_PBKDF2') !== undefined) t = reglerIni(t, 'WebUI', web)
   t = reglerIni(t, 'BitTorrent', { 'Session\\UseCategoryPathsInManualMode': 'true', ...(neuf ? { 'Session\\DefaultSavePath': telechargements.replaceAll('\\', '/') } : {}) })
   t = reglerIni(t, 'LegalNotice', { Accepted: 'true' })
   return t

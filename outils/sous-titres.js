@@ -1,19 +1,31 @@
 // Appelé par Radarr (films) et Sonarr (épisodes) après chaque import : cherche les sous-titres,
 // les synchronise et les intègre au fichier. Le travail se fait en arrière-plan (un fichier à la fois).
+// Les langues à ajouter et les pistes à garder se règlent dans Séance (langues.json).
 // Relancer à la main : node sous-titres.js "C:\Media\films\Film (2020)\Film.mkv"
 const { spawn, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const LANGUES = 'fr'
 const CLI = path.join(__dirname, 'srtmerger', 'cli', 'index.js')
-const JOURNAL = path.join(__dirname, 'sous-titres.log')
-const SUIVI = path.join(__dirname, 'sous-titres.jsonl') // lu par Séance
-const VERROU = path.join(__dirname, 'sous-titres.lock')
+// En Docker, Séance indique où écrire le journal et comment joindre Radarr et Sonarr.
+const DOSSIER = process.env.SEANCE_OUTILS || __dirname
+const JOURNAL = path.join(DOSSIER, 'sous-titres.log')
+const SUIVI = path.join(DOSSIER, 'sous-titres.jsonl') // lu par Séance
+const VERROU = path.join(DOSSIER, 'sous-titres.lock')
+const LANGUES = path.join(DOSSIER, 'langues.json')
+// srtmerger lirait sinon les réglages de son application de bureau, et retirerait des pistes sans le dire.
+const ISOLE = path.join(DOSSIER, 'srtmerger-donnees')
+/** La langue originale selon Radarr et Sonarr → code des pistes. */
+const ORIGINALES = {
+  English: 'eng', French: 'fre', Spanish: 'spa', 'Spanish (Latino)': 'spa', German: 'ger', Italian: 'ita', Portuguese: 'por', 'Portuguese (Brazil)': 'por',
+  Dutch: 'dut', Flemish: 'dut', Arabic: 'ara', Japanese: 'jpn', Korean: 'kor', Chinese: 'chi', Russian: 'rus', Hindi: 'hin', Swedish: 'swe', Danish: 'dan',
+  Norwegian: 'nor', Finnish: 'fin', Icelandic: 'ice', Polish: 'pol', Turkish: 'tur', Thai: 'tha', Hebrew: 'heb', Greek: 'gre', Czech: 'cze',
+  Hungarian: 'hun', Romanian: 'rum', Ukrainian: 'ukr', Persian: 'per', Vietnamese: 'vie', Indonesian: 'ind', Tamil: 'tam', Telugu: 'tel'
+}
 /** Qui relit le fichier une fois les sous-titres ajoutés, et comment. */
 const LOGICIELS = {
-  radarr: { url: 'http://127.0.0.1:7878/api/v3', dossier: 'Radarr', commande: (id) => ({ name: 'RefreshMovie', movieIds: [id] }), cle: 'filmId' },
-  sonarr: { url: 'http://127.0.0.1:8989/api/v3', dossier: 'Sonarr', commande: (id) => ({ name: 'RescanSeries', seriesId: id }), cle: 'serieId' }
+  radarr: { fiche: 'movie', url: `${process.env.SEANCE_RADARR || 'http://127.0.0.1:7878'}/api/v3`, dossier: 'Radarr', config: process.env.SEANCE_CONFIG_RADARR, commande: (id) => ({ name: 'RefreshMovie', movieIds: [id] }), cle: 'filmId' },
+  sonarr: { fiche: 'series', url: `${process.env.SEANCE_SONARR || 'http://127.0.0.1:8989'}/api/v3`, dossier: 'Sonarr', config: process.env.SEANCE_CONFIG_SONARR, commande: (id) => ({ name: 'RescanSeries', seriesId: id }), cle: 'serieId' }
 }
 
 const log = (m) => fs.appendFileSync(JOURNAL, `${new Date().toLocaleString('sv')}  ${m}\n`)
@@ -47,16 +59,42 @@ async function verrouiller() {
   }
 }
 
-/** Radarr ou Sonarr relit le dossier : le fichier a changé de taille, et parfois d'extension. */
-async function actualiser(app, id) {
-  const config = fs.readFileSync(path.join(process.env.ProgramData ?? 'C:\\ProgramData', app.dossier, 'config.xml'), 'utf8')
+async function appeler(app, chemin, corps) {
+  const config = fs.readFileSync(app.config || path.join(process.env.ProgramData ?? 'C:\\ProgramData', app.dossier, 'config.xml'), 'utf8')
   const cle = /<ApiKey>([^<]+)</.exec(config)?.[1]
-  const r = await fetch(`${app.url}/command`, {
-    method: 'POST',
+  const r = await fetch(`${app.url}/${chemin}`, {
+    method: corps ? 'POST' : 'GET',
     headers: { 'X-Api-Key': cle, 'Content-Type': 'application/json' },
-    body: JSON.stringify(app.commande(id))
+    body: corps && JSON.stringify(corps),
+    signal: AbortSignal.timeout(20000)
   })
   if (!r.ok) throw new Error(`${app.dossier} a répondu ${r.status}`)
+  return r
+}
+
+/** Radarr ou Sonarr relit le dossier : le fichier a changé de taille, et parfois d'extension. */
+const actualiser = (app, id) => appeler(app, 'command', app.commande(id))
+
+/** Les options de langues pour srtmerger, d'après les réglages de Séance. */
+async function options(app, id) {
+  let r = {}
+  try {
+    r = JSON.parse(fs.readFileSync(LANGUES, 'utf8'))
+  } catch {}
+  const sousTitres = r.sousTitres?.length ? r.sousTitres : ['fre']
+  const args = ['--langs', sousTitres.join(',')]
+  if (r.audio?.length) {
+    let originale = ''
+    if (r.originale !== false) {
+      const fiche = id ? await appeler(app, `${app.fiche}/${id}`).then((x) => x.json()).catch(() => null) : null
+      originale = ORIGINALES[fiche?.originalLanguage?.name] ?? null
+    }
+    // Langue originale inconnue : on garde tout l'audio plutôt que de risquer de la retirer.
+    if (originale === null) log('  Langue originale inconnue : toutes les pistes audio sont gardées.')
+    else args.push('--keep-audio', [...new Set([...r.audio, originale])].filter(Boolean).join(','))
+  }
+  if (r.retirer) args.push('--keep-subs', sousTitres.join(','))
+  return args
 }
 
 async function traiter(film, movieId, app = LOGICIELS.radarr) {
@@ -64,7 +102,7 @@ async function traiter(film, movieId, app = LOGICIELS.radarr) {
   try {
     log(`Début : ${film}`)
     suivre(app, movieId, film, 'debut')
-    const r = spawnSync(process.execPath, [CLI, film, '--langs', LANGUES, '--replace', '--json'], { encoding: 'utf8', windowsHide: true })
+    const r = spawnSync(process.execPath, [CLI, film, ...(await options(app, movieId)), '--replace', '--json'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, APPDATA: ISOLE, XDG_CONFIG_HOME: ISOLE } })
     let res
     try {
       res = JSON.parse(r.stdout)

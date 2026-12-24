@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
-import { accord, api, genre, langue, saisons as nbSaisons, taille } from '../outils.js'
+import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
 import { usePreferences } from '../preferences.jsx'
 import { Affiche, Halo } from './Affiche.jsx'
 import { ActionPrincipale } from './Carte.jsx'
@@ -14,7 +14,7 @@ const jour = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', mo
 const ETATS = { pret: 'Là', route: 'En route', manquant: 'Manquant', ignore: 'Pas demandé' }
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
 
-function Saison({ s, episodes, ouverte, basculerOuverte, suivre, versions, relancer, occupe }) {
+function Saison({ serie, ailleurs, s, episodes, ouverte, basculerOuverte, suivre, versions, relancer, occupe }) {
   const eps = episodes.filter((e) => e.saison === s.numero)
   const manquants = eps.filter((e) => e.etat === 'manquant').length
   return (
@@ -50,7 +50,14 @@ function Saison({ s, episodes, ouverte, basculerOuverte, suivre, versions, relan
             <li key={e.id} className={`episode ${e.etat}`}>
               <span className="episode-numero">{e.numero}</span>
               <span className="episode-titre">{e.titre || `Épisode ${e.numero}`}</span>
-              <span className="episode-etat">{e.etat === 'avenir' ? (e.date ? `Le ${jour(e.date)}` : 'À venir') : ETATS[e.etat]}</span>
+              {ailleurs && e.etat === 'pret' ? (
+                <a className="episode-telecharger" href={`/fichier/series/${serie}/${e.id}`} download aria-label={`Télécharger l’épisode ${e.numero} sur cet appareil`}>
+                  <Icone nom="telecharger" taille={16} />
+                  Télécharger
+                </a>
+              ) : (
+                <span className="episode-etat">{e.etat === 'avenir' ? (e.date ? `Le ${jour(e.date)}` : 'À venir') : ETATS[e.etat]}</span>
+              )}
             </li>
           ))}
         </ol>
@@ -155,6 +162,8 @@ export function FicheSerie({ id, fermer }) {
                 {f.saisons.map((s) => (
                   <Saison
                     key={s.numero}
+                    serie={f.id}
+                    ailleurs={DISTANT || Boolean(etat?.docker)}
                     s={s}
                     episodes={episodes}
                     occupe={occupe}
@@ -169,7 +178,7 @@ export function FicheSerie({ id, fermer }) {
                     }
                     suivre={(oui) => action(() => api('PUT', `series/${f.id}/saisons/${s.numero}`, { suivie: oui }), oui ? `Saison ${s.numero} suivie : Sonarr la cherche.` : `Saison ${s.numero} arrêtée.`)}
                     relancer={() => action(() => api('POST', `series/${f.id}/saisons/${s.numero}/chercher`, { taille: prefs.leger ? 'leger' : undefined }), `Recherche de la saison ${s.numero} lancée.`)}
-                    versions={() => setVersions({ type: 'serie', serieId: f.id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison: s.numero, saisons: f.saisons.map((x) => x.numero) })}
+                    versions={() => setVersions({ type: 'serie', serieId: f.id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison: s.numero, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) })}
                   />
                 ))}
               </ul>

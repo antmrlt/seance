@@ -1,0 +1,6 @@
+{
+  "name": "ffprobe-static",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js"
+}

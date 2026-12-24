@@ -197,7 +197,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     return {
       nom: 'soustitres',
       titre: 'Sous-titres',
-      role: 'Trouve, synchronise et intègre les sous-titres français (srtmerger)',
+      role: 'Trouve, synchronise et intègre les sous-titres dans tes langues (srtmerger)',
       installe: present,
       version: present ? versionSousTitres() : null,
       enMarche: null,

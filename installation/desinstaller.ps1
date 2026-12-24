@@ -12,6 +12,11 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.Comm
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'Seance.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Séance.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Séance.lnk') -ErrorAction SilentlyContinue
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Seance' -Recurse -ErrorAction SilentlyContinue
 
+# La règle du pare-feu de l'accès téléphone, s'il a été activé : Windows demande une autorisation.
+if (Get-NetFirewallRule -DisplayName 'Seance (telephone)' -ErrorAction SilentlyContinue) {
+    try { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Remove-NetFirewallRule -DisplayName 'Seance (telephone)'" } catch { Write-Host 'La règle du pare-feu « Seance (telephone) » est restée.' }
+}
+
 # Installée dans %LOCALAPPDATA%\Seance : le dossier part aussi (sauf ses données si on le demande). Depuis le projet, rien n'est effacé.
 if ($installee) {
     Start-Sleep 1

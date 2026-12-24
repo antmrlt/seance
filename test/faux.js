@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { creerAcces } from '../serveur/acces.js'
 import { creerApplication } from '../serveur/application.js'
 import { creerServeur } from '../serveur/http.js'
 import { creerQb } from '../serveur/qbittorrent.js'
@@ -11,7 +12,7 @@ import { systemeFaux } from './faux-systeme.js'
 const H = (c) => c.repeat(40)
 const Go = 1024 ** 3
 const affiche = (couleur) => ({ images: [{ coverType: 'poster', remoteUrl: `https://image.tmdb.org/t/p/original/${couleur}.jpg` }] })
-const f = (id, title, year, plus) => ({ id, tmdbId: 1000 + id, title, year, overview: `Résumé de ${title}.`, runtime: 96, added: `2026-12-${10 + id}T10:00:00Z`, isAvailable: true, hasFile: false, originalLanguage: { name: 'English' }, genres: ['Horror', 'Drama'], rootFolderPath: 'C:\\Media\\films\\', ...affiche('x'), ...plus })
+const f = (id, title, year, plus) => ({ id, tmdbId: 1000 + id, imdbId: `tt000${1000 + id}`, title, year, overview: `Résumé de ${title}.`, runtime: 96, added: `2026-12-${10 + id}T10:00:00Z`, isAvailable: true, hasFile: false, originalLanguage: { name: 'English' }, genres: ['Horror', 'Drama'], rootFolderPath: 'C:\\Media\\films\\', ...affiche('x'), ...plus })
 const version = (title, quality, size, languages, plus) => ({ guid: `guid-${title}`, indexerId: 1, title, quality: { quality: { name: quality } }, size: size * Go, languages: languages.map((name) => ({ name })), indexer: 'Bibliothèque libre', protocol: 'torrent', seeders: 12, rejected: false, ...plus })
 const posterTvdb = { images: [{ coverType: 'poster', remoteUrl: 'https://artworks.thetvdb.com/banners/posters/1.jpg' }] }
 const saison = (n, monitored, fichiers, voulus, total = voulus) => ({ seasonNumber: n, monitored, statistics: { episodeFileCount: fichiers, episodeCount: voulus, totalEpisodeCount: total, sizeOnDisk: fichiers * Go } })
@@ -21,6 +22,10 @@ const serieF = (id, title, year, seasons, plus) => {
   return { id, tvdbId: 500 + id, title, year, overview: `Résumé de ${title}.`, runtime: 52, added: `2026-12-${10 + id}T12:00:00Z`, monitored: true, status: 'continuing', genres: ['Drama'], path: `C:\\Media\\series\\${title}`, previousAiring: '2026-01-01T00:00:00Z', seasons, statistics: { episodeFileCount: somme('episodeFileCount'), episodeCount: somme('episodeCount'), sizeOnDisk: somme('episodeFileCount') * Go }, ...posterTvdb, ...plus }
 }
 const fichier = (nom, subtitles) => ({ hasFile: true, movieFile: { path: `C:\\Media\\films\\${nom}\\${nom}.mkv`, relativePath: `${nom}.mkv`, size: 4.2 * Go, quality: { quality: { name: 'Bluray-1080p' } }, mediaInfo: { subtitles } } })
+
+/** Les catégories d'un modèle de Prowlarr : [parente, sous-catégories…]. */
+const categories = (...groupes) => ({ categories: groupes.map(([id, ...sous]) => ({ id, name: `Cat ${id}`, subCategories: sous.map((s) => ({ id: s, name: `Cat ${s}`, subCategories: [] })) })) })
+const modele = (name, definitionName, privacy, language, cats, plus) => ({ name, definitionName, privacy, language, description: `Catalogue ${name}`, protocol: 'torrent', indexerUrls: ['https://exemple.test/'], capabilities: categories(...cats), fields: [], ...plus })
 
 export function donnees() {
   return {
@@ -44,10 +49,11 @@ export function donnees() {
       { hash: H('e'), name: 'Le.Bureau.des.Legendes.S02', progress: 0.6, dlspeed: 2 * 1024 ** 2, eta: 1200, state: 'downloading', size: 20 * Go, ratio: 0, category: 'sonarr' }
     ],
     historique: [{ downloadId: H('C') }],
-    sources: [{ id: 1, name: 'Bibliothèque libre', enable: true, privacy: 'public', fields: [] }],
+    sources: [{ id: 1, name: 'Bibliothèque libre', definitionName: 'bibliotheque', enable: true, privacy: 'public', fields: [] }],
     schema: [
       {
-        name: 'Site libre', privacy: 'public', language: 'fr-FR', description: 'Films du domaine public', protocol: 'torrent', indexerUrls: ['https://exemple.test/'],
+        name: 'Site libre', definitionName: 'libre', privacy: 'public', language: 'fr-FR', description: 'Films du domaine public', protocol: 'torrent', indexerUrls: ['https://exemple.test/'],
+        capabilities: categories([2000, 2040], [5000]),
         fields: [
           { name: 'definitionFile', type: 'textbox', value: 'libre' },
           { name: 'baseUrl', label: 'Adresse', type: 'select', value: null },
@@ -56,7 +62,13 @@ export function donnees() {
           { name: 'secret', label: 'Avancé', type: 'textbox', advanced: true, value: 'garde' },
           { name: 'info', label: 'Note', type: 'info', value: '<b>Lis</b> <script>x</script>' }
         ]
-      }
+      },
+      modele('Bibliothèque libre', 'bibliotheque', 'public', 'en-US', [[2000], [7000, 7020]]),
+      modele('Cercle fermé', 'cercle', 'private', 'en-GB', [[2000], [5000, 5070, 5080]]),
+      modele('Club ouvert', 'club', 'semiPrivate', 'fr-FR', [[5000, 5070], [100001]]),
+      modele('Dépêches Usenet', 'Newznab', 'private', 'en-US', [[2000]], { protocol: 'usenet' }),
+      modele('Flux au choix', 'Torznab', 'private', 'en-US', [], { indexerUrls: [''], fields: [{ name: 'baseUrl', label: 'Adresse', type: 'textbox', value: 'https://flux.test' }] }),
+      modele('Autre flux au choix', 'Torznab', 'private', 'en-US', [])
     ],
     decouverte: [
       { tmdbId: 2001, title: 'Nosferatu', year: 1922, status: 'released', isTrending: true, ratings: { tmdb: { value: 7.8 } }, genres: ['Horror'], ...affiche('x') },
@@ -77,6 +89,19 @@ export function donnees() {
       { season: 1, number: 1, show: { id: 3, name: 'Talk', type: 'Talk Show', weight: 100, externals: { thetvdb: 998 } } },
       { season: 1, number: 1, show: { id: 4, name: 'Twin Peaks', type: 'Scripted', weight: 90, externals: { thetvdb: 501 } } }
     ],
+    // La découverte par les sources : ce que certaines recherches larges renvoient (catégorie:recherche → [nom, Go, pairs]) et les fiches qui vont avec.
+    flux: {
+      '2000:MULTi': [['Paprika.2006.MULTi.1080p.BluRay', 8, 30], ['Paprika 2006 720p', 3, 10], ['Stalker.1979.1080p', 4, 12], ['Film.introuvable.2024.1080p', 2, 5], ['Pas.Encore.Sorti.2026.1080p', 2, 40], ['Paprika.2006.HDCAM', 1, 99]],
+      '2000:FRENCH': [['[ www.Site.cc ] Le.Samourai.1967.FRENCH.1080p', 5, 9]],
+      '5000:MULTi': [['Dark.S01.MULTi.1080p', 20, 30], ['Dark.S03.1080p.WEB', 12, 15], ['Twin.Peaks.S01.MULTi.1080p', 10, 10]]
+    },
+    fichesFilms: [
+      f(0, 'Paprika', 2006, { tmdbId: 4977, status: 'released', genres: ['Animation', 'Science Fiction'], ratings: { tmdb: { value: 7.7, votes: 3000 } } }),
+      f(0, 'Stalker', 1979, { tmdbId: 1398, status: 'released', genres: ['Drama'], ratings: { tmdb: { value: 8.1, votes: 2000 } } }),
+      f(0, 'Le Samouraï', 1967, { tmdbId: 5511, status: 'released', genres: ['Crime'], ratings: { tmdb: { value: 7.9, votes: 900 } } }),
+      f(0, 'Pas encore sorti', 2026, { tmdbId: 6000, status: 'inCinemas' })
+    ],
+    fichesSeries: [{ tvdbId: 334824, title: 'Dark', year: 2017, status: 'ended', genres: ['Drama', 'Science Fiction'], ratings: { value: 8.7, votes: 40000 }, seasons: [{ seasonNumber: 1 }, { seasonNumber: 3 }], ...posterTvdb }],
     appels: [],
     sid: 0
   }
@@ -92,6 +117,9 @@ const ecouter = (gestion) =>
     }).listen(0, '127.0.0.1', () => ok(s))
   })
 const adresse = (s) => `http://127.0.0.1:${s.address().port}`
+/** Les fiches dont le titre ouvre la recherche (« Le Samourai 1967 » trouve « Le Samouraï »). */
+const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const fiches = (l, terme) => l.filter((x) => sansAccents(terme).startsWith(sansAccents(x.title)))
 
 /** systeme: false pour une application sans gestion des programmes. */
 export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
@@ -110,6 +138,8 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     return r === undefined ? [404, { message: 'NotFound' }] : Array.isArray(r) && r.statut ? [r.statut, r.corps] : [200, r]
   }
   const radarr = await ecouter(arr((m, c, url, corps) => {
+    // Comme le vrai : ici « imdbId » est un nombre, pas « tt… ».
+    if (m === 'POST' && c === 'release/push' && !Number.isInteger(corps.imdbId)) return Object.assign([], { statut: 400, corps: { '$.imdbId': { errors: [] } } })
     if (m === 'POST' && c === 'release/push') return [{ rejected: /CAM/.test(corps.title), rejections: ['Version filmée en salle.'] }]
     if (m !== 'GET') return { id: 99 }
     if (c === 'config/naming') return { id: 1, renameMovies: true, standardMovieFormat: '{Movie Title} ({Release Year}) {Quality Full}', movieFolderFormat: '{Movie Title} ({Release Year})' }
@@ -121,6 +151,7 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     if (c === 'movie') return d.films
     if (c === 'queue') return { records: d.file.map((q) => ({ ...q, movie: d.films.find((x) => x.id === q.movieId) })) }
     if (c === 'history') return { records: d.historique }
+    if (c === 'manualimport') return [{ path: 'C:\\dl\\bonus.mkv', size: 1, quality: { q: 1 }, languages: [], releaseGroup: 'X' }, { path: 'C:\\dl\\film.mkv', size: 9, quality: { q: 1 }, languages: [], releaseGroup: 'X' }]
     if (c === 'release') return [
       version('Nosferatu.1922.720p', 'WEBDL-720p', 4.1, ['English'], { quality: { quality: { name: 'WEBDL-720p', resolution: 720 } } }),
       version('Nosferatu.1922.1080p.x265', 'WEBRip-1080p', 1.6, ['English'], { quality: { quality: { name: 'WEBRip-1080p', resolution: 1080 } } }),
@@ -129,6 +160,7 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     ]
     if (c === 'qualityprofile') return [{ id: 1, name: 'Any', language: { id: -1 } }, { id: 4, name: 'HD-1080p', language: { id: -2 } }, { id: 7, name: 'HD-1080p · toutes langues', language: { id: -1 } }]
     if (c === 'rootfolder') return [{ path: 'D:\\Autre' }, { path: join(media, 'films') + '\\' }]
+    if (c === 'movie/lookup' && fiches(d.fichesFilms, url.searchParams.get('term')).length) return fiches(d.fichesFilms, url.searchParams.get('term'))
     if (c === 'movie/lookup') return /rien/.test(url.searchParams.get('term')) ? [] : [f(0, 'Nosferatu', 1922, { tmdbId: 1002 }), f(0, 'Nosferatu le vampire', 1979, { tmdbId: 5, overview: '<img src=x onerror=alert(1)>' })]
     if (c === 'movie/lookup/tmdb') return f(0, 'Nosferatu le vampire', 1979, { tmdbId: 5 })
     const id = /^movie\/(\d+)$/.exec(c)
@@ -149,9 +181,11 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     if (c === 'rootfolder') return [{ path: join(media, 'series') + '\\' }]
     if (c === 'qualityprofile') return [{ id: 1, name: 'Any', formatItems: [], minFormatScore: 0, cutoffFormatScore: 0 }, { id: 4, name: 'HD-1080p', formatItems: [{ format: 3, name: 'x265', score: 10 }], minFormatScore: 0, cutoffFormatScore: 0 }]
     if (c === 'customformat') return [{ id: 3, name: 'x265' }]
+    if (c === 'manualimport') return [{ path: 'C:\\dl\\e1.mkv', quality: { q: 1 }, languages: [], releaseGroup: 'X', episodes: [{ id: 101 }] }, { path: 'C:\\dl\\extrait.mkv', episodes: [] }]
     if (c === 'customformat/schema') return [{ implementation: 'LanguageSpecification', fields: [{ name: 'value', value: 0 }, { name: 'exceptLanguage', value: false }] }]
     if (c === 'series/lookup') {
       const t = url.searchParams.get('term')
+      if (fiches(d.fichesSeries, t).length) return fiches(d.fichesSeries, t)
       const severance = { tvdbId: 371980, title: 'Severance', year: 2022, status: 'continuing', seasons: [{ seasonNumber: 0 }, { seasonNumber: 1, statistics: { totalEpisodeCount: 9 } }, { seasonNumber: 2, statistics: { totalEpisodeCount: 10 } }], ...posterTvdb }
       if (t === 'tvdb:501') return [{ ...d.series[0] }]
       if (/^tvdb:/.test(t)) return [severance]
@@ -182,6 +216,8 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     if (c === 'search') {
       const q = url.searchParams.get('query')
       if (/Rien/.test(q)) return []
+      const flux = d.flux[`${url.searchParams.get('categories')}:${q}`]
+      if (flux) return flux.map(([title, size, seeders]) => ({ guid: `magnet:?xt=${title}`, title, size: size * Go, seeders, indexer: 'Bibliothèque libre', indexerId: 1, protocol: 'torrent' }))
       const r = (title, size, seeders, plus) => ({ guid: `magnet:?xt=${title}`, title, size: size * Go, seeders, indexer: 'Bibliothèque libre', indexerId: 1, protocol: 'torrent', downloadUrl: 'http://127.0.0.1:9696/1/download?apikey=cle-secrete', ...plus })
       if (url.searchParams.get('categories') === '5000') return [r('Severance.S01.1080p.WEB-DL', 12, 30), r('Severance S01E03 1080p', 1.2, 20), r('Severance.S02E01.720p', 0.8, 9), r('Other.Show.S01.1080p', 5, 50), r('Severance.S01.CAM', 1, 40)]
       return [r('Nosferatu.1922.MULTi.1080p.BluRay', 9.8, 40), r('Nosferatu 1922 1080p WEB-DL', 2.1, 12), r('Nosferatu.1922.HDCAM', 0.7, 50), r('Nosferatu.the.Vampyre.1979.720p', 3, 8), r('Nosferatu.1922.REMUX.2160p', 38, 4)]
@@ -203,19 +239,24 @@ export async function demarrer({ port = 0, coffre, systeme = true } = {}) {
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe' }
+  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)
   const programmes = systeme ? systemeFaux({ config: { ...config, qbittorrent: adresse(qbittorrent) }, qb, cle }) : null
-  const application = creerApplication(config, qb, programmes?.systeme)
+  // Le pare-feu et le réseau sont faux, et le port du téléphone reste sur ce PC.
+  const pareFeu = { ouverte: false, async regleOuverte() { return this.ouverte }, async ouvrir() { this.ouverte = true }, async profils() { return [{ ip: '192.168.1.20', public: false }] } }
+  const portTelephone = await new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)) }) })
+  const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, reseau: pareFeu, ecoute: '127.0.0.1' })
+  const application = creerApplication(config, qb, programmes?.systeme, acces)
+  await acces.demarrer(application)
   const seance = creerServeur(application)
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
-  return { d, config, application, programmes, base: adresse(seance), fermer: () => [seance, radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  return { d, config, application, programmes, pareFeu, telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), fermer: () => acces.fermer() || [seance, radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
 }
 
 if (process.argv[1] === import.meta.filename) {
   const s = await demarrer({ port: Number(process.env.PORT) || 7901 })
   writeFileSync(s.application.journal, `${JSON.stringify({ date: new Date().toISOString(), filmId: 1, etat: 'merged', source: 'OpenSubtitles', synchro: 0.86 })}\n${JSON.stringify({ date: new Date().toISOString(), filmId: 2, etat: 'not-found' })}\n`)
-  console.log(`Démonstration : ${s.base} (mot de passe qBittorrent : bon)`)
+  console.log(`Démonstration : ${s.base} (mot de passe qBittorrent : bon ; accès téléphone, à activer : ${s.telephone})`)
 }

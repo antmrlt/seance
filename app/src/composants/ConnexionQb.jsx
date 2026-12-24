@@ -4,7 +4,7 @@ import { api } from '../outils.js'
 import { Dialogue } from './Dialogue.jsx'
 
 export function ConnexionQb({ ouvert, fermer }) {
-  const { agir } = useSeance()
+  const { agir, etat } = useSeance()
   const [utilisateur, setUtilisateur] = useState('admin')
   const [motDePasse, setMotDePasse] = useState('')
   const [attente, setAttente] = useState(false)
@@ -20,7 +20,7 @@ export function ConnexionQb({ ouvert, fermer }) {
   }
   return (
     <Dialogue ouvert={ouvert} fermer={fermer} titre="Connecter qBittorrent" classe="dialogue-etroit">
-      <p className="texte-second">Donne accès à la vitesse, à la pause et au ménage. Le mot de passe est chiffré par Windows et reste sur ce PC.</p>
+      <p className="texte-second">Donne accès à la vitesse, à la pause et au ménage. {etat?.docker ? 'Le mot de passe reste sur ton serveur, dans les données de Séance.' : 'Le mot de passe est chiffré par Windows et reste sur ce PC.'}</p>
       <form onSubmit={envoyer}>
         <label className="champ">
           Identifiant

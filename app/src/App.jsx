@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Alertes } from './composants/Alertes.jsx'
 import { Barre } from './composants/Barre.jsx'
+import { Connexion } from './composants/Connexion.jsx'
 import { Confirmation } from './composants/Dialogue.jsx'
 import { Fiche } from './composants/Fiche.jsx'
 import { FicheSerie } from './composants/FicheSerie.jsx'
@@ -24,6 +25,7 @@ const pageDe = (hash) => PAGES[hash] ?? 'bibliotheque'
 function useEtat() {
   const [etat, setEtat] = useState(null)
   const [panne, setPanne] = useState('')
+  const [aConnecter, setAConnecter] = useState(false)
   const suite = useRef(0)
   const actualiser = useCallback(async () => {
     const n = ++suite.current
@@ -32,8 +34,12 @@ function useEtat() {
       if (n !== suite.current) return
       setEtat(e)
       setPanne('')
+      setAConnecter(false)
     } catch (e) {
-      if (n === suite.current) setPanne(e.message)
+      if (n !== suite.current) return
+      // 401 : le téléphone n'a pas encore saisi le code (ou le code a changé).
+      if (e.statut === 401) setAConnecter(true)
+      else setPanne(e.message)
     }
   }, [])
   useEffect(() => {
@@ -46,11 +52,11 @@ function useEtat() {
       document.removeEventListener('visibilitychange', visible)
     }
   }, [actualiser])
-  return { etat, panne, actualiser }
+  return { etat, panne, aConnecter, actualiser }
 }
 
 export function App() {
-  const { etat, panne, actualiser } = useEtat()
+  const { etat, panne, aConnecter, actualiser } = useEtat()
   const [page, setPage] = useState(() => pageDe(location.hash))
   const [message, setMessage] = useState(null)
   const [demande, setDemande] = useState(null)
@@ -102,6 +108,8 @@ export function App() {
   const ouvrirFiche = useCallback((id, type = 'film') => setFiche({ id, type }), [])
 
   const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe }
+
+  if (aConnecter) return <Connexion connecte={actualiser} />
 
   return (
     <Contexte.Provider value={valeur}>

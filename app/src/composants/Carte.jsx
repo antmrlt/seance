@@ -1,15 +1,23 @@
 import { useSeance } from '../App.jsx'
 import { categorie, texteEtat } from '../modele.js'
-import { api, chemin, ligneInfos } from '../outils.js'
+import { api, chemin, DISTANT, ligneInfos } from '../outils.js'
 import { Affiche, Halo } from './Affiche.jsx'
 import { Icone } from './Icone.jsx'
 
 /** L'action la plus utile pour un film, montrée au survol. */
 export function ActionPrincipale({ film, telechargement, petit = true }) {
-  const { agir } = useSeance()
+  const { agir, etat } = useSeance()
   const classe = `bouton ${petit ? 'petit' : ''}`
   if (film.etat === 'pret' || (film.type === 'serie' && film.fichiers > 0 && film.etat !== 'telechargement'))
-    return (
+    // Depuis un autre appareil, ou avec Séance dans Docker, ouvrir un dossier sur le PC ne sert à rien : on propose de télécharger le film.
+    return DISTANT || etat?.docker ? (
+      film.type === 'serie' ? null : (
+        <a className={`${classe} ambre`} href={`/fichier/films/${film.id}`} download>
+          <Icone nom="telecharger" taille={16} />
+          Télécharger ici
+        </a>
+      )
+    ) : (
       <button type="button" className={`${classe} ambre`} onClick={() => agir(() => api('POST', `${chemin(film)}/${film.id}/ouvrir`))}>
         <Icone nom="dossier" taille={16} />
         Ouvrir le dossier

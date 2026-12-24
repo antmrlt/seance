@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { creerAcces } from './acces.js'
 import { creerApplication } from './application.js'
 import { DONNEES, lireConfig } from './config.js'
 import { creerServeur } from './http.js'
@@ -18,7 +19,8 @@ process.on('uncaughtException', (e) => {
 const config = lireConfig()
 const qb = creerQb(config.qbittorrent, creerCoffre(join(DONNEES, 'qbittorrent.secret')))
 const systeme = creerSysteme({ config, donnees: DONNEES, qb, coffre: creerCoffre(join(DONNEES, 'identifiants.secret')) })
-const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme)
+const acces = creerAcces({ donnees: DONNEES, port: config.portTelephone })
+const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces)
 
 surveiller(application.journal, async (e) => {
   if (e.serieId) {
@@ -43,5 +45,7 @@ serveur.on('listening', () => {
   console.log(`Séance : http://127.0.0.1:${config.port}`)
   // Les programmes qui doivent rester lancés démarrent avec Séance, et sont relancés s'ils s'arrêtent.
   systeme.surveiller()
+  // Le téléphone, si l'accès est activé. Un port pris n'empêche pas Séance de tourner sur le PC.
+  acces.demarrer(application).catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} téléphone : ${e.message}\n`))
 })
 serveur.listen(config.port, '127.0.0.1')
