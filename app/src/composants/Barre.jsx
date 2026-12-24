@@ -10,6 +10,7 @@ export function Barre({ page }) {
   const { etat } = useSeance()
   const [reglages, setReglages] = useState(false)
   const zone = useRef(null)
+  const panneau = useRef(null)
   const n = etat ? arrivees(etat).length : 0
 
   // Un lien du panneau (Gérer les services) change de page : le panneau se referme.
@@ -17,7 +18,7 @@ export function Barre({ page }) {
 
   useEffect(() => {
     if (!reglages) return
-    const dehors = (e) => !zone.current?.contains(e.target) && setReglages(false)
+    const dehors = (e) => !zone.current?.contains(e.target) && !panneau.current?.contains(e.target) && setReglages(false)
     const echap = (e) => e.key === 'Escape' && setReglages(false)
     document.addEventListener('pointerdown', dehors)
     document.addEventListener('keydown', echap)
@@ -35,25 +36,32 @@ export function Barre({ page }) {
   )
 
   return (
-    <header className="barre">
-      <a className="evitement" href="#contenu">Aller au contenu</a>
-      <nav className="menu" aria-label="Menu principal">
-        <a href="#/" className="marque-lien" aria-label="Séance, accueil"><Logo /></a>
-        <span className="point" aria-hidden="true">·</span>
-        {lien('bibliotheque', '#/', 'Bibliothèque')}
-        <span className="point" aria-hidden="true">·</span>
-        {lien('decouvrir', '#/decouvrir', 'Découvrir')}
-        <span className="point" aria-hidden="true">·</span>
-        {lien('arrivees', '#/arrivees', 'Arrivées', n > 0 && <span className="compte">{n}</span>)}
-        <span className="point" aria-hidden="true">·</span>
-        {lien('sources', '#/sources', 'Sources')}
-      </nav>
-      <div className="barre-droite" ref={zone}>
-        <button type="button" className="bouton-icone" aria-label="Réglages : vitesse, espace disque, noms des fichiers et services" aria-expanded={reglages} onClick={() => setReglages(!reglages)}>
-          <Icone nom="reglages" taille={20} />
-        </button>
-        {reglages && <Reglages />}
-      </div>
-    </header>
+    <>
+      <header className="barre">
+        <a className="evitement" href="#contenu">Aller au contenu</a>
+        <nav className="menu" aria-label="Menu principal">
+          <a href="#/" className="marque-lien" aria-label="Séance, accueil"><Logo /></a>
+          <span className="point" aria-hidden="true">·</span>
+          {lien('bibliotheque', '#/', 'Bibliothèque')}
+          <span className="point" aria-hidden="true">·</span>
+          {lien('decouvrir', '#/decouvrir', 'Découvrir')}
+          <span className="point" aria-hidden="true">·</span>
+          {lien('arrivees', '#/arrivees', 'Arrivées', n > 0 && <span className="compte">{n}</span>)}
+          <span className="point" aria-hidden="true">·</span>
+          {lien('sources', '#/sources', 'Sources')}
+        </nav>
+        <div className="barre-droite" ref={zone}>
+          <button type="button" className="bouton-icone" aria-label="Réglages : vitesse, espace disque, noms des fichiers et services" aria-expanded={reglages} onClick={() => setReglages(!reglages)}>
+            <Icone nom="reglages" taille={20} />
+          </button>
+        </div>
+      </header>
+      {/* Hors de la barre : à l’intérieur, le panneau ne pourrait pas flouter la page derrière lui. */}
+      {reglages && (
+        <div ref={panneau}>
+          <Reglages />
+        </div>
+      )}
+    </>
   )
 }

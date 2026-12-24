@@ -98,7 +98,7 @@ select { padding-right: 8px; }
   position: sticky; top: 0; z-index: 30; height: var(--barre);
   display: flex; align-items: center; justify-content: center;
   padding: 0 calc(var(--marge) + 48px);
-  background: rgb(11 11 12 / 0.92); backdrop-filter: blur(12px);
+  background: rgb(11 11 12 / 0.62); backdrop-filter: blur(20px) saturate(1.6);
   border-bottom: 1px solid var(--trait);
 }
 .menu { display: flex; align-items: center; gap: 0 4px; font-size: 14px; }
@@ -117,11 +117,12 @@ select { padding-right: 8px; }
 .evitement { position: absolute; left: 8px; top: -60px; padding: 8px 12px; background: var(--ambre); color: var(--sur-ambre); border-radius: var(--rayon); }
 .evitement:focus { top: 8px; }
 .reglages {
-  position: absolute; right: 0; top: 48px; width: 320px; padding: 16px; max-height: calc(100vh - 72px); overflow: auto;
-  display: grid; gap: 20px;
-  background: var(--surface); border: 1px solid var(--trait-2); border-radius: var(--rayon);
+  position: fixed; right: var(--marge); top: 56px; z-index: 40; width: min(680px, calc(100vw - 16px)); max-height: calc(100vh - 72px); overflow: auto;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px 32px; align-items: start; padding: 16px 20px;
+  background: rgb(19 19 21 / 0.72); backdrop-filter: blur(28px) saturate(1.6); border: 1px solid var(--trait-2); border-radius: var(--rayon);
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
 }
+.reglages-colonne { display: grid; gap: 20px; min-width: 0; }
 .vitesses { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .vitesses .pastille { min-width: 40px; }
 .jauge { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
@@ -137,7 +138,7 @@ select { padding-right: 8px; }
 .message {
   inset: auto auto 24px 50%; transform: translateX(-50%); margin: 0;
   max-width: min(560px, calc(100vw - 32px)); padding: 12px 16px; border: 1px solid var(--trait-2); border-radius: var(--rayon);
-  background: var(--surface-2); color: var(--texte); box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
+  background: rgb(26 26 29 / 0.72); backdrop-filter: blur(20px) saturate(1.6); color: var(--texte); box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
 }
 .message.erreur { border-color: rgb(239 143 125 / 0.5); color: var(--souci); }
 
@@ -358,7 +359,7 @@ a.bouton { text-decoration: none; }
 .dialogue {
   width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0;
   border: 1px solid var(--trait-2); border-radius: 12px;
-  background: var(--surface); color: var(--texte); box-shadow: 0 32px 96px rgb(0 0 0 / 0.6);
+  background: rgb(19 19 21 / 0.72); backdrop-filter: blur(30px) saturate(1.6); color: var(--texte); box-shadow: 0 32px 96px rgb(0 0 0 / 0.6);
 }
 
 .dialogue-corps { padding: 24px; }
@@ -372,7 +373,7 @@ a.bouton { text-decoration: none; }
 
 
 /* La fiche : l'affiche du film diffuse sa lumière derrière tout le reste. */
-.dialogue-fiche { width: min(920px, calc(100vw - 32px)); background: var(--fond); overflow: hidden; }
+.dialogue-fiche { width: min(920px, calc(100vw - 32px)); background: rgb(11 11 12 / 0.62); overflow: hidden; }
 .dialogue-fiche .dialogue-corps { padding: 0; }
 .fiche { position: relative; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; padding: 40px; isolation: isolate; }
 .halo-fiche { inset: -20%; width: 70%; height: 140%; z-index: -1; filter: blur(80px) saturate(1.5); opacity: 0.45; }
@@ -576,7 +577,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .filtre-nom { min-width: 0; width: 100%; }
   .dialogue-versions .dialogue-corps { padding: 20px; }
   .barre-droite { right: 8px; top: 6px; }
-  .reglages { width: calc(100vw - 16px); right: -0px; }
+  .reglages { right: 8px; top: 52px; }
   .accueil-recherche { min-height: calc(100svh - var(--barre) - 160px); }
   .recherche { height: 56px; padding-left: 16px; }
   .recherche input { font-size: 18px; }
@@ -637,7 +638,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .dialogue[open] { opacity: 1; transform: none; }
 @starting-style { .dialogue[open] { opacity: 0; transform: translateY(14px) scale(0.98); } }
 .dialogue::backdrop { background: rgb(0 0 0 / 0); transition: background-color 0.32s var(--doux), overlay 0.32s allow-discrete, display 0.32s allow-discrete; }
-.dialogue[open]::backdrop { background: rgb(0 0 0 / 0.72); }
+.dialogue[open]::backdrop { background: rgb(0 0 0 / 0.5); }
 @starting-style { .dialogue[open]::backdrop { background: rgb(0 0 0 / 0); } }
 .halo-fiche { transition: opacity 1.2s ease-out; }
 @starting-style { .dialogue[open] .halo-fiche { opacity: 0; } }
