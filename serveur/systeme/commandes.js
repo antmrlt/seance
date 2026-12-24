@@ -190,9 +190,12 @@ export function citer(a) {
 /** Lance avec les droits d'administrateur : Windows demande l'autorisation. Renvoie le code de sortie. */
 export async function eleve(exe, args = []) {
   const ligne = args.map(citer).join(' ')
-  const script = `$a=[Console]::In.ReadToEnd()|ConvertFrom-Json;try{$o=@{FilePath=$a.exe;Verb='RunAs';Wait=$true;PassThru=$true};if($a.ligne){$o.ArgumentList=$a.ligne};$p=Start-Process @o;exit $p.ExitCode}catch{$e=$_.Exception;while($e){if($e.NativeErrorCode -eq 1223){exit 1223};$e=$e.InnerException};[Console]::Error.WriteLine($_.Exception.Message);exit 1}`
+  // Process.Start plutôt que Start-Process : sous PowerShell 5.1, un refus y donne toujours le code Windows 1223.
+  const script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$a=[Console]::In.ReadToEnd()|ConvertFrom-Json;$i=New-Object Diagnostics.ProcessStartInfo $a.exe;$i.Verb='runas';$i.UseShellExecute=$true;if($a.ligne){$i.Arguments=$a.ligne};try{$p=[Diagnostics.Process]::Start($i)}catch{$e=$_.Exception;while($e){if($e.NativeErrorCode -eq 1223){exit 1223};$e=$e.InnerException};$m=if($_.Exception.InnerException){$_.Exception.InnerException.Message}else{$_.Exception.Message};[Console]::Error.WriteLine($m);exit 1};$p.WaitForExit();exit $p.ExitCode"
   const r = await executer('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { entree: JSON.stringify({ exe, ligne }), delai: 30 * 60000 })
   if (r.code === 1223) throw new Erreur('Windows n’a pas reçu l’autorisation. Réessaie et réponds « Oui ».', 400)
+  // Le programme n'a pas pu être lancé (et non : il s'est lancé puis a échoué) : on dit pourquoi.
+  if (r.code !== 0 && r.erreur.trim()) throw new Erreur(`Windows n’a pas pu lancer le programme en administrateur : ${r.erreur.trim()}`)
   return r.code
 }
 

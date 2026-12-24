@@ -27,6 +27,19 @@ function New-Raccourci([string]$Chemin, [string]$Cible, [string]$Arguments, [str
     $r.Save()
 }
 function Test-Port { [bool](Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) }
+# Trois essais : un serveur répond parfois de travers une fois (400, 503…) sans raison.
+function Get-Web([string]$Url, [string]$Vers = '', [switch]$Json) {
+    for ($essai = 1; ; $essai++) {
+        try {
+            if ($Json) { return Invoke-RestMethod $Url -UseBasicParsing }
+            if ($Vers) { Invoke-WebRequest $Url -OutFile $Vers -UseBasicParsing; return }
+            return [string](Invoke-WebRequest $Url -UseBasicParsing).Content
+        } catch {
+            if ($essai -ge 3) { throw "Téléchargement impossible de $Url : $($_.Exception.Message)" }
+            Start-Sleep -Seconds (2 * $essai)
+        }
+    }
+}
 function Expand-Zip([string]$Zip, [string]$Vers) {
     if (Test-Path $Vers) { Remove-Item $Vers -Recurse -Force }
     New-Item -ItemType Directory $Vers | Out-Null
@@ -67,12 +80,14 @@ try {
     if (Test-Path $Node) { $nodeOk = [int]((& $Node -v) -replace '^v(\d+).*', '$1') -ge 22 }
     if (-not $nodeOk) {
         Write-Host '    Téléchargement de Node.js…'
-        $v = Invoke-RestMethod 'https://nodejs.org/dist/index.json' -UseBasicParsing | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 -and $_.files -contains 'win-x64-zip' } | Select-Object -First 1
+        # Rangée dans une variable d'abord : PowerShell 5.1 passerait sinon toute la liste au filtre d'un bloc.
+        $versions = Get-Web 'https://nodejs.org/dist/index.json' -Json
+        $v = $versions | Where-Object { $_.lts -and [int]($_.version.TrimStart('v').Split('.')[0]) -ge 22 -and $_.files -contains 'win-x64-zip' } | Select-Object -First 1
         if (-not $v) { throw 'Aucune version de Node.js trouvée sur nodejs.org.' }
         $nom = "node-$($v.version)-win-x64"
         $zip = Join-Path $env:TEMP "$nom.zip"
-        Invoke-WebRequest "https://nodejs.org/dist/$($v.version)/$nom.zip" -OutFile $zip -UseBasicParsing
-        $sommes = [string](Invoke-WebRequest "https://nodejs.org/dist/$($v.version)/SHASUMS256.txt" -UseBasicParsing).Content
+        Get-Web "https://nodejs.org/dist/$($v.version)/$nom.zip" $zip
+        $sommes = Get-Web "https://nodejs.org/dist/$($v.version)/SHASUMS256.txt"
         $attendu = [regex]::Match($sommes, "([0-9a-f]{64})\s+$([regex]::Escape("$nom.zip"))").Groups[1].Value
         if (-not $attendu -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne $attendu.ToUpper()) { Remove-Item $zip -Force; throw 'Node.js téléchargé est abîmé (empreinte différente). Relance l''installation.' }
         $tmp = Join-Path $env:TEMP 'seance-node'
