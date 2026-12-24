@@ -1,92 +1,250 @@
 # Séance
 
-Une seule fenêtre pour chercher un film ou une série, suivre son téléchargement et gérer les sources. qBittorrent, Prowlarr, Radarr, Sonarr et srtmerger tournent derrière, et Séance s'occupe d'eux : installation, mises à jour, démarrage avec Windows, relance en cas d'arrêt.
+**Chercher un film ou une série, suivre son arrivée, le regarder sous-titré : dans une seule fenêtre.**
 
-## Installer
+![Windows 10 et 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6) ![Docker](https://img.shields.io/badge/Docker-compose-2496ED) ![Node 22 ou plus](https://img.shields.io/badge/Node-%E2%89%A5%2022-339933)
 
-Sur n'importe quel Windows 10 ou 11 (64 bits), même neuf : lance `Seance-<version>.exe`, ou décompresse `Seance-<version>.zip` et double-clique sur `Installer Seance.cmd`. Depuis le projet, `installation\installer.cmd` fait la même chose.
+![La bibliothèque de Séance : arrivées en cours et films prêts](docs/bibliotheque.jpg)
+
+Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Sonarr et SRT Merger. Elle les installe, les relie, les met à jour et les relance, sans que tu aies à ouvrir leurs pages.
+
+*Captures réalisées avec des données de démonstration.*
+
+## Sommaire
+
+- [Fonctionnalités](#fonctionnalités)
+- [Installation](#installation)
+- [Prise en main](#prise-en-main)
+- [Utilisation](#utilisation)
+- [Configuration](#configuration)
+- [Comment ça marche](#comment-ça-marche)
+- [Sécurité](#sécurité)
+- [Dépannage](#dépannage)
+- [Limites connues](#limites-connues)
+- [Développement](#développement)
+- [Licence et crédits](#licence-et-crédits)
+
+## Fonctionnalités
+
+- Recherche de films et de séries, avec choix de la qualité, de la langue (VF, VO) et de la version la plus légère.
+- Page **Découvrir** : les titres du moment et ceux que tes sources proposent, filtrés par type et par genre.
+- Suivi de chaque arrivée en quatre étapes (version, téléchargement, rangement, sous-titres), avec pause et annulation.
+- Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.
+- Changement de version d'un film ou d'une saison.
+- Ajout de sources avec les filtres de Prowlarr.
+- Accès depuis un téléphone ou un autre PC, avec téléchargement sur l'appareil.
+- Installation et mises à jour des programmes depuis la page **Services**.
+- Notifications Windows, limite de vitesse, espace disque et ménage des téléchargements terminés.
+
+## Installation
+
+### Windows 10 et 11 (64 bits)
+
+Depuis le dépôt :
+
+```powershell
+git clone https://github.com/antmrlt/seance.git
+seance\installation\installer.cmd
+```
+
+Pour une machine sans git, `npm run paquet` fabrique `dist/Seance-<version>.exe` et `.zip` : lance l'exécutable, ou décompresse le zip et double-clique sur `Installer Seance.cmd`.
 
 L'installeur :
 
-1. copie Séance dans `%LOCALAPPDATA%\Seance` (sans droits d'administrateur) ;
-2. télécharge Node.js pour elle seule (dernière version LTS, empreinte vérifiée) ;
+1. copie Séance dans `%LOCALAPPDATA%\Seance`, sans droits d'administrateur ;
+2. télécharge un Node.js réservé à Séance (dernière version LTS, empreinte vérifiée) ;
 3. reprend les réglages d'une installation précédente ;
-4. la fait démarrer avec Windows et pose une icône sur le Bureau et dans le menu Démarrer ;
-5. l'inscrit dans Paramètres > Applications pour la désinstaller ;
-6. la lance, et elle prend la suite dans sa fenêtre, page **Services** : elle installe ce qui manque (ou met à jour ce qui est déjà là), puis relie les programmes entre eux.
+4. la fait démarrer avec Windows et ajoute une icône sur le Bureau et dans le menu Démarrer ;
+5. l'inscrit dans Paramètres > Applications ;
+6. l'ouvre sur la page **Services**, qui installe ou met à jour les programmes puis les relie.
 
-Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Radarr, Sonarr et Prowlarr n'en ont pas besoin, sauf s'ils avaient été installés par leur propre installeur dans un dossier protégé.
+Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Les films et séries vont dans `C:\Media` ; pour un autre dossier : `installer.cmd -Media D:\Media`. Relancer l'installeur d'une version plus récente met Séance à jour sans perdre les réglages.
 
-Les films et séries vont dans `C:\Media` ; pour un autre dossier : `Installer Seance.cmd -Media D:\Media`. Relancer l'installeur (une version plus récente, par exemple) met Séance à jour sans perdre les réglages.
+### Linux et Mac (Docker)
 
-## La page Services
+Tout tourne en conteneurs : Séance (avec ffmpeg), qBittorrent, Prowlarr, Radarr et Sonarr. Il faut Docker 28 ou plus récent avec `docker compose`, sur un processeur x86-64 ou ARM 64 bits.
 
-Pour chaque programme : son état, sa version, la mise à jour disponible, et les boutons Installer, Mettre à jour, Démarrer, Arrêter, Redémarrer et Ouvrir (sa propre page).
+```bash
+git clone https://github.com/antmrlt/seance.git && cd seance
+cp .env.example .env      # PUID et PGID : ce que répondent `id -u` et `id -g`
+docker compose up -d
+```
 
-- **Toujours lancé** : Séance le démarre avec elle et le relance s'il s'arrête (trois fois par heure au plus). Un programme arrêté depuis Séance n'est pas relancé.
-- **Avec Windows** : Séance démarre à l'ouverture de session. C'est la seule entrée dans le dossier Démarrage ; les autres programmes passent par elle.
-- **Relier et réparer** : remet en place la liaison entre les programmes (voir plus bas). Rien n'est refait si c'est déjà en place.
-- **Identifiants** : les mots de passe que Séance a créés pour qBittorrent, Radarr, Sonarr et Prowlarr.
-- **Moteur** : Séance peut mettre à jour son propre Node.js ; le nouveau est posé à côté et pris au redémarrage.
+Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement.
 
-Les mises à jour viennent des sources officielles : GitHub pour Radarr, Sonarr et Prowlarr (leur zip Windows), SourceForge pour qBittorrent (son installeur), nodejs.org pour Node.js. Elles sont vérifiées toutes les 6 heures.
+| Variable de `.env` | Rôle | Par défaut |
+|---|---|---|
+| `PUID`, `PGID` | Propriétaire des fichiers | `1000` |
+| `MEDIA` | Films, séries et téléchargements (sur un seul disque, pour les liens) | `./media` |
+| `CONFIG` | Réglages des programmes | `./config` |
+| `SEANCE_PORT`, `QBITTORRENT_PORT`, `PROWLARR_PORT`, `RADARR_PORT`, `SONARR_PORT` | Ports publiés sur `127.0.0.1` | `7900`, `8090`, `9696`, `7878`, `8989` |
 
-## Ce que Séance relie
+Mettre à jour : `git pull`, `docker compose pull`, puis `docker compose up -d --build`. Arrêter : `docker compose down` (fichiers et réglages restent).
 
-- Radarr, Sonarr et Prowlarr n'écoutent que ce PC. S'ils n'avaient pas de mot de passe, Séance en crée un, qui n'est pas demandé depuis ce PC.
-- qBittorrent ouvre son interface web sur `127.0.0.1:8090` avec un identifiant créé par Séance, gardé chiffré, et donné à Radarr et Sonarr. Ses catégories `radarr` et `sonarr` vont dans `C:\Media\downloads`. L'ancien fichier de réglages est gardé (`qBittorrent.ini.avant-seance`).
-- Radarr range dans `C:\Media\films`, Sonarr dans `C:\Media\series`, et tous deux lancent le script des sous-titres après chaque import.
-- Prowlarr donne ses sources à Radarr et à Sonarr.
+En Docker, c'est Docker qui installe et relance les programmes : les boutons correspondants n'existent pas, ni « Ouvrir le dossier » ni les notifications Windows.
 
-Un réglage que tu as changé toi-même dans un de ces programmes n'est pas écrasé.
+<details>
+<summary><b>Serveur sans écran, ou accès depuis le réseau</b></summary>
 
-## Ce qui se passe quand on ajoute un film
+Dans `.env` :
 
-1. Radarr cherche une version dans les sources de Prowlarr et l'envoie à qBittorrent.
-2. Une fois fini, le film est renommé et rangé dans `C:\Media\films`.
-3. srtmerger trouve les sous-titres français, les synchronise sur la voix et les intègre au MKV.
-4. Windows affiche une notification.
+```bash
+SEANCE_ECOUTE_RESEAU=0.0.0.0     # ouvre le port 7911 au réseau
+SEANCE_ACCES_RESEAU=1            # active l'accès sans passer par l'interface
+SEANCE_ADRESSE=192.168.1.20      # l'adresse du serveur, pour l'afficher
+```
 
-N'ajoute que des sources dont tu as le droit de télécharger le contenu.
+Puis `docker compose up -d`, et `docker compose exec seance node serveur/docker/code.js` donne le code à 8 chiffres. Ouvre `http://192.168.1.20:7911` et saisis-le. La liaison n'est pas chiffrée : réseau local de confiance seulement, jamais sur Internet.
 
-## Fichiers
+Pour tout gérer à distance, identifiants compris, passe par un tunnel SSH avec le même numéro de port : `ssh -L 7900:127.0.0.1:7900 utilisateur@serveur`. Ne change pas la publication du port 7900 sur `127.0.0.1` : il n'a pas de code.
+
+qBittorrent télécharge sans port entrant ouvert. Pour mieux partager, décommente les lignes `6881` de `docker-compose.yml` et redirige ce port sur ta box.
+
+</details>
+
+<details>
+<summary><b>Sur Mac (non testé)</b></summary>
+
+- Installe [Docker Desktop](https://www.docker.com/products/docker-desktop/) et active son démarrage à l'ouverture de session.
+- `PUID` et `PGID` : ceux de `id -u` et `id -g`, souvent 501 et 20.
+- Place `MEDIA` et `CONFIG` dans ton dossier utilisateur (`/Users/...`), partagé avec Docker Desktop.
+- Empêche la mise en veille tant qu'un téléchargement doit avancer.
+
+</details>
+
+## Prise en main
+
+1. Page **Sources** : ajoute au moins une source dont tu as le droit de télécharger le contenu.
+2. Tape un titre dans la barre de recherche, puis choisis la qualité et la langue.
+3. Suis l'arrivée sur la page **Arrivées**. Quand le film est « Prêt », ouvre son dossier ou télécharge-le sur l'appareil que tu utilises.
+4. Dans les réglages, choisis tes langues de sous-titres.
+
+## Utilisation
+
+![La fiche d'un film](docs/fiche.jpg)
+
+### Langues et sous-titres
+
+Les réglages proposent les sous-titres à ajouter (une ou plusieurs langues) et les pistes audio à garder. Par défaut : sous-titres français, toutes les pistes audio. Si tu choisis des langues audio, la version originale est gardée en plus (réglable), et un fichier ne reste jamais sans son. « Retirer les autres sous-titres » enlève du fichier ceux des langues non cochées. Les réglages de l'application de bureau SRT Merger ne sont pas pris en compte.
+
+Un changement vaut pour les prochaines arrivées. Pour un film déjà là, sa fiche propose « Chercher des sous-titres » ou « Appliquer mes langues ».
+
+### Changer de version
+
+Utile quand une version a des sous-titres incrustés ou une mauvaise image : « Changer de version » sur la fiche d'un film, « Versions » sur une saison. La version choisie remplace l'ancienne, même si Radarr ou Sonarr la jugent moins bonne, et le film n'est plus surveillé pour que l'ancienne ne revienne pas. Les versions dont le nom annonce des sous-titres incrustés (KORSUB, HC…) sont signalées et jamais conseillées ; un nom qui ne l'annonce pas ne garantit rien.
+
+### Depuis un téléphone ou un autre PC
+
+Page **Services**, bloc **Autres appareils** : active « Accès réseau », puis ouvre sur l'autre appareil l'adresse affichée et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme le port et oublie les appareils.
+
+« Télécharger ici » (sur la fiche d'un film) et « Télécharger » (à côté d'un épisode) enregistrent la vidéo sur l'appareil. Sur un PC, clic droit puis « Enregistrer le lien sous… » pour choisir le dossier.
+
+### La page Services
+
+![La page Services](docs/services.png)
+
+Pour chaque programme : état, version, mise à jour disponible, et les boutons Installer, Mettre à jour, Démarrer, Arrêter, Redémarrer et Ouvrir.
+
+| Réglage | Effet |
+|---|---|
+| Toujours lancé | Séance démarre le programme avec elle et le relance s'il s'arrête, trois fois par heure au plus |
+| Avec Windows | Séance démarre à l'ouverture de session ; les autres programmes passent par elle |
+| Relier et réparer | Remet en place la liaison entre les programmes |
+| Identifiants | Affiche les mots de passe que Séance a créés |
+
+Les mises à jour viennent de GitHub (Radarr, Sonarr, Prowlarr), de SourceForge (qBittorrent) et de nodejs.org, et sont vérifiées toutes les 6 heures.
+
+## Configuration
 
 Une fois installée, Séance vit dans `%LOCALAPPDATA%\Seance` :
 
 | Dossier | Contenu |
 |---|---|
-| `app\` | L'application (copie de `serveur\`, `interface\`, `outils\`, `installation\`) |
+| `app\` | L'application |
 | `node\` | Son Node.js |
-| `donnees\` | `config.json` (facultatif, voir `serveur/config.js`), identifiants chiffrés, `services.json` (ce qui reste lancé), journaux `seance.log` et `services.log` |
+| `donnees\` | `config.json` (facultatif, clés dans [`serveur/config.js`](serveur/config.js)), identifiants chiffrés, journaux `seance.log` et `services.log` |
 | `lancer.cmd` | Lance Séance sans fenêtre, après avoir appliqué une mise à jour en attente |
 
-Dans le projet :
+## Comment ça marche
 
-| Dossier | Contenu |
-|---|---|
-| `serveur/` | Le serveur local (Node, sans dépendance) ; `serveur/systeme/` gère les programmes |
-| `interface/` | La page compilée |
-| `outils/` | Le script de sous-titres et la CLI srtmerger, copiés dans `C:\Media\outils` |
-| `installation/` | Installeur, lanceur, désinstallation, icône |
-| `construire/` | Fabrication du paquet d'installation |
+```mermaid
+flowchart LR
+  N[Navigateur] -->|127.0.0.1:7900| S[Séance]
+  S --> R[Radarr<br/>films]
+  S --> So[Sonarr<br/>séries]
+  S --> P[Prowlarr<br/>sources]
+  S --> Q[qBittorrent]
+  P --> R
+  P --> So
+  R --> Q
+  So --> Q
+  R -->|après rangement| T[SRT Merger<br/>sous-titres]
+  So -->|après rangement| T
+```
+
+Quand tu ajoutes un film :
+
+1. Radarr cherche une version dans les sources de Prowlarr et l'envoie à qBittorrent.
+2. Une fois le téléchargement fini, le film est renommé et rangé dans `C:\Media\films`.
+3. SRT Merger trouve les sous-titres, les synchronise sur la voix et les intègre au MKV.
+4. Windows affiche une notification.
+
+En Docker, c'est Séance qui surveille les imports et lance SRT Merger.
+
+Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur crée un mot de passe s'ils n'en avaient pas. qBittorrent ouvre son interface sur `127.0.0.1:8090`. Un réglage que tu as changé toi-même dans un de ces programmes n'est pas écrasé, et l'ancien fichier de réglages de qBittorrent est conservé (`qBittorrent.ini.avant-seance`).
 
 ## Sécurité
 
-Séance n'écoute que sur `127.0.0.1` et refuse les demandes venant d'autres sites. Elle n'a pas de mot de passe : toute personne qui utilise ce PC peut s'en servir, et voir les identifiants des programmes dans la page Services. Les clés API ne quittent pas le serveur ; les identifiants sont chiffrés par Windows pour ton compte. Les téléchargements de Node.js sont vérifiés par leur empreinte publiée.
+- Par défaut, Séance n'écoute que sur `127.0.0.1` et refuse les demandes venant d'autres sites.
+- Sur le PC, elle n'a pas de mot de passe : toute personne qui utilise ta session peut s'en servir et voir les identifiants des programmes.
+- Les clés API ne quittent pas le serveur. Sur Windows, les identifiants sont chiffrés pour ton compte ; en Docker, ils sont dans un fichier non chiffré, lisible par le seul utilisateur de Séance.
+- L'accès réseau, coupé par défaut, est un second port (7911) limité au réseau local et protégé par un code, avec un nombre d'essais limité. Les identifiants et ce réglage restent réservés au PC.
+- La liaison est en HTTP, sans chiffrement : n'active l'accès que sur un réseau de confiance.
+
+## Dépannage
+
+| Problème | À vérifier |
+|---|---|
+| Le téléphone n'atteint pas Séance | Windows classe peut-être le réseau comme « public » : passe-le en « privé » |
+| « Accès refusé » avec Docker | `docker compose logs seance` donne l'adresse à ajouter dans `SEANCE_SOURCES` |
+| Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
+| Un programme ne démarre pas | Page **Services**, puis les journaux `seance.log` et `services.log` |
+
+## Limites connues
+
+- Torrents uniquement : l'Usenet n'est pas géré.
+- Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
+- Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 
 ## Désinstaller
 
 Paramètres > Applications > Séance, ou `installation\desinstaller.ps1`. qBittorrent, Prowlarr, Radarr, Sonarr, les films et les séries restent en place.
 
-## Développer
+## Développement
 
-L'interface est en React (dossier `app/`). Sa version compilée, dans `interface/`, est livrée avec le projet : l'installation n'a rien à compiler.
+Node 22 ou plus. Le serveur n'a aucune dépendance ; l'interface est en React, et sa version compilée (`interface/`) est livrée avec le dépôt, pour que l'installation n'ait rien à compiler.
 
 ```powershell
-npm install            # outils de développement (React, Vite, polices)
-npm test               # tests, avec de faux services et un faux Windows
-npm run demo           # le serveur sur de fausses données : http://127.0.0.1:7901
-npm run dev            # l'interface avec rechargement à chaud (en plus de la démo)
-npm run build          # recompile app/ vers interface/
-npm run paquet         # dist/Seance-<version>.zip et .exe, à copier sur un autre PC
+npm install        # React, Vite et polices
+npm test           # tests, avec de faux services et un faux Windows
+npm run demo       # serveur sur de fausses données : http://127.0.0.1:7901
+npm run dev        # interface avec rechargement à chaud, en plus de la démo
+npm run build      # compile app/ vers interface/
+npm run paquet     # dist/Seance-<version>.zip et .exe
 ```
+
+| Dossier | Contenu |
+|---|---|
+| `app/` | L'interface (React) |
+| `serveur/` | Le serveur local ; `systeme/` gère les programmes Windows, `docker/` la pile en conteneurs |
+| `interface/` | L'interface compilée |
+| `outils/` | Le script des sous-titres et la ligne de commande de SRT Merger |
+| `installation/`, `construire/` | Installeur Windows et fabrication du paquet |
+| `docker/` | Fichiers utilisés par l'image Docker |
+| `test/` | Tests et faux services |
+
+## Licence et crédits
+
+qBittorrent, Prowlarr, Radarr et Sonarr sont des projets indépendants, téléchargés depuis leurs sources officielles et non inclus dans ce dépôt. `outils/srtmerger/` contient la ligne de commande compilée de [SRT Merger](https://github.com/antmrlt/srtmerger), sous licence GPL-3.0 (voir les fichiers de ce dossier). Les affiches viennent de TMDB et TheTVDB, par Radarr et Sonarr. Aucune licence n'est définie pour le reste du projet.
+
+Séance est un outil de gestion. N'ajoute que des sources et ne télécharge que des contenus dont tu as le droit.
