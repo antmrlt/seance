@@ -115,9 +115,9 @@ const ICONES = { fait: 'coche', erreur: 'alerte' }
 function Operation({ t, masquer }) {
   const encours = !t.fin
   const liste = useRef(null)
-  // La dernière étape reste visible pendant l'opération.
+  // La dernière étape reste visible, pendant l'opération comme une fois finie (c'est là qu'est le résultat).
   useEffect(() => {
-    if (encours && liste.current) liste.current.scrollTop = liste.current.scrollHeight
+    if (liste.current) liste.current.scrollTop = liste.current.scrollHeight
   }, [encours, t.etapes.length])
   return (
     <section className={`operation${t.erreur ? ' en-erreur' : ''}`} aria-live="polite">

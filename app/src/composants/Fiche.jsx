@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
 import { api, dureeFilm, genre, langue, pct, taille } from '../outils.js'
@@ -22,6 +22,10 @@ const SOUS_TITRES = {
 export function Fiche({ id, fermer }) {
   const { etat, agir, confirmer, parFilm } = useSeance()
   const [versions, setVersions] = useState(null)
+  // La fiche se ferme (Échap, changement de page) : ses versions aussi.
+  useEffect(() => {
+    if (!id) setVersions(null)
+  }, [id])
   const actuel = id ? etat?.films?.find((x) => x.id === id) : null
   const f = useDernier(actuel)
   const t = f ? parFilm.get(f.id) : null

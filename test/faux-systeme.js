@@ -18,7 +18,7 @@ export function systemeFaux({ config, qb, cle, enMarche = ['qbittorrent.exe', 'r
   poser('Prowlarr', '3.2.1.5871')
   poser('Radarr', '7.1.2.11103')
   poser('Sonarr', '4.0.14.2939')
-  const arr = (nom, titre, api, port) => ({ nom, titre, role: `Rôle de ${titre}`, api, github: `${titre}/${titre}`, motifZip: /x64\.zip$/, image: `${titre}.exe`, exe: exe(titre), fichierConfig: cle, adresse: config[nom], port })
+  const arr = (nom, titre, api, port) => ({ nom, titre, role: { Prowlarr: 'Cherche dans les sources', Radarr: 'Trouve, range et renomme les films', Sonarr: 'Trouve, range et renomme les séries' }[titre], api, github: `${titre}/${titre}`, motifZip: /x64\.zip$/, image: `${titre}.exe`, exe: exe(titre), fichierConfig: cle, adresse: config[nom], port })
   const services = [
     { nom: 'qbittorrent', titre: 'qBittorrent', role: 'Télécharge les versions choisies', image: 'qbittorrent.exe', exe: exe('qBittorrent'), adresse: config.qbittorrent, port: 1 },
     arr('prowlarr', 'Prowlarr', 'v1', 2),

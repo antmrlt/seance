@@ -80,7 +80,7 @@ export function FicheSerie({ id, fermer }) {
     setEpisodes([])
     setOuvertes(new Set())
     charger()
-    if (!id) return
+    if (!id) return setVersions(null)
     const minuteur = setInterval(() => !document.hidden && charger(), 10000)
     return () => clearInterval(minuteur)
   }, [id, charger])

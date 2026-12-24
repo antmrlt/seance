@@ -60,7 +60,11 @@ export function App() {
     // Changement d'écran en fondu (View Transitions) ; sans, le changement est direct.
     const changer = () => {
       const aller = () => {
-        flushSync(() => setPage(pageDe(location.hash)))
+        // Une fiche ouverte appartient à la page qu'on quitte (Précédent, lien d'une alerte…).
+        flushSync(() => {
+          setPage(pageDe(location.hash))
+          setFiche({ id: 0, type: 'film' })
+        })
         scrollTo(0, 0)
       }
       if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(aller)
