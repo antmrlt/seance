@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer Séance</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 80 80'%3E%3Crect x='-8' y='-8' width='80' height='80' rx='14' fill='%23131315'/%3E%3Cpolygon points='6,32 32,6 37,29' fill='%23ffd08a'/%3E%3Cpolygon points='32,6 58,32 37,29' fill='%23f0a640'/%3E%3Cpolygon points='58,32 32,58 37,29' fill='%239a5c17'/%3E%3Cpolygon points='32,58 6,32 37,29' fill='%23c47a1f'/%3E%3C/svg%3E">
+<style>
+:root {
+  --fond: #0b0b0c; --surface: #131315; --surface-3: #222226; --trait: #1f1f23; --trait-2: #2e2e34; --trait-3: #46464d;
+  --texte: #f2f2f0; --texte-2: #b4b4b8; --texte-3: #8e8e94; --ambre: #f0a640; --ambre-vif: #ffbd5c; --sur-ambre: #1a1206; --souci: #ef8f7d;
+  color-scheme: dark; font: 400 15px/22px 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--texte); background: var(--fond);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 620px; margin: 0 auto; padding: 48px 20px 80px; }
+.marque { display: flex; align-items: center; gap: 10px; margin-bottom: 40px; font-weight: 600; letter-spacing: 0.02em; }
+.marque svg { width: 28px; height: 28px; }
+h1 { margin: 0 0 8px; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+h2 { margin: 0 0 4px; font-size: 17px; line-height: 24px; font-weight: 600; }
+p { margin: 0; }
+.second { color: var(--texte-2); }
+small { display: block; color: var(--texte-3); font-size: 13px; line-height: 19px; }
+section { padding: 28px 0; border-bottom: 1px solid var(--trait); }
+section > .second { margin-bottom: 16px; }
+label.champ { display: block; margin-top: 16px; font-weight: 500; }
+label.champ small { margin-top: 6px; font-weight: 400; }
+input[type=text], input[type=password] {
+  display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; font: inherit; color: inherit;
+  background: var(--surface); border: 1px solid var(--trait-2); border-radius: 8px;
+}
+input:hover { border-color: var(--trait-3); }
+input[aria-invalid=true] { border-color: var(--souci); }
+label.choix { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; min-height: 44px; cursor: pointer; }
+label.choix input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ambre); }
+label.choix input:disabled + span { opacity: 0.55; }
+.suite { margin-left: 32px; }
+:focus-visible { outline: 2px solid var(--ambre); outline-offset: 2px; }
+.bouton {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px;
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; background: var(--surface-3); color: var(--texte);
+}
+.bouton.ambre { background: var(--ambre); color: var(--sur-ambre); }
+.bouton.ambre:hover { background: var(--ambre-vif); }
+.bouton:disabled { opacity: 0.55; cursor: default; }
+.bouton.fichier { margin-top: 12px; font-weight: 500; }
+.bouton.fichier:focus-within { outline: 2px solid var(--ambre); outline-offset: 2px; }
+.bouton.fichier input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fin { margin-top: 28px; }
+.souci { color: var(--souci); margin-top: 12px; }
+.avancee { height: 3px; margin: 28px 0; border-radius: 2px; overflow: hidden; background: var(--trait-2); }
+.avancee i { display: block; width: 30%; height: 100%; background: var(--ambre); animation: passe 1.8s ease-in-out infinite; }
+@keyframes passe { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .avancee i { width: 100%; opacity: 0.6; animation: none; } }
+details { margin-top: 24px; }
+summary { min-height: 32px; cursor: pointer; color: var(--texte-2); }
+pre { max-height: 320px; overflow: auto; margin: 8px 0 0; padding: 14px; font: 12px/18px ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texte-2); background: var(--surface); border-radius: 8px; }
+code { padding: 2px 6px; font: 14px ui-monospace, Consolas, monospace; background: var(--surface-3); border-radius: 4px; overflow-wrap: anywhere; }
+.bloc { margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="marque">
+    <svg viewBox="4 4 56 56" aria-hidden="true"><polygon points="6,32 32,6 37,29" fill="#ffd08a"/><polygon points="32,6 58,32 37,29" fill="#f0a640"/><polygon points="58,32 32,58 37,29" fill="#9a5c17"/><polygon points="32,58 6,32 37,29" fill="#c47a1f"/></svg>
+    Séance
+  </div>
+
+  <div id="attente"><p class="second" id="attente-texte" role="status">Chargement…</p></div>
+
+  <form id="questions" hidden novalidate>
+    <h1>Installer Séance</h1>
+    <p class="second">Quatre réglages, tous modifiables plus tard en relançant le script. Tu peux aussi tout laisser comme c’est.</p>
+
+    <section>
+      <h2>Films et séries</h2>
+      <p class="second">Tout va dans un seul dossier, sur un seul disque.</p>
+      <label class="champ">Dossier sur cette machine
+        <input type="text" name="media" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <small><code>./media</code> est dans le dossier de Séance. Pour un autre disque : <code>/mnt/films</code>, par exemple.</small>
+      </label>
+      <small id="deplacer" class="souci" hidden>Les films déjà là-bas ne seront pas déplacés.</small>
+    </section>
+
+    <section>
+      <h2>Regarder ailleurs</h2>
+      <p class="second">Sans Jellyfin, les films prêts se téléchargent sur l’appareil qui consulte Séance.</p>
+      <label class="choix"><input type="checkbox" name="jellyfin"><span>Installer Jellyfin<small>Pour les regarder sur la télé ou le téléphone, depuis cette machine.</small></span></label>
+      <div class="suite" id="bloc-reseau" hidden>
+        <label class="choix"><input type="checkbox" name="reseau"><span>L’ouvrir aux appareils de la maison<small>Crée son compte administrateur dès la fin : le premier venu peut le prendre.</small></span></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Adresse</h2>
+      <p class="second">Avec un nom de domaine qui pointe vers ce serveur, Séance s’ouvre sur Internet en HTTPS.</p>
+      <label class="champ">Nom de domaine (facultatif)
+        <input type="text" name="domaine" placeholder="films.exemple.fr" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url">
+        <small id="aide-domaine">Vide : Séance ne s’ouvre que depuis cette machine.</small>
+      </label>
+      <div id="bloc-brancher" hidden>
+        <label class="choix"><input type="checkbox" name="brancher"><span>Ajouter Séance à BunkerWeb<small id="aide-brancher"></small></span></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>VPN</h2>
+      <p class="second">qBittorrent ne télécharge alors qu’à travers Proton VPN, et plus du tout s’il tombe.</p>
+      <label class="choix"><input type="checkbox" name="vpn"><span>Passer par Proton VPN<small id="aide-vpn">Il faut un abonnement payant : l’offre gratuite bloque le torrent.</small></span></label>
+      <div class="suite" id="bloc-cle" hidden>
+        <small>Sur account.protonvpn.com : Téléchargements, Configuration WireGuard, Créer, puis Télécharger.</small>
+        <label class="bouton fichier">Choisir le fichier de Proton<input type="file" id="fichier" accept=".conf,text/plain"></label>
+        <label class="champ">Ou colle la clé
+          <input type="password" name="cle" autocomplete="off" spellcheck="false">
+          <small id="aide-cle">La ligne PrivateKey du fichier.</small>
+        </label>
+      </div>
+    </section>
+
+    <div class="fin">
+      <button class="bouton ambre" type="submit">Installer</button>
+      <p class="souci" id="erreur" role="alert" hidden></p>
+    </div>
+  </form>
+
+  <div id="encours" hidden>
+    <h1>Installation en cours</h1>
+    <p class="second" role="status" id="etape">Préparation…</p>
+    <div class="avancee" aria-hidden="true"><i></i></div>
+    <p class="second">La première fois, compte quelques minutes. Laisse le terminal ouvert.</p>
+  </div>
+
+  <div id="fini" hidden>
+    <h1>Séance est installée</h1>
+    <p class="second" id="fini-texte"></p>
+    <p class="fin"><a class="bouton ambre" id="ouvrir">Ouvrir Séance</a></p>
+    <p class="bloc second" id="code" hidden>Code d’installation, déjà rempli par ce bouton : <code></code></p>
+    <p class="bloc" id="jellyfin" hidden>Crée aussi ton compte Jellyfin maintenant, avant quelqu’un d’autre : <a></a></p>
+  </div>
+
+  <details id="details" hidden><summary>Détails de l’installation</summary><pre id="journal"></pre></details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const f = $('questions')
+const cle = location.hash.slice(1)
+let faits = null
+let vue = ''
+let minuteur
+
+async function api(methode, chemin, corps) {
+  const r = await fetch('/api/' + chemin, { method: methode, headers: { 'X-Cle': cle }, body: corps && JSON.stringify(corps) })
+  const v = await r.json()
+  if (!r.ok) throw Object.assign(new Error(v.message), { champ: v.champ, statut: r.status })
+  return v
+}
+function montrer(nom) {
+  if (vue === nom) return
+  vue = nom
+  for (const n of ['attente', 'questions', 'encours', 'fini']) $(n).hidden = n !== nom
+  scrollTo(0, 0)
+}
+function erreur(texte, champ) {
+  $('erreur').hidden = !texte
+  $('erreur').textContent = texte ?? ''
+  for (const c of f.querySelectorAll('[aria-invalid]')) c.removeAttribute('aria-invalid')
+  if (champ && f[champ]) {
+    f[champ].setAttribute('aria-invalid', 'true')
+    f[champ].focus()
+  }
+}
+function dependances() {
+  const domaine = f.domaine.value.trim()
+  $('bloc-reseau').hidden = !f.jellyfin.checked || Boolean(domaine) || faits.publique
+  $('bloc-brancher').hidden = !domaine || !faits.bunkerweb
+  $('bloc-cle').hidden = !f.vpn.checked
+  $('deplacer').hidden = !faits.mediaConnu || f.media.value.trim() === faits.media
+}
+function remplir() {
+  f.media.value = faits.media
+  f.jellyfin.checked = faits.jellyfin
+  f.reseau.checked = faits.reseau
+  f.domaine.value = faits.domaine
+  f.vpn.checked = faits.vpn && faits.tun
+  f.vpn.disabled = !faits.tun
+  if (!faits.tun) $('aide-vpn').textContent = 'Impossible ici : /dev/net/tun manque. Essaie « sudo modprobe tun », ou demande à ton hébergeur.'
+  if (faits.cleVpn) $('aide-cle').textContent = 'Vide : garder la clé déjà enregistrée.'
+  if (faits.bunkerweb) {
+    const premier = faits.bunkerweb.split(' ')[0].replace(/^www\./, '')
+    $('aide-domaine').textContent = `BunkerWeb sert déjà ${faits.bunkerweb} : un sous-domaine comme seance.${premier} suffit (enregistrement A vers ce serveur).`
+    $('aide-brancher').textContent = 'Ses conteneurs sont recréés : ton site est coupé un court instant. Sinon, la commande à lancer sera affichée à la fin.'
+  }
+  dependances()
+}
+f.addEventListener('input', dependances)
+$('fichier').addEventListener('change', async (e) => {
+  const texte = (await e.target.files[0]?.text()) ?? ''
+  const m = /^\s*PrivateKey\s*=\s*(\S+)/m.exec(texte)
+  if (!m) return erreur('Pas de clé dans ce fichier : prends la configuration WireGuard de Proton.', 'cle')
+  f.cle.value = m[1]
+  erreur()
+  $('aide-cle').textContent = 'Clé lue dans le fichier.'
+})
+f.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  erreur()
+  const bouton = f.querySelector('[type=submit]')
+  bouton.disabled = true
+  try {
+    await api('POST', 'installer', {
+      media: f.media.value, jellyfin: f.jellyfin.checked, reseau: f.reseau.checked, domaine: f.domaine.value,
+      brancher: f.brancher.checked, vpn: f.vpn.checked, cle: f.cle.value
+    })
+    await lire()
+  } catch (x) {
+    erreur(x.statut ? x.message : 'Le terminal ne répond plus : relance le script.', x.champ)
+  }
+  bouton.disabled = false
+})
+function etape(journal) {
+  if (/Démarrage \(/.test(journal)) return /Container .*(Creat|Start|Recreat)/.test(journal) ? 'Démarrage des programmes…' : 'Téléchargement et construction…'
+  return 'Préparation…'
+}
+function terminer(r) {
+  $('ouvrir').href = r.adresse + (r.code ? `/#installation=${r.code}` : '')
+  $('fini-texte').textContent = r.code ? 'Il ne reste qu’à créer ton compte.' : 'Ton compte est toujours là : connecte-toi comme d’habitude.'
+  if (r.relais === 'nginx' || r.relais === 'bunkerweb') {
+    $('fini-texte').textContent = 'Il peut rester une étape sur ton serveur web avant que l’adresse réponde : elle est dans les détails.'
+    $('details').open = true
+  } else if (r.relais === 'caddy') $('fini-texte').textContent += ' Le certificat HTTPS peut prendre une minute.'
+  $('code').hidden = !r.code
+  $('code').querySelector('code').textContent = r.code ?? ''
+  if (r.jellyfin) {
+    $('jellyfin').hidden = false
+    const a = $('jellyfin').querySelector('a')
+    a.href = a.textContent = r.jellyfin
+  }
+}
+async function lire() {
+  clearTimeout(minuteur)
+  try {
+    const e = await api('GET', 'etat')
+    if (!faits) {
+      faits = e.faits
+      remplir()
+    }
+    $('details').hidden = !e.journal
+    if ($('journal').textContent !== e.journal) {
+      const p = $('journal')
+      const enBas = p.scrollTop + p.clientHeight >= p.scrollHeight - 30
+      p.textContent = e.journal
+      if (enBas) p.scrollTop = p.scrollHeight
+    }
+    if (e.phase === 'encours') {
+      $('etape').textContent = etape(e.journal)
+      montrer('encours')
+    } else if (e.phase === 'fini') {
+      if (vue !== 'fini') terminer(e.resultat)
+      return montrer('fini')
+    } else {
+      const retour = vue === 'encours' || vue === 'attente'
+      montrer('questions')
+      if (e.phase === 'erreur' && retour) {
+        erreur(e.resultat.message?.replace('lis le message ci-dessus. Tu peux relancer ce script sans danger.', 'la raison est dans les détails, plus bas. Tu peux relancer sans danger.') || 'L’installation s’est arrêtée. Regarde les détails, corrige, puis relance.')
+        $('details').open = true
+        $('erreur').scrollIntoView({ block: 'center' })
+      }
+      return
+    }
+  } catch (x) {
+    if (!faits) {
+      $('attente-texte').textContent = x.statut === 401 ? x.message : 'L’assistant ne répond pas. Relance le script dans le terminal.'
+      if (x.statut) return
+    } else if (!x.statut) $('etape').textContent = 'Le terminal ne répond plus. S’il est fermé, relance le script.'
+  }
+  minuteur = setTimeout(lire, 1500)
+}
+lire()
+</script>
+</body>
+</html>

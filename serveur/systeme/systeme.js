@@ -6,7 +6,7 @@ import { creerArr, Erreur } from '../arr.js'
 import { BASE, cleApi, INSTALLEE, RACINE, VERSION } from '../config.js'
 import { commandes as parDefaut, comparer } from './commandes.js'
 import * as demarrage from './demarrage.js'
-import { identifiantsTexte, iniPret, nouveauMotDePasse, reglerCategories, reglerQb, relierProwlarr, relierRadarr, relierSonarr, securiser } from './liaison.js'
+import { cacherQb, identifiantsTexte, iniPret, nouveauMotDePasse, reglerCategories, reglerQb, relierProwlarr, relierRadarr, relierSonarr, securiser } from './liaison.js'
 import { creerSources } from './sources.js'
 import { creerTaches } from './taches.js'
 
@@ -154,6 +154,18 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   const identifiantQb = async () => (await qb.identifiant?.()) ?? (await identifiants()).qBittorrent ?? null
 
   // ---------- démarrer, arrêter ----------
+  /** Il n'existe pas de qBittorrent sans fenêtre pour Windows : celui-ci garde la sienne cachée, à côté de l'horloge. */
+  function sansFenetre() {
+    try {
+      const texte = readFileSync(qbIni, 'utf8')
+      const cache = cacherQb(texte)
+      if (cache === texte) return
+      writeFileSync(`${qbIni}.seance`, cache)
+      renameSync(`${qbIni}.seance`, qbIni)
+    } catch {
+      // pas encore réglé, ou fichier pris : il s'ouvrira réduit
+    }
+  }
   async function demarrer(nom, { attendrePort = true } = {}) {
     const s = service(nom)
     if (!installe(s)) throw new Erreur(`${s.titre} n’est pas installé.`, 400)
@@ -163,7 +175,8 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     const pret = pendant(nom, 'Démarrage…', async () => {
       if (!(await tourne(s))) {
         journaliser(`démarrage de ${s.titre}`)
-        // qBittorrent s'ouvre réduit ; les autres n'ont pas de fenêtre et n'ouvrent pas le navigateur.
+        if (nom === 'qbittorrent') sansFenetre()
+        // qBittorrent s'ouvre au pire réduit ; les autres n'ont pas de fenêtre et n'ouvrent pas le navigateur.
         if (nom === 'qbittorrent') cmd.detacher(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', `start "" /min "${s.exe}" --no-splash`], { windowsVerbatimArguments: true })
         else cmd.detacher(s.exe, ['/nobrowser'], { cwd: dirname(s.exe) })
         vus.promesse = null

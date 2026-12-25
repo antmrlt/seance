@@ -172,6 +172,9 @@ export function reglerQb(texte, { identifiant, telechargements, adresse = '127.0
   return t
 }
 
+/** Démarre sans fenêtre : on s'en sert par sa page web. Un choix déjà fait dans qBittorrent est gardé. qBittorrent doit être fermé. */
+export const cacherQb = (texte) => (lireIni(texte, 'GUI', 'StartUpWindowState') === undefined ? reglerIni(texte, 'GUI', { StartUpWindowState: 'Hidden' }) : texte)
+
 /** Les catégories des films et des séries, rangées dans le dossier des téléchargements. */
 export function reglerCategories(json, noms, telechargements) {
   let c = {}

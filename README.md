@@ -63,18 +63,20 @@ L'installeur :
 5. l'inscrit dans Paramètres > Applications ;
 6. l'ouvre : tu crées ton compte, pendant que la page **Services** installe ou met à jour les programmes puis les relie.
 
-Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Les films et séries vont dans `C:\Media` ; pour un autre dossier : `installer.cmd -Media D:\Media`. Relancer l'installeur d'une version plus récente met Séance à jour sans perdre les réglages.
+Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Il n'en existe pas de version sans fenêtre pour Windows : Séance le démarre caché, avec son icône près de l'horloge, et on s'en sert par sa page web. Les films et séries vont dans `C:\Media` ; pour un autre dossier : `installer.cmd -Media D:\Media`. Relancer l'installeur d'une version plus récente met Séance à jour sans perdre les réglages.
 
 ### Linux et Mac (Docker)
 
 Tout tourne en conteneurs : Séance (avec ffmpeg), qBittorrent, Prowlarr, Radarr et Sonarr. Il faut Docker 28 ou plus récent avec `docker compose`, sur un processeur x86-64 ou ARM 64 bits.
 
-Sous Linux, un script pose quelques questions (Jellyfin, dossier des médias, nom de domaine, VPN), écrit `.env` et démarre la pile :
+Sous Linux, un script affiche un lien : tout se règle dans le navigateur (dossier des médias, Jellyfin, nom de domaine, VPN), puis il écrit `.env` et démarre la pile :
 
 ```bash
 git clone https://github.com/antmrlt/seance.git && cd seance
 bash installation/installer.sh
 ```
+
+La page n'écoute que sur `127.0.0.1` et demande le lien complet ; sur un serveur distant, le script donne la commande `ssh -L` à lancer sur ton ordinateur. Laisse le terminal ouvert jusqu'à la fin. Pour répondre dans le terminal à la place, dis non à la première question, ou ajoute `--terminal`.
 
 Le relancer permet de changer de réponse : il garde les autres réglages de `.env`, et retire le conteneur devenu inutile (Jellyfin, Caddy) sans toucher aux films. `bash installation/installer.sh --aide` liste les options pour répondre sans questions.
 
@@ -85,7 +87,7 @@ cp .env.example .env      # PUID et PGID : ce que répondent `id -u` et `id -g`
 docker compose up -d
 ```
 
-Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement. Pour créer ton compte, il faut le code d'installation, que le script affiche et que donne aussi `docker compose exec seance node serveur/compte/secours.js`.
+Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement. Pour créer ton compte, il faut le code d'installation : le bouton « Ouvrir Séance » de l'assistant le remplit, le script l'affiche, et il est aussi donné par `docker compose exec seance node serveur/compte/secours.js`.
 
 | Variable de `.env` | Rôle | Par défaut |
 |---|---|---|

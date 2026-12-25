@@ -145,7 +145,8 @@ try {
     }
     Write-Etape 'Séance tourne'
     if (-not $SansOuvrir) { Start-Process $Node -ArgumentList "`"$(Join-Path $App 'serveur\ouvrir.js')`"", '#/services' -WindowStyle Hidden }
-    Write-Host "`nSéance installe maintenant qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres (ou les met à jour)."
+    Write-Host "`nTout se passe maintenant dans le navigateur : http://127.0.0.1:$Port"
+    Write-Host "Séance installe qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres (ou les met à jour)."
     Write-Host 'Crée ton compte dans le navigateur, puis suis l''avancement page Services. Windows demandera une autorisation pour qBittorrent.'
 } catch {
     Write-Host "`nL'installation s'est arrêtée : $($_.Exception.Message)" -ForegroundColor Red

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Installe Séance avec Docker, sur un serveur ou un PC Linux : quelques questions, un .env, puis « docker compose up ».
+# Les questions se posent dans le navigateur (installation/assistant), ou ici dans le terminal.
 #   bash installation/installer.sh          (--aide : les options, pour répondre sans questions)
 # Relancer est sans danger : les réponses précédentes sont proposées, et les autres réglages de .env sont gardés.
 # Ne touche jamais au système : quand un nginx est déjà là, sa configuration est écrite à côté, à toi de la copier.
@@ -155,7 +156,11 @@ aide() {
   cat <<'FIN'
 bash installation/installer.sh [options]
 
-Sans option, quelques questions : Jellyfin, le dossier des médias, le nom de domaine, le VPN.
+Sans option, tout se règle dans le navigateur : Jellyfin, le dossier des médias, le nom de domaine, le VPN.
+Avec une réponse en option, les autres questions se posent dans le terminal.
+
+  --navigateur          les questions dans le navigateur, sans demander
+  --terminal            les questions dans le terminal
 
   --jellyfin            installe Jellyfin
   --sans-jellyfin       ne l'installe pas, ou le retire (ses réglages restent dans config/jellyfin)
@@ -176,6 +181,9 @@ FIN
 }
 
 OPT_JELLYFIN='' OPT_RESEAU='' OPT_MEDIA='' OPT_DOMAINE='' OPT_LOCAL=0 OPT_RELAIS='' OPT_VPN='' OPT_VPN_FICHIER='' OPT_BRANCHER=0 OUI=0
+# Où poser les questions : au choix de la personne, sauf si elle a déjà répondu en option.
+MODE='' NOMBRE=$#
+[ $# -eq 0 ] || MODE=terminal
 valeur_de() { [ $# -ge 2 ] && [ -n "$2" ] || echouer "Il manque la valeur de $1."; }
 while [ $# -gt 0 ]; do
   case $1 in
@@ -211,6 +219,8 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --vpn-fichier=*) OPT_VPN_FICHIER=${1#*=} ;;
+    --navigateur) MODE=navigateur ;;
+    --terminal) MODE=terminal ;;
     -y | --oui) OUI=1 ;;
     -h | --aide | --help)
       aide
@@ -221,6 +231,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 case $OPT_RELAIS in '' | caddy | nginx | bunkerweb) ;; *) echouer '--relais : caddy, nginx ou bunkerweb.' ;; esac
+[ "$MODE" != navigateur ] || [ "$NOMBRE" = 1 ] || echouer '--navigateur va seul : les réponses se donnent dans la page.'
 [ "$OPT_LOCAL" = 0 ] || [ -z "$OPT_DOMAINE" ] || echouer '--local et --domaine se contredisent.'
 if [ -n "$OPT_VPN_FICHIER" ]; then
   [ "$OPT_VPN" != non ] || echouer '--sans-vpn et --vpn-fichier se contredisent.'
@@ -561,6 +572,138 @@ enlever_fichier() {
   FICHIERS=("${garde[@]}")
 }
 
+# ---------- l'assistant dans le navigateur ----------
+
+# Un texte entre guillemets pour du JSON.
+json() {
+  local v=$1
+  v=${v//\\/\\\\}
+  v=${v//\"/\\\"}
+  v=${v//[[:cntrl:]]/ }
+  printf '"%s"' "$v"
+}
+vrai() { if "$@"; then printf true; else printf false; fi; }
+
+ASSISTANT='' TRAVAIL=''
+ranger_assistant() {
+  [ -z "$ASSISTANT" ] || docker rm -f "$ASSISTANT" >/dev/null 2>&1 || true
+  [ -z "$TRAVAIL" ] || rm -rf "$TRAVAIL"
+  ASSISTANT='' TRAVAIL=''
+}
+# rendre_etat « encours|erreur|fini » [fichier de lignes cle=valeur] : ce que la page affiche, avec le journal.
+rendre_etat() {
+  {
+    printf '%s\n' "$1"
+    if [ -n "${2:-}" ] && [ -s "$2" ]; then cat "$2"; fi
+    printf '\n'
+    tail -n 400 "$TRAVAIL/journal" 2>/dev/null || true
+  } | docker exec -i "$ASSISTANT" sh -c 'cat >/tmp/etat.neuf && mv /tmp/etat.neuf /tmp/etat' 2>/dev/null || true
+}
+
+# La page tourne dans un conteneur jetable, avec l'image Node que la construction utilise de toute façon.
+# Elle ne fait que recueillir les réponses : c'est ce script, relancé avec elles, qui installe.
+assistant() {
+  local image port cle lien faits ecoute ligne nom valeur pid cle_vpn args code=0 i
+  image=$(sed -n 's/^FROM \(node:[^ ]*\)$/\1/p' Dockerfile | tr -d '\r' | head -n 1)
+  [ -n "$image" ] || echouer 'Dockerfile illisible : relance avec --terminal.'
+  if ! docker image inspect "$image" >/dev/null 2>&1; then
+    dire 'Préparation de la page…'
+    docker pull -q "$image" >/dev/null || echouer "Impossible de télécharger $image. Vérifie la connexion, ou relance avec --terminal."
+  fi
+  port=7899
+  if port_pris "$port"; then port=$(port_libre_apres "$port"); fi
+  cle=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+  chercher_bunkerweb
+  ecoute=$(env_get JELLYFIN_ECOUTE)
+  if [ -n "$AVANT_RELAIS" ]; then valeur=$(env_get SEANCE_DOMAINE); else valeur=''; fi
+  nom=$(env_get MEDIA)
+  faits="{\"media\":$(json "${nom:-./media}"),\"mediaConnu\":$(vrai [ -n "$nom" ]),\"domaine\":$(json "$valeur"),\"bunkerweb\":$(json "$BW_NOMS")"
+  faits+=",\"jellyfin\":$(if contient docker-compose.jellyfin.yml || lance_a_la_main jellyfin; then printf true; else printf false; fi)"
+  faits+=",\"reseau\":$(vrai [ "$ecoute" = 0.0.0.0 ]),\"publique\":$(vrai adresse_publique)"
+  faits+=",\"vpn\":$(if contient docker-compose.vpn.yml || existe gluetun; then printf true; else printf false; fi)"
+  faits+=",\"cleVpn\":$(vrai [ -n "$(env_get WIREGUARD_PRIVATE_KEY)" ]),\"tun\":$(vrai [ -e /dev/net/tun ])}"
+
+  trap ranger_assistant EXIT
+  trap 'exit 130' INT TERM
+  TRAVAIL=$(mktemp -d)
+  : >"$TRAVAIL/journal"
+  cp -R installation/assistant "$TRAVAIL/assistant"
+  chmod -R a+rX "$TRAVAIL/assistant"
+  ASSISTANT=seance-assistant-$$
+  docker create --name "$ASSISTANT" --init -p "127.0.0.1:$port:$port" -e ASSISTANT_CLE="$cle" -e ASSISTANT_PORT="$port" -e ASSISTANT_FAITS="$faits" \
+    "$image" node /assistant/serveur.mjs >/dev/null
+  docker cp -q "$TRAVAIL/assistant" "$ASSISTANT:/" >/dev/null
+  docker start "$ASSISTANT" >/dev/null || echouer 'La page ne démarre pas : relance avec --terminal.'
+
+  lien="http://127.0.0.1:$port/#$cle"
+  titre 'Ouvre ce lien dans ton navigateur'
+  printf '\n  %s%s%s\n\n' "$AMBRE" "$lien" "$RAZ"
+  if [ -n "${SSH_CONNECTION:-}" ] || adresse_publique; then
+    valeur=$(env_get SEANCE_PORT)
+    valeur=${valeur:-7900}
+    dire 'Serveur distant ? Lance d’abord ceci sur ton ordinateur, et laisse-le ouvert :'
+    printf '  ssh -L %s:127.0.0.1:%s -L %s:127.0.0.1:%s %s@%s\n\n' "$port" "$port" "$valeur" "$valeur" "${SUDO_USER:-${USER:-$(id -un)}}" "$(cut -d' ' -f3 <<<"${SSH_CONNECTION:-}" | grep . || hostname)"
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && [ "$(id -u)" != 0 ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$lien" >/dev/null 2>&1 &
+  fi
+  dire 'Laisse ce terminal ouvert jusqu’à la fin. Ctrl+C pour annuler.'
+
+  while :; do
+    while ! docker exec "$ASSISTANT" cat /tmp/reponses >"$TRAVAIL/reponses" 2>/dev/null; do
+      [ "$(docker inspect -f '{{.State.Running}}' "$ASSISTANT" 2>/dev/null)" = true ] || echouer 'La page s’est arrêtée. Relance ce script.'
+      sleep 1
+    done
+    docker exec "$ASSISTANT" rm -f /tmp/reponses
+    args=(--oui) cle_vpn=''
+    while IFS= read -r ligne; do
+      # Coupé à la main : « read » avec IFS retirerait les « = » qui finissent le base64.
+      nom=${ligne%%=*}
+      valeur=$(base64 -d <<<"${ligne#*=}") || echouer 'Réponses illisibles : relance ce script.'
+      case $nom in
+        media) args+=(--media "$valeur") ;;
+        domaine) if [ -n "$valeur" ]; then args+=(--domaine "$valeur"); else args+=(--local); fi ;;
+        jellyfin) if [ "$valeur" = oui ]; then args+=(--jellyfin); else args+=(--sans-jellyfin); fi ;;
+        reseau) case $valeur in oui) args+=(--jellyfin-reseau) ;; non) if [ "$ecoute" = 0.0.0.0 ]; then args+=(--jellyfin-local); fi ;; esac ;;
+        vpn) if [ "$valeur" = oui ]; then args+=(--vpn); else args+=(--sans-vpn); fi ;;
+        cle) cle_vpn=$valeur ;;
+        brancher) if [ "$valeur" = oui ]; then args+=(--brancher); fi ;;
+      esac
+    done <"$TRAVAIL/reponses"
+    rm -f "$TRAVAIL/reponses" "$TRAVAIL/resultat"
+
+    titre 'Installation en cours'
+    dire 'Son avancement est dans le navigateur.'
+    # La clé du VPN passe par l'environnement : dans les options, tout le monde la verrait avec « ps ».
+    (
+      cd -- "$DEPART"
+      if [ -n "$cle_vpn" ]; then export WIREGUARD_PRIVATE_KEY=$cle_vpn; else unset WIREGUARD_PRIVATE_KEY; fi
+      SEANCE_RESULTAT=$TRAVAIL/resultat exec bash "$RACINE/installation/installer.sh" "${args[@]}"
+    ) >"$TRAVAIL/journal" 2>&1 </dev/null &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      rendre_etat encours
+      sleep 1.5
+    done
+    code=0
+    wait "$pid" || code=$?
+    if [ "$code" = 0 ]; then break; fi
+    printf 'message=%s\n' "$(grep '^✗ ' "$TRAVAIL/journal" | tail -n 1 | cut -c1-600 | sed 's/^✗ //' || true)" >"$TRAVAIL/resultat"
+    rendre_etat erreur "$TRAVAIL/resultat"
+    avertir "$(sed -n 's/^message=//p' "$TRAVAIL/resultat")"
+    dire 'Corrige dans le navigateur, puis relance l’installation depuis la page.'
+  done
+
+  rendre_etat fini "$TRAVAIL/resultat"
+  # La fin du journal, ici aussi : adresse, code et ce qui reste à faire.
+  sed -n "/^C'est prêt\./,\$p" "$TRAVAIL/journal"
+  # La page garde ce qu'elle a affiché : le conteneur peut partir dès qu'elle l'a lu.
+  for ((i = 0; i < 300; i++)); do
+    if docker exec "$ASSISTANT" test -e /tmp/vu 2>/dev/null; then break; fi
+    sleep 1
+  done
+  sleep 1
+}
+
 # ---------- déroulement ----------
 
 logo
@@ -598,6 +741,20 @@ elif contient docker-compose.nginx.yml; then
   AVANT_RELAIS=nginx
 elif contient docker-compose.internet.yml || lance_a_la_main relais; then
   AVANT_RELAIS=caddy
+fi
+
+if [ -z "$MODE" ]; then
+  MODE=terminal
+  if [ -t 0 ] && [ -t 1 ] && [ -f installation/assistant/serveur.mjs ]; then
+    titre 'Installation'
+    dire 'Tout peut se régler dans le navigateur, avec un lien. Sinon, les questions se posent ici.'
+    oui_non 'Continuer dans le navigateur ?' oui
+    if [ "$REPONSE" = oui ]; then MODE=navigateur; fi
+  fi
+fi
+if [ "$MODE" = navigateur ]; then
+  assistant
+  exit 0
 fi
 
 # Jellyfin.
@@ -979,5 +1136,17 @@ case $CODE in
   '') dire 'Code d’installation : docker compose exec seance node serveur/compte/secours.js' ;;
   *) printf '%s%s%s\n' "$GRAS" "$CODE" "$RAZ" ;;
 esac
+
+# Pour la page de l'assistant.
+if [ -n "${SEANCE_RESULTAT:-}" ]; then
+  {
+    if [ -n "$DOMAINE" ]; then dire "adresse=https://$DOMAINE"; else dire "adresse=http://127.0.0.1:$PORT"; fi
+    dire "relais=$RELAIS"
+    dire "code=$(grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4}){3}' <<<"$CODE" | head -n 1 || true)"
+    if [ "$JELLYFIN" = oui ]; then
+      if [ "$ECOUTE" = 127.0.0.1 ]; then dire "jellyfin=http://127.0.0.1:$PORT_JELLYFIN"; else dire "jellyfin=http://${ADRESSE:-$HOTE}:$PORT_JELLYFIN"; fi
+    fi
+  } >"$SEANCE_RESULTAT"
+fi
 
 printf '\n%sChanger d’avis : relance ce script. Mettre à jour : git pull, puis docker compose pull et docker compose up -d --build.%s\n' "$DOUX" "$RAZ"

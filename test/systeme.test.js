@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { demarrer } from './faux.js'
 import { comparer, citer, normaliser } from '../serveur/systeme/commandes.js'
-import { clientQb, empreinteQb, identifiantsTexte, iniPret, lireIni, reglerCategories, reglerIni, reglerQb, relierProwlarr, securiser } from '../serveur/systeme/liaison.js'
+import { cacherQb, clientQb, empreinteQb, identifiantsTexte, iniPret, lireIni, reglerCategories, reglerIni, reglerQb, relierProwlarr, securiser } from '../serveur/systeme/liaison.js'
 import { creerTaches } from '../serveur/systeme/taches.js'
 
 let s
@@ -208,6 +208,8 @@ test('qBittorrent : fichier de réglages complété sans perdre le reste, mot de
   assert.equal(pbkdf2Sync('secret', Buffer.from(sel, 'base64'), 100000, 64, 'sha512').toString('base64'), cle)
   assert.equal(reglerIni(reglerIni(t, 'Preferences', { a: 1 }), 'Preferences', { a: 1 }), reglerIni(t, 'Preferences', { a: 1 }))
   assert.equal(lireIni(reglerQb('', { identifiant: id, telechargements: 'D:\\M\\downloads' }), 'BitTorrent', 'Session\\DefaultSavePath'), 'D:/M/downloads')
+  assert.equal(lireIni(cacherQb(t), 'GUI', 'StartUpWindowState'), 'Hidden')
+  assert.equal(cacherQb('[GUI]\nStartUpWindowState=Normal\n'), '[GUI]\nStartUpWindowState=Normal\n', 'choix de la personne gardé')
   assert.match(empreinteQb('x'), /^"@ByteArray\(.+\)"$/)
   assert.deepEqual(JSON.parse(reglerCategories('{"radarr":{"save_path":"E:/x"}}', ['radarr', 'sonarr'], 'C:\\M\\downloads')), { radarr: { save_path: 'E:/x' }, sonarr: { save_path: 'C:/M/downloads' } })
   assert.deepEqual(identifiantsTexte('qBittorrent  http://127.0.0.1:8090  admin  abc\nRadarr       http://127.0.0.1:7878  admin  def\n').Radarr, { adresse: 'http://127.0.0.1:7878', utilisateur: 'admin', motDePasse: 'def' })

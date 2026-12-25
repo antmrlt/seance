@@ -77,7 +77,11 @@ function Connexion({ cle, codes, connecte }) {
 }
 
 function Creation({ avecCode, connecte }) {
-  const [installation, setInstallation] = useState('')
+  // L'assistant d'installation donne le code dans son lien, après le # : il ne part pas sur le réseau.
+  const [installation, setInstallation] = useState(() => /^#installation=([\w-]{1,24})$/.exec(location.hash)?.[1] ?? '')
+  useEffect(() => {
+    if (location.hash.startsWith('#installation=')) history.replaceState(null, '', location.pathname)
+  }, [])
   const [motDePasse, setMotDePasse] = useState('')
   const [encore, setEncore] = useState('')
   const [rester, setRester] = useState(false)
