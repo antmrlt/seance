@@ -669,7 +669,8 @@ chercher_bunkerweb
 if [ -n "$DOMAINE" ]; then
   if [ -n "$OPT_RELAIS" ]; then
     RELAIS=$OPT_RELAIS
-  elif [ "$AVANT_RELAIS" = nginx ]; then
+  elif [ "$AVANT_RELAIS" = nginx ] && { [ -z "$BW_ID" ] || nginx_installe; }; then
+    # Sans nginx sur la machine, ce choix d'avant ne mène nulle part quand BunkerWeb tient les ports.
     RELAIS=nginx
   elif [ "$AVANT_RELAIS" = bunkerweb ]; then
     RELAIS=bunkerweb
