@@ -351,6 +351,21 @@ a.bouton { text-decoration: none; }
 .reglage-choix > div:has(> .jauge) { width: 100%; }
 .reglage .preferences { display: grid; justify-content: start; gap: 12px; }
 .reglage .preference > span { min-width: 64px; }
+.squelette { width: 100%; }
+.squelette .ligne-fantome { width: 72%; height: 14px; margin: 5px 0 15px; }
+.squelette .ligne-fantome:nth-child(even) { width: 48%; }
+.trajet { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; font-size: 15px; line-height: 24px; }
+.trajet strong { font-weight: 600; }
+.trajet-trait { flex: 1; min-width: 16px; height: 0; border-top: 1px solid var(--texte-3); }
+.trajet.coupe .trajet-trait { border-top: 1px dashed var(--souci); }
+.vpn-etapes { display: grid; gap: 8px; margin: 0; padding-left: 20px; list-style: decimal; color: var(--texte-2); }
+.vpn-etapes li::marker { color: var(--texte-3); }
+/* Adresses et code : à recopier, donc tous à la même taille. */
+.telephone { display: grid; gap: 8px; margin: 4px 0; }
+.telephone div { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; }
+.telephone dt { color: var(--texte-3); }
+.telephone dd { margin: 0; overflow-wrap: anywhere; user-select: all; }
+.telephone code { font: 500 16px/24px ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .parametres-contenu > .langues { padding-top: 24px; border-top: 1px solid var(--trait); }
 .barre-droite .bouton-icone[aria-current='page'] { color: var(--texte); background: var(--surface-2); }
 
@@ -660,12 +675,6 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 @media (hover: hover) { .astuce-telecharger { display: block; } }
 
 /* ---------- accès depuis le téléphone ---------- */
-.telephone { display: grid; gap: 8px; margin-top: 8px; font-size: 13px; }
-.telephone div { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; }
-.telephone dt { color: var(--texte-3); }
-.telephone dd { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; user-select: all; }
-.telephone-nom { font-size: 18px; }
-.telephone-code { font-size: 20px; letter-spacing: 0.08em; }
 .connexion { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 32px; padding: 24px; }
 .connexion form { display: grid; gap: 12px; width: min(320px, 100%); text-align: center; }
 .connexion label { font: 600 18px/24px var(--titre); }

@@ -2,20 +2,26 @@ import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { api } from '../outils.js'
 import { Bouton } from './Bouton.jsx'
+import { Reglage, Squelette } from './Reglage.jsx'
 
-function Bloc({ etat, marche, children, actions }) {
+const AIDE = 'Avec un VPN, qBittorrent ne passe plus que par lui. S’il se coupe, les téléchargements s’arrêtent au lieu de continuer avec ta connexion normale.'
+
+/** Par où passent les téléchargements : le trait est coupé là où rien ne passe. */
+function Trajet({ vpn, coupe }) {
   return (
-    <ul className="sources">
-      <li className="source service">
-        <div className="service-texte">
-          <h3>
-            VPN {etat && <span className={`service-etat ${marche ? 'marche' : ''}`}>{etat}</span>}
-          </h3>
-          {children}
-        </div>
-        {actions && <div className="source-actions">{actions}</div>}
-      </li>
-    </ul>
+    <p className={`trajet ${coupe ? 'coupe' : ''}`}>
+      <span>qBittorrent</span>
+      <span className="trajet-trait" aria-hidden="true" />
+      {vpn && (
+        <>
+          <span className="invisible"> passe par </span>
+          <strong>{vpn}</strong>
+          <span className="trajet-trait" aria-hidden="true" />
+        </>
+      )}
+      <span className="invisible"> vers </span>
+      <span>Internet</span>
+    </p>
   )
 }
 
@@ -35,11 +41,16 @@ export function Vpn({ occupe }) {
 
   if (docker)
     return (
-      <Bloc>
+      <Reglage titre="VPN" aide={AIDE}>
         <p className="texte-second">Avec Docker, Proton VPN se place devant qBittorrent grâce au fichier docker-compose.vpn.yml (voir le README).</p>
-      </Bloc>
+      </Reglage>
     )
-  if (!v) return null
+  if (!v)
+    return (
+      <Reglage titre="VPN" aide={AIDE}>
+        <Squelette />
+      </Reglage>
+    )
 
   const changer = async (carte, reussite) => {
     setEnvoi(true)
@@ -53,50 +64,54 @@ export function Vpn({ occupe }) {
   const proton = v.cartes.find((c) => c.proton)
   const autres = v.cartes.filter((c) => !c.proton)
 
+  const nom = v.carte && (/^pro(tonvpn|tun)/i.test(v.carte) ? 'Proton VPN' : v.carte)
+  const coupe = Boolean(v.carte && v.qbittorrent && !v.connecte)
+
   return (
-    <Bloc
-      etat={!v.carte ? 'Non utilisé' : !v.qbittorrent ? 'En attente de qBittorrent' : v.connecte ? 'Protégé' : 'Coupé'}
-      marche={v.connecte}
-      actions={
-        v.carte ? (
-          <Bouton className="bouton discret petit" encours={envoi} disabled={!v.qbittorrent} onClick={() => void retirer()}>
-            Ne plus passer par le VPN
-          </Bouton>
-        ) : (
-          proton && (
-            <Bouton className="bouton ambre petit" encours={envoi} onClick={() => changer(proton.nom, 'qBittorrent ne passe plus que par Proton VPN.')}>
+    <Reglage titre="VPN" aide={AIDE}>
+      {!v.qbittorrent ? (
+        <p className={occupe ? 'texte-second' : 'souci'}>{occupe ? 'qBittorrent démarre…' : `qBittorrent ne répond pas : démarre-le ou connecte-le.${nom ? ` Il reste réglé sur ${nom}.` : ''}`}</p>
+      ) : (
+        <>
+          <Trajet vpn={nom} coupe={coupe} />
+          <p className={coupe ? 'souci' : 'texte-second'}>
+            {coupe ? `${nom} n’est pas connecté : rien ne se télécharge. Connecte-le dans son application.` : nom ? 'Protégé : les autres voient l’adresse du VPN, pas la tienne.' : 'Pas de VPN : les autres voient ton adresse.'}
+          </p>
+          {nom ? (
+            <Bouton className="bouton discret petit" encours={envoi} onClick={() => void retirer()}>
+              Ne plus passer par le VPN
+            </Bouton>
+          ) : proton ? (
+            <Bouton className="bouton ambre" encours={envoi} onClick={() => changer(proton.nom, 'qBittorrent ne passe plus que par Proton VPN.')}>
               Passer par Proton VPN
             </Bouton>
-          )
-        )
-      }
-    >
-      <p className="texte-second">qBittorrent ne télécharge qu’à travers ton VPN. S’il se coupe, tout s’arrête au lieu de passer par ta connexion normale.</p>
-      {v.carte && <p className="texte-tertiaire">Carte utilisée : {v.carte}</p>}
-      {!v.qbittorrent && !occupe && <p className="souci">qBittorrent ne répond pas : démarre-le ou connecte-le.</p>}
-      {v.carte && v.qbittorrent && !v.connecte && <p className="souci">Le VPN n’est pas connecté : rien ne se télécharge. Connecte-le dans son application.</p>}
-      {!v.carte && v.qbittorrent && !proton && <p className="texte-tertiaire">Connecte Proton VPN : le bouton apparaîtra ici.</p>}
-      {!v.carte && (
-        <p className="texte-tertiaire">
-          Il faut un abonnement Proton payant, l’offre gratuite bloque le torrent.{' '}
-          <a href="https://protonvpn.com/download" target="_blank" rel="noreferrer">
-            Télécharger Proton VPN
-          </a>
-        </p>
+          ) : (
+            <ol className="vpn-etapes">
+              <li>
+                <a href="https://protonvpn.com/download" target="_blank" rel="noreferrer">
+                  Installe Proton VPN
+                </a>{' '}
+                avec un abonnement payant : l’offre gratuite bloque le torrent.
+              </li>
+              <li>Connecte-le dans son application.</li>
+              <li>Reviens ici : le bouton pour l’utiliser apparaîtra.</li>
+            </ol>
+          )}
+          {!nom && autres.length > 0 && (
+            <details className="vpn-autres">
+              <summary>Utiliser un autre VPN</summary>
+              <p className="texte-tertiaire">Choisis la carte réseau de ton VPN, une fois connecté, et aucune autre.</p>
+              <div className="choix">
+                {autres.map((c) => (
+                  <button key={c.nom} type="button" className="pastille" disabled={envoi} onClick={() => changer(c.nom, `qBittorrent ne passe plus que par « ${c.nom} ».`)}>
+                    {c.nom}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </>
       )}
-      {!v.carte && autres.length > 0 && (
-        <details className="vpn-autres">
-          <summary>Utiliser un autre VPN</summary>
-          <p className="texte-tertiaire">Choisis la carte de ton VPN, connecté, et aucune autre.</p>
-          <div className="choix">
-            {autres.map((c) => (
-              <button key={c.nom} type="button" className="pastille" disabled={envoi} onClick={() => changer(c.nom, `qBittorrent ne passe plus que par « ${c.nom} ».`)}>
-                {c.nom}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-    </Bloc>
+    </Reglage>
   )
 }

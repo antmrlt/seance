@@ -69,12 +69,16 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
   let serveur = null
   /** Le même, sur le port court, pour une adresse sans numéro. null si ce port est pris. */
   let court = null
-  let memo = { date: 0, promesse: null }
+  /** valeur : la dernière réponse de Windows, redonnée pendant qu'on lui redemande (plusieurs secondes). */
+  let memo = { date: 0, promesse: null, valeur: null }
   const echecs = new Map()
 
   const profils = () => {
-    if (!memo.promesse || Date.now() - memo.date > 30_000) memo = { date: Date.now(), promesse: reseau.profils().catch(() => []) }
-    return memo.promesse
+    if (!memo.promesse || Date.now() - memo.date > 30_000) {
+      const m = (memo = { date: Date.now(), promesse: null, valeur: memo.valeur })
+      m.promesse = reseau.profils().catch(() => []).then((v) => (m.valeur = v))
+    }
+    return memo.valeur ?? memo.promesse
   }
 
   function fermer() {
@@ -165,7 +169,7 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
         ecrire({ actif: false })
         fermer()
       }
-      memo.promesse = null
+      memo = { date: 0, promesse: null, valeur: null }
       return etat()
     },
     /** Nouveau code : tous les appareils doivent le ressaisir. */
@@ -182,7 +186,9 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
     /** Au lancement de Séance : rouvre le port si l'accès était activé. */
     async demarrer(app) {
       application = app
-      if (lire().actif) await ouvrir()
+      if (!lire().actif) return
+      void profils()
+      await ouvrir()
     }
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useSeance } from '../App.jsx'
 import { useChemin } from '../adresse.js'
 import { Langues } from '../composants/Langues.jsx'
+import { Reglage } from '../composants/Reglage.jsx'
 import { ChoixVitesse, EspaceDisque, Noms, QBittorrent, SurCetAppareil } from '../composants/Reglages.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
 import { Vpn } from '../composants/Vpn.jsx'
@@ -9,19 +10,6 @@ import { DISTANT } from '../outils.js'
 import { Preferences } from '../preferences.jsx'
 import { Compte } from './Compte.jsx'
 import { Services } from './Services.jsx'
-
-/** Un réglage : son nom, ce qu'il change, puis de quoi le changer. */
-function Reglage({ titre, aide, children }) {
-  return (
-    <section className="reglage">
-      <div>
-        <h3>{titre}</h3>
-        {aide && <p className="texte-second">{aide}</p>}
-      </div>
-      <div className="reglage-choix">{children}</div>
-    </section>
-  )
-}
 
 function Telechargements() {
   const { etat, prefs } = useSeance()
