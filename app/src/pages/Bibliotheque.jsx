@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { changerAdresse, useParametre, useTexte } from '../adresse.js'
 import { useSeance } from '../App.jsx'
 import { Carte } from '../composants/Carte.jsx'
 import { CarteArrivee } from '../composants/CarteArrivee.jsx'
@@ -7,7 +8,7 @@ import { Rangee } from '../composants/Rangee.jsx'
 import { Resultats } from '../composants/Resultats.jsx'
 import { arrivees, categorie, cle } from '../modele.js'
 import { api } from '../outils.js'
-import { Preferences, usePreferences } from '../preferences.jsx'
+import { Preferences } from '../preferences.jsx'
 import { Affiche } from '../composants/Affiche.jsx'
 
 const FILTRES = [
@@ -92,10 +93,12 @@ function useRecherche(q) {
 
 function ToutLaBibliotheque({ films, series }) {
   const { telechargementDe } = useSeance()
-  const [type, setType] = useState('films')
-  const [filtre, setFiltre] = useState('tous')
-  const [texte, setTexte] = useState('')
-  const [tri, setTri] = useState('ajout')
+  const type = useParametre('type') === 'series' ? 'series' : 'films'
+  const voulu = useParametre('etat')
+  const filtre = FILTRES.some(([id]) => id === voulu) ? voulu : 'tous'
+  const [texte, setTexte] = useTexte('titre')
+  const triVoulu = useParametre('tri')
+  const tri = Object.hasOwn(TRIS, triVoulu) ? triVoulu : 'ajout'
   const titres = type === 'series' && series.length ? series : films
   const cats = useMemo(() => new Map(titres.map((f) => [cle(f), categorie(f, telechargementDe(f))])), [titres, telechargementDe])
   const nombres = Object.fromEntries(FILTRES.map(([id]) => [id, id === 'tous' ? titres.length : titres.filter((f) => cats.get(cle(f)) === id).length]))
@@ -109,17 +112,17 @@ function ToutLaBibliotheque({ films, series }) {
         </h2>
         {series.length > 0 && (
           <div className="segment" role="group" aria-label="Films ou séries">
-            <button type="button" aria-pressed={type === 'films'} onClick={() => setType('films')}>
+            <button type="button" aria-pressed={type === 'films'} onClick={() => changerAdresse({ type: '' })}>
               Films <span className="compte">{films.length}</span>
             </button>
-            <button type="button" aria-pressed={type === 'series'} onClick={() => setType('series')}>
+            <button type="button" aria-pressed={type === 'series'} onClick={() => changerAdresse({ type: 'series' })}>
               Séries <span className="compte">{series.length}</span>
             </button>
           </div>
         )}
         <div className="filtres" role="group" aria-label="Filtrer par état">
           {FILTRES.map(([id, nom]) => (
-            <button key={id} type="button" className="pastille" aria-pressed={filtre === id} onClick={() => setFiltre(id)}>
+            <button key={id} type="button" className="pastille" aria-pressed={filtre === id} onClick={() => changerAdresse({ etat: id === 'tous' ? '' : id })}>
               {nom} <span className="compte">{nombres[id]}</span>
             </button>
           ))}
@@ -132,7 +135,7 @@ function ToutLaBibliotheque({ films, series }) {
           </label>
           <label className="tri">
             <span className="invisible">Trier par</span>
-            <select value={tri} onChange={(e) => setTri(e.target.value)}>
+            <select value={tri} onChange={(e) => changerAdresse({ tri: e.target.value === 'ajout' ? '' : e.target.value })}>
               {Object.entries(TRIS).map(([id, [nom]]) => (
                 <option key={id} value={id}>
                   {nom}
@@ -169,10 +172,9 @@ function Lumiere({ films, series }) {
 }
 
 export function Bibliotheque() {
-  const { etat, telechargementDe, estArrive } = useSeance()
-  const [q, setQ] = useState('')
+  const { etat, prefs, telechargementDe, estArrive } = useSeance()
+  const [q, setQ] = useTexte('q', true)
   const champ = useRef(null)
-  const prefs = usePreferences()
   const recherche = useRecherche(q)
   const cherche = q.trim().length > 0
 
@@ -200,7 +202,7 @@ export function Bibliotheque() {
 
       {cherche ? (
         <section aria-label="Résultats" className="resultats">
-          <Resultats {...recherche} q={q} prefs={prefs} />
+          <Resultats {...recherche} q={q} />
         </section>
       ) : !etat ? null : !films ? (
         <p className="vide">La liste reviendra dès que Radarr répondra.</p>

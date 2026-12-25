@@ -1,11 +1,7 @@
-import { useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { texteEtat } from '../modele.js'
-import { api, ligneInfos, repereLangue } from '../outils.js'
-import { cleDe } from '../suggestions.js'
+import { ligneInfos, repereLangue } from '../outils.js'
 import { Affiche } from './Affiche.jsx'
-import { ChoixSaisons } from './ChoixSaisons.jsx'
-import { FicheDecouverte } from './FicheDecouverte.jsx'
 import { Icone } from './Icone.jsx'
 
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
@@ -26,13 +22,13 @@ function Fantomes() {
 }
 
 /** Un résultat : affiche, ligne d'infos, repère, et l'ajout en un clic (ou le choix des saisons). */
-function Resultat({ r, connu, ajoute, ajouter, ouvrir }) {
-  const { telechargementDe, ouvrirFiche } = useSeance()
+function Resultat({ r, connu, ajoute, ajouter }) {
+  const { telechargementDe, ouvrirFiche, ouvrirTitre } = useSeance()
   const serie = r.type === 'serie'
   const repere = serie ? [r.saisons.length ? `${r.saisons.length} saison${r.saisons.length > 1 ? 's' : ''}` : '', STATUTS[r.statut]].filter(Boolean).join(' · ') : repereLangue(r.langue)
   return (
     <article className={`resultat ${connu?.etat === 'pret' ? 'pret' : ''}`}>
-      <button type="button" className="resultat-affiche" title={r.resume || undefined} aria-label={`${r.titre}. Ouvrir la fiche`} onClick={() => (connu ? ouvrirFiche(connu.id, serie ? 'serie' : 'film') : ouvrir(r))}>
+      <button type="button" className="resultat-affiche" title={r.resume || undefined} aria-label={`${r.titre}. Ouvrir la fiche`} onClick={() => (connu ? ouvrirFiche(connu) : ouvrirTitre(r))}>
         <Affiche film={r} />
       </button>
       <h3>{r.titre}</h3>
@@ -43,7 +39,7 @@ function Resultat({ r, connu, ajoute, ajouter, ouvrir }) {
             {serie ? 'Dans tes séries' : 'Dans tes films'} · {texteEtat(connu, telechargementDe(connu)).toLowerCase()}
           </p>
           <div className="resultat-actions">
-            <button type="button" className="bouton discret petit" onClick={() => ouvrirFiche(connu.id, serie ? 'serie' : 'film')}>
+            <button type="button" className="bouton discret petit" onClick={() => ouvrirFiche(connu)}>
               Voir la fiche
             </button>
           </div>
@@ -60,7 +56,7 @@ function Resultat({ r, connu, ajoute, ajouter, ouvrir }) {
               <Icone nom="plus" taille={16} />
               Ajouter
             </button>
-            <button type="button" className="bouton discret petit" onClick={() => ouvrir(r)} aria-label={`Voir la fiche de ${r.titre}`}>
+            <button type="button" className="bouton discret petit" onClick={() => ouvrirTitre(r)} aria-label={`Voir la fiche de ${r.titre}`}>
               Fiche
             </button>
           </div>
@@ -71,12 +67,8 @@ function Resultat({ r, connu, ajoute, ajouter, ouvrir }) {
 }
 
 /** Les films et les séries trouvés, chacun dans sa section ; celle qui correspond le mieux passe en premier. */
-export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q = '' }) {
-  const { profil, leger, langue } = prefs
-  const { etat, agir } = useSeance()
-  const [ajoutes, setAjoutes] = useState(() => new Set())
-  const [ouverte, setOuverte] = useState(null)
-  const [saisons, setSaisons] = useState(null)
+export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) {
+  const { etat, ajouter, estAjoute } = useSeance()
 
   if (erreur)
     return (
@@ -92,13 +84,6 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
   const { films, series, erreurSeries } = resultats
   if (!films.length && !series.length && !erreurSeries) return <p className="vide">Rien trouvé. Essaie le titre original, ou ajoute l’année.</p>
 
-  const marquer = (cle) => setAjoutes((s) => new Set(s).add(cle))
-  const ajouterFilm = (r) =>
-    agir(async () => {
-      await api('POST', 'films', { tmdbId: r.tmdbId, profil, langue, taille: leger ? 'leger' : undefined })
-      marquer(`f${r.tmdbId}`)
-    }, leger ? 'Film ajouté. Séance prendra la version la plus légère.' : 'Film ajouté.')
-
   const mesFilms = new Map((etat?.films ?? []).map((f) => [f.tmdbId, f]))
   const mesSeries = new Map((etat?.series ?? []).map((s) => [s.tvdbId, s]))
   const exact = (l) => normal(l[0]?.titre) === normal(q)
@@ -111,7 +96,7 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
       </h2>
       <div className="grille" aria-busy={chargement}>
         {films.map((r) => (
-          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={ajoutes.has(`f${r.tmdbId}`)} ajouter={ajouterFilm} ouvrir={setOuverte} />
+          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={estAjoute(r)} ajouter={ajouter} />
         ))}
       </div>
     </section>
@@ -130,9 +115,8 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
               key={r.tvdbId}
               r={r}
               connu={mesSeries.get(r.tvdbId)}
-              ajoute={ajoutes.has(`s${r.tvdbId}`)}
-              ajouter={setSaisons}
-              ouvrir={setOuverte}
+              ajoute={estAjoute(r)}
+              ajouter={ajouter}
             />
           ))}
         </div>
@@ -140,25 +124,5 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
     </section>
   )
 
-  return (
-    <>
-      {seriesDabord ? [sectionSeries, sectionFilms] : [sectionFilms, sectionSeries]}
-      <FicheDecouverte
-        s={ouverte}
-        fermer={() => setOuverte(null)}
-        prefs={prefs}
-        ajouter={(r) => (r.type === 'serie' ? setSaisons(r) : ajouterFilm(r))}
-        ajoute={Boolean(ouverte && ajoutes.has(cleDe(ouverte)))}
-        marquer={(r) => marquer(cleDe(r))}
-      />
-      <ChoixSaisons
-        cible={saisons}
-        prefs={prefs}
-        fermer={(ajoute) => {
-          if (ajoute) marquer(`s${saisons.tvdbId}`)
-          setSaisons(null)
-        }}
-      />
-    </>
-  )
+  return seriesDabord ? [sectionSeries, sectionFilms] : [sectionFilms, sectionSeries]
 }

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { changerAdresse, useParametre } from '../adresse.js'
 import { useSeance } from '../App.jsx'
 import { Affiche } from '../composants/Affiche.jsx'
-import { ChoixSaisons } from '../composants/ChoixSaisons.jsx'
-import { FicheDecouverte } from '../composants/FicheDecouverte.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Rangee } from '../composants/Rangee.jsx'
 import { api, ligneInfos, surCinq, taille } from '../outils.js'
-import { Preferences, usePreferences } from '../preferences.jsx'
+import { Preferences } from '../preferences.jsx'
 import { aNoter, avecNotes, cleDe, composer, definitions, fusionner, genresDe, majuscule, noteDe, TRIS } from '../suggestions.js'
 
 /** Combien de titres la grille montre à la fois. */
@@ -152,27 +151,18 @@ const TYPES = [
 ]
 
 export function Decouvrir() {
-  const { agir } = useSeance()
-  const prefs = usePreferences()
+  const { prefs, ajouter, estAjoute, ouvrirTitre } = useSeance()
   const { liste, erreur, enCours } = useListes()
   const sources = useSources()
-  const [ouverte, setOuverte] = useState(null)
-  const [saisons, setSaisons] = useState(null)
-  const [ajoutes, setAjoutes] = useState(() => new Set())
-  const [type, setType] = useState('')
-  const [genreVoulu, setGenre] = useState('')
-  const [rangee, setRangee] = useState('')
-  const [tri, setTri] = useState(TRIS[0][0])
-  const [maximum, setMaximum] = useState(PAS)
+  const typeVoulu = useParametre('type')
+  const type = TYPES.some(([k]) => k === typeVoulu) ? typeVoulu : ''
+  const genreVoulu = useParametre('genre')
+  const rangeeVoulue = useParametre('liste')
+  const rangee = definitions().some((d) => d.cle === rangeeVoulue) ? rangeeVoulue : ''
+  const triVoulu = useParametre('tri')
+  const tri = TRIS.some(([k]) => k === triVoulu) ? triVoulu : TRIS[0][0]
+  const maximum = Math.max(PAS, Number(useParametre('nombre')) || 0)
   const filtres = useRef(null)
-
-  const ajouter = (s) => {
-    if (s.type === 'serie') return setSaisons({ tvdbId: s.tvdbId, titre: s.titre })
-    return agir(async () => {
-      await api('POST', 'films', { tmdbId: s.tmdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined })
-      setAjoutes((x) => new Set(x).add(cleDe(s)))
-    }, prefs.leger ? `${s.titre} ajouté. Séance prendra la version la plus légère.` : `${s.titre} ajouté.`)
-  }
 
   const verifies = liste?.filter((s) => s.sorti && s.dispo.etat !== 'attente').length ?? 0
   const aVerifier = liste?.filter((s) => s.sorti).length ?? 0
@@ -198,14 +188,13 @@ export function Decouvrir() {
   }, [duType, genreVoulu, rangee, tri])
 
   /** Un autre filtre repart du début, sans laisser la page au milieu de la liste précédente. */
-  const filtrer = (action) => {
-    action()
-    setMaximum(PAS)
+  const filtrer = (valeurs) => {
+    changerAdresse({ nombre: '', ...valeurs }, { pousser: true })
     const f = filtres.current
     if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView()
   }
 
-  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={s} ouvrir={setOuverte} ajouter={ajouter} ajoute={ajoutes.has(cleDe(s))} />
+  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={s} ouvrir={ouvrirTitre} ajouter={ajouter} ajoute={estAjoute(s)} />
   const cherche = enCours || (!sources.fini && sources.avancement)
 
   return (
@@ -233,17 +222,17 @@ export function Decouvrir() {
         <div className="decouvrir-filtres" ref={filtres}>
           <div className="segment" role="group" aria-label="Films ou séries">
             {TYPES.map(([k, nom]) => (
-              <button key={k} type="button" aria-pressed={type === k} onClick={() => filtrer(() => (setType(k), setRangee('')))}>
+              <button key={k} type="button" aria-pressed={type === k} onClick={() => filtrer({ type: k, liste: '' })}>
                 {nom}
               </button>
             ))}
           </div>
           <div className="decouvrir-genres" role="group" aria-label="Genre">
-            <button type="button" className="pastille" aria-pressed={!genreVoulu} onClick={() => filtrer(() => (setGenre(''), setRangee('')))}>
+            <button type="button" className="pastille" aria-pressed={!genreVoulu} onClick={() => filtrer({ genre: '', liste: '' })}>
               Tous les genres
             </button>
             {genres.map((g) => (
-              <button key={g} type="button" className="pastille" aria-pressed={genreVoulu === g} onClick={() => filtrer(() => setGenre(genreVoulu === g ? '' : g))}>
+              <button key={g} type="button" className="pastille" aria-pressed={genreVoulu === g} onClick={() => filtrer({ genre: genreVoulu === g ? '' : g })}>
                 {majuscule(g)}
               </button>
             ))}
@@ -258,7 +247,7 @@ export function Decouvrir() {
       ) : grille ? (
         <section className="decouvrir-grille" aria-label={grille.titre}>
           <div className="decouvrir-grille-tete">
-            <button type="button" className="bouton discret petit" onClick={() => filtrer(() => (setGenre(''), setRangee('')))}>
+            <button type="button" className="bouton discret petit" onClick={() => filtrer({ genre: '', liste: '' })}>
               <Icone nom="gauche" taille={16} />
               Retour
             </button>
@@ -268,7 +257,7 @@ export function Decouvrir() {
             </h2>
             <label className="preference">
               <span>Trier</span>
-              <select value={tri} onChange={(e) => filtrer(() => setTri(e.target.value))}>
+              <select value={tri} onChange={(e) => filtrer({ tri: e.target.value === TRIS[0][0] ? '' : e.target.value })}>
                 {TRIS.map(([k, nom]) => (
                   <option key={k} value={k}>{nom}</option>
                 ))}
@@ -277,7 +266,7 @@ export function Decouvrir() {
           </div>
           {grille.titres.length ? <div className="grille">{grille.titres.slice(0, maximum).map(carte)}</div> : <p className="vide">Rien ici pour l’instant.</p>}
           {grille.titres.length > maximum && (
-            <button type="button" className="bouton discret decouvrir-plus" onClick={() => setMaximum(maximum + PAS)}>
+            <button type="button" className="bouton discret decouvrir-plus" onClick={() => changerAdresse({ nombre: String(maximum + PAS) })}>
               Voir plus ({grille.titres.length - maximum} restants)
             </button>
           )}
@@ -291,7 +280,7 @@ export function Decouvrir() {
               nombre={r.total}
               action={
                 r.total > r.titres.length && (
-                  <button type="button" className="pastille tout-voir" aria-label={`Tout voir : ${r.titre}`} onClick={() => filtrer(() => setRangee(r.cle))}>
+                  <button type="button" className="pastille tout-voir" aria-label={`Tout voir : ${r.titre}`} onClick={() => filtrer({ liste: r.cle })}>
                     Tout voir
                   </button>
                 )
@@ -310,23 +299,6 @@ export function Decouvrir() {
         </div>
       )}
 
-      <FicheDecouverte
-        s={ouverte}
-        fermer={() => setOuverte(null)}
-        prefs={prefs}
-        ajouter={ajouter}
-        ajoute={Boolean(ouverte && ajoutes.has(cleDe(ouverte)))}
-        marquer={(s) => setAjoutes((x) => new Set(x).add(cleDe(s)))}
-        bloque={ouverte?.sorti === false}
-      />
-      <ChoixSaisons
-        cible={saisons}
-        prefs={prefs}
-        fermer={(ajoute) => {
-          if (ajoute) setAjoutes((x) => new Set(x).add(`s${saisons.tvdbId}`))
-          setSaisons(null)
-        }}
-      />
     </div>
   )
 }

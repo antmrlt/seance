@@ -1,17 +1,21 @@
 import { flushSync } from 'react-dom'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { cheminDe, ficheDe, lireFiche, pousserFiche, quitterFiche, replacer, useParametre, usePosition } from './adresse.js'
 import { Alertes } from './composants/Alertes.jsx'
 import { Barre } from './composants/Barre.jsx'
 import { ConfirmerIdentite } from './composants/Confirmer.jsx'
+import { ChoixSaisons } from './composants/ChoixSaisons.jsx'
 import { Connexion } from './composants/Connexion.jsx'
 import { Confirmation } from './composants/Dialogue.jsx'
 import { Entree } from './composants/Entree.jsx'
 import { Fiche } from './composants/Fiche.jsx'
+import { FicheDecouverte } from './composants/FicheDecouverte.jsx'
 import { FicheSerie } from './composants/FicheSerie.jsx'
 import { Message } from './composants/Message.jsx'
 import { useEnregistrement } from './enregistrement.js'
 import { memoriserPrets } from './modele.js'
 import { api, definirConfirmeur } from './outils.js'
+import { usePreferences } from './preferences.jsx'
 import { AjoutSource } from './pages/AjoutSource.jsx'
 import { Arrivees } from './pages/Arrivees.jsx'
 import { Bibliotheque } from './pages/Bibliotheque.jsx'
@@ -24,7 +28,7 @@ const Contexte = createContext(null)
 export const useSeance = () => useContext(Contexte)
 
 const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'services', '#/compte': 'compte' }
-const pageDe = (hash) => PAGES[hash] ?? (/^#\/sources\/ajouter(\/|$)/.test(hash) ? 'ajout-source' : 'bibliotheque')
+const pageDe = (hash) => PAGES[cheminDe(hash)] ?? (/^#\/sources\/ajouter(\/|$)/.test(hash) ? 'ajout-source' : 'bibliotheque')
 /** L'entrée du menu à souligner : l'ajout fait partie des sources. */
 const menuDe = (page) => (page === 'ajout-source' ? 'sources' : page)
 
@@ -72,7 +76,6 @@ export function App() {
   const [page, setPage] = useState(() => pageDe(location.hash))
   const [message, setMessage] = useState(null)
   const [demande, setDemande] = useState(null)
-  const [fiche, setFiche] = useState({ id: 0, type: 'film' })
   const [identite, setIdentite] = useState(null)
   const [avecCompte, setAvecCompte] = useState(false)
   /** Séance redémarre à notre demande : son silence n'est pas une panne, jusqu'à une minute. */
@@ -94,17 +97,13 @@ export function App() {
     // Changement d'écran en fondu (View Transitions) ; sans, le changement est direct.
     let affichee = pageDe(location.hash)
     const changer = () => {
-      // Ouvrir ou quitter une source ne change pas de page : la liste reste où elle était.
+      // Un filtre, une recherche, une fiche ou une source ne changent pas de page : on retrouve seulement sa position.
       const suivante = pageDe(location.hash)
-      if (suivante === affichee && suivante === 'ajout-source') return
+      if (suivante === affichee) return void (history.state?.y !== undefined && replacer())
       affichee = suivante
       const aller = () => {
-        // Une fiche ouverte appartient à la page qu'on quitte (Précédent, lien d'une alerte…).
-        flushSync(() => {
-          setPage(pageDe(location.hash))
-          setFiche({ id: 0, type: 'film' })
-        })
-        scrollTo(0, 0)
+        flushSync(() => setPage(pageDe(location.hash)))
+        replacer()
       }
       if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(aller)
       else aller()
@@ -170,7 +169,53 @@ export function App() {
   const parSerie = useMemo(() => new Map((etat?.telechargements ?? []).filter((t) => t.type === 'serie').map((t) => [t.serieId, t])), [etat?.telechargements])
   /** Le téléchargement en cours d'un film ou d'une série. */
   const telechargementDe = useCallback((f) => (f.type === 'serie' ? parSerie.get(f.id) : parFilm.get(f.id)), [parFilm, parSerie])
-  const ouvrirFiche = useCallback((id, type = 'film') => setFiche({ id, type }), [])
+
+  const prefs = usePreferences(connecte)
+  usePosition()
+  const [ajoutes, setAjoutes] = useState(() => new Set())
+  const [saisons, setSaisons] = useState(null)
+  const marquer = useCallback((s) => setAjoutes((x) => new Set(x).add(ficheDe(s))), [])
+  const estAjoute = useCallback((s) => ajoutes.has(ficheDe(s)), [ajoutes])
+  /** Un film part tout de suite ; pour une série, on demande d'abord les saisons. */
+  const ajouter = (s) => {
+    if (s.type === 'serie') return setSaisons({ tvdbId: s.tvdbId, titre: s.titre, saisons: Array.isArray(s.saisons) ? s.saisons : undefined })
+    return agir(async () => {
+      await api('POST', 'films', { tmdbId: s.tmdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined })
+      marquer(s)
+    }, prefs.leger ? `${s.titre} ajouté. Séance prendra la version la plus légère.` : `${s.titre} ajouté.`)
+  }
+
+  // La fiche ouverte est dans l'adresse. Un titre pas encore ajouté garde sa fiche même une fois ajouté.
+  const cleFiche = useParametre('fiche')
+  const [nouveau, setNouveau] = useState(null)
+  const fiche = useMemo(() => lireFiche(cleFiche), [cleFiche])
+  const titreNouveau = fiche && nouveau?.cle === cleFiche ? nouveau.s : null
+  const lue = fiche?.type === 'film' ? Boolean(etat?.films) : Boolean(etat)
+  const connu = fiche && !titreNouveau ? (fiche.type === 'film' ? etat?.films?.find((f) => f.tmdbId === fiche.numero) : etat?.series?.find((s) => s.tvdbId === fiche.numero)) : null
+  const aLire = Boolean(connecte && fiche && lue && !connu && !titreNouveau)
+  const ouvrirFiche = useCallback((film) => {
+    setNouveau(null)
+    pousserFiche(ficheDe(film))
+  }, [])
+  const ouvrirTitre = useCallback((s) => {
+    setNouveau({ cle: ficheDe(s), s })
+    pousserFiche(ficheDe(s))
+  }, [])
+  useEffect(() => {
+    if (!aLire) return
+    let fini = false
+    api('GET', `${fiche.type === 'serie' ? 'series' : 'films'}/lookup/${fiche.numero}`).then(
+      (s) => !fini && setNouveau({ cle: cleFiche, s }),
+      (e) => {
+        if (fini) return
+        dire(e.message, true)
+        quitterFiche()
+      }
+    )
+    return () => {
+      fini = true
+    }
+  }, [aLire, fiche, cleFiche, dire])
 
   const quitter = useCallback(
     () =>
@@ -182,7 +227,7 @@ export function App() {
     [agir]
   )
 
-  const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe, avecCompte, quitter, redemarre, redemarrer }
+  const valeur = { etat, actualiser, dire, confirmer, agir, prefs, ajouter, estAjoute, ouvrirFiche, ouvrirTitre, estArrive, parFilm, telechargementDe, avecCompte, quitter, redemarre, redemarrer }
 
   if (aConnecter === 'code') return <Connexion connecte={actualiser} />
   if (aConnecter) return <Entree connecte={actualiser} />
@@ -200,8 +245,25 @@ export function App() {
         {page === 'services' && <Services />}
         {page === 'compte' && <Compte />}
       </main>
-      <Fiche id={fiche.type === 'film' ? fiche.id : 0} fermer={() => setFiche({ id: 0, type: 'film' })} />
-      <FicheSerie id={fiche.type === 'serie' ? fiche.id : 0} fermer={() => setFiche({ id: 0, type: 'serie' })} />
+      <Fiche id={connu && fiche.type === 'film' ? connu.id : 0} fermer={quitterFiche} />
+      <FicheSerie id={connu && fiche.type === 'serie' ? connu.id : 0} fermer={quitterFiche} />
+      <FicheDecouverte
+        s={titreNouveau}
+        fermer={quitterFiche}
+        prefs={prefs}
+        ajouter={ajouter}
+        ajoute={Boolean(titreNouveau && estAjoute(titreNouveau))}
+        marquer={marquer}
+        bloque={page === 'decouvrir' && titreNouveau?.sorti === false}
+      />
+      <ChoixSaisons
+        cible={saisons}
+        prefs={prefs}
+        fermer={(ajoute) => {
+          if (ajoute) marquer({ type: 'serie', tvdbId: saisons.tvdbId })
+          setSaisons(null)
+        }}
+      />
       <Confirmation demande={demande} fermer={() => setDemande(null)} />
       <ConfirmerIdentite demande={identite} fermer={() => setIdentite(null)} />
       <Message message={message} />

@@ -186,6 +186,21 @@ export function serie(s, enCours) {
   }
 }
 
+/** Un film trouvé par Radarr, avant ajout. */
+export const filmTrouve = (m, filmId = 0) => ({
+  tmdbId: m.tmdbId,
+  titre: m.title,
+  annee: m.year,
+  affiche: affiche(m),
+  resume: m.overview ?? '',
+  duree: m.runtime ?? 0,
+  langue: m.originalLanguage?.name ?? '',
+  titreOriginal: m.originalTitle ?? '',
+  genres: (m.genres ?? []).slice(0, 2),
+  sorti: m.isAvailable ?? m.status === 'released',
+  filmId
+})
+
 /** Une série trouvée par Sonarr, avant ajout. */
 export function trouvaille(s) {
   return {

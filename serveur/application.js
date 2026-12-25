@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
-import { affiche, apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
+import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
 import { creerLivraisons } from './livraisons.js'
@@ -360,20 +360,10 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       if (!q) return []
       const connus = new Map((await films()).map((m) => [m.tmdbId, m.id]))
       const r = await radarr('GET', `movie/lookup?term=${encodeURIComponent(q)}`, undefined, 30000)
-      return r.slice(0, 30).map((m) => ({
-        tmdbId: m.tmdbId,
-        titre: m.title,
-        annee: m.year,
-        affiche: affiche(m),
-        resume: m.overview ?? '',
-        duree: m.runtime ?? 0,
-        langue: m.originalLanguage?.name ?? '',
-        titreOriginal: m.originalTitle ?? '',
-        genres: (m.genres ?? []).slice(0, 2),
-        sorti: m.isAvailable ?? m.status === 'released',
-        filmId: connus.get(m.tmdbId) ?? 0
-      }))
+      return r.slice(0, 30).map((m) => filmTrouve(m, connus.get(m.tmdbId)))
     },
+    /** Un titre seul, pour une fiche ouverte par son adresse. */
+    'GET films/lookup/:id': async ([id]) => filmTrouve(await radarr('GET', `movie/lookup/tmdb?tmdbId=${id}`, undefined, 30000)),
     'GET profils': async () => (await radarr('GET', 'qualityprofile')).filter((p) => !p.name.includes(JUMEAU)).map((p) => ({ id: p.id, nom: p.name })),
     /** recherche: false ajoute le film sans lancer la recherche. taille: 'leger' prend la plus petite. langue: vo, vf ou tous. */
     'POST films': async (_, { tmdbId, profil, recherche, taille, langue }) => {

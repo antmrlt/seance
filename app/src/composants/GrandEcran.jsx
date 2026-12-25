@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api, teinte } from '../outils.js'
-import { useRetour } from '../retour.js'
 import { Halo } from './Affiche.jsx'
 import { Avis } from './Avis.jsx'
 import { Dialogue } from './Dialogue.jsx'
@@ -122,7 +121,6 @@ export function GrandEcran({ film, fermer, infos, actions, fin, children }) {
 
 /** La fenêtre qui occupe toute la page. Le contenu se démonte à la fermeture. */
 export function FenetreFilm({ film, ouvert, fermer, children }) {
-  useRetour(ouvert, fermer)
   return (
     <Dialogue ouvert={ouvert} fermer={fermer} titre={film?.titre ?? ''} classe="dialogue-film" sansTitre>
       {children}

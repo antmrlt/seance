@@ -34,3 +34,15 @@ test('fiche : un numéro de bande-annonce bizarre ou une fiche vide ne donnent r
   assert.equal(detailsFilm({ YoutubeTrailerId: 'javascript:x' }).bandeAnnonce, '')
   assert.deepEqual(detailsFilm({}).distribution, [])
 })
+
+test('fiche ouverte par son adresse : un film pas encore ajouté est relu seul', async () => {
+  const s = await demarrer()
+  try {
+    const r = await fetch(`${s.base}/api/films/lookup/5`, { headers: { 'X-Seance': '1' } })
+    assert.equal(r.status, 200)
+    const f = await r.json()
+    assert.deepEqual([f.tmdbId, f.titre, f.annee, f.filmId], [5, 'Nosferatu le vampire', 1979, 0])
+  } finally {
+    s.fermer()
+  }
+})

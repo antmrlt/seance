@@ -29,6 +29,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Recherche de films et de séries, avec choix de la qualité, de la langue (VF, VO) et de la version la plus légère.
 - Page **Découvrir** : les titres du moment et ceux que tes sources proposent, filtrés par type et par genre.
 - Fiche en pleine page : image du film, note, résumé, bande-annonce, distribution, et les versions de tes sources avec leur langue, leur résolution et leur taille.
+- L'adresse retient la page, la recherche, les filtres et la fiche ouverte : actualiser ou revenir en arrière ramène au même endroit.
 - Note des spectateurs d'AlloCiné sur les cartes et dans le tri « Les mieux notés », avec celle de la presse sur les fiches, et un lien vers la page Letterboxd des films.
 - Suivi de chaque arrivée en quatre étapes (version, téléchargement, rangement, sous-titres), avec pause et annulation.
 - Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.

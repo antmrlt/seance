@@ -53,7 +53,7 @@ export function Carte({ film }) {
   return (
     <article className={`carte ${cat} ${arrive ? 'arrive' : ''}`}>
       <div className="carte-cadre">
-        <button type="button" className="carte-affiche" onClick={() => ouvrirFiche(film.id, serie ? 'serie' : 'film')} aria-label={`${film.titre}${serie ? ', série' : ''}, ${texteEtat(film, t)}. Ouvrir la fiche`}>
+        <button type="button" className="carte-affiche" onClick={() => ouvrirFiche(film)} aria-label={`${film.titre}${serie ? ', série' : ''}, ${texteEtat(film, t)}. Ouvrir la fiche`}>
           {serie && <span className="type-serie" aria-hidden="true">Série</span>}
           {cat === 'pret' && <Halo film={film} classe="halo-carte" />}
           <Affiche film={film} />

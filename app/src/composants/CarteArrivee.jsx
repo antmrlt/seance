@@ -24,7 +24,7 @@ export function CarteArrivee({ arrivee, detaillee = false }) {
     )
   return (
     <article className={`arrivee ${bloque ? 'bloquee' : ''} ${detaillee ? 'detaillee' : ''}`}>
-      <button type="button" className="arrivee-affiche" onClick={() => film.id && ouvrirFiche(film.id, serie ? 'serie' : 'film')} aria-label={`Ouvrir la fiche de ${film.titre}`} disabled={!film.id}>
+      <button type="button" className="arrivee-affiche" onClick={() => film.id && ouvrirFiche(film)} aria-label={`Ouvrir la fiche de ${film.titre}`} disabled={!film.id}>
         <Affiche film={film} />
       </button>
       <div className="arrivee-corps">

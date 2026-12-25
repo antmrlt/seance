@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
 import { NOMS_LANGUES } from './Langues.jsx'
-import { usePreferences } from '../preferences.jsx'
 import { api, DISTANT, dureeFilm, genre, langue, pct, taille } from '../outils.js'
 import { ActionPrincipale } from './Carte.jsx'
 import { useDernier } from './Dialogue.jsx'
@@ -23,7 +22,7 @@ const SOUS_TITRES = {
 }
 
 function VersionsDuFilm({ f }) {
-  const prefs = usePreferences()
+  const { prefs } = useSeance()
   const aFichier = Boolean(f.sousTitres)
   const cible = useMemo(() => ({ filmId: f.id, titre: f.titre, titreOriginal: f.titreOriginal, annee: f.annee, aFichier }), [f.id])
   const versions = useVersions({ cible, prefs })

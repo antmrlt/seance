@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { api } from './outils.js'
 
 /** Ce qu'on veut quand on ajoute un film : la qualité, et la meilleure version ou la plus légère. Retenu d'une fois sur l'autre. */
-export function usePreferences() {
+export function usePreferences(actif) {
   const [profils, setProfils] = useState([])
   const [profil, setProfil] = useState('')
   const [leger, setLeger] = useState(() => localStorage.getItem('seance.taille') === 'leger')
   const [langue, setLangue] = useState(() => localStorage.getItem('seance.langue') ?? 'vo')
   useEffect(() => {
+    if (!actif) return
     let minuteur
     const charger = async () => {
       try {
@@ -21,7 +22,7 @@ export function usePreferences() {
     }
     void charger()
     return () => clearTimeout(minuteur)
-  }, [])
+  }, [actif])
   return {
     profils,
     profil,

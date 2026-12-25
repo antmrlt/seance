@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
 import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
-import { usePreferences } from '../preferences.jsx'
 import { ActionPrincipale } from './Carte.jsx'
 import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
@@ -68,8 +67,7 @@ function Saison({ serie, ailleurs, s, episodes, ouverte, basculerOuverte, suivre
 
 /** La fiche d'une série : ses saisons, qu'on suit ou non, et leurs épisodes. */
 export function FicheSerie({ id, fermer }) {
-  const { etat, agir, confirmer, telechargementDe } = useSeance()
-  const prefs = usePreferences()
+  const { etat, agir, confirmer, prefs, telechargementDe } = useSeance()
   const actuelle = id ? etat?.series?.find((x) => x.id === id) : null
   const f = useDernier(actuelle)
   const [episodes, setEpisodes] = useState([])
