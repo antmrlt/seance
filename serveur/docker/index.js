@@ -47,7 +47,6 @@ const acces = domaine ? null : creerAcces({
   adresses: () => adresses,
   hoteAdmis: hoteTelephone({ portPublic: portTelephone, adresses })
 })
-const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces)
 const imports = creerImports({
   donnees: DONNEES,
   script: config.scriptSousTitres,
@@ -56,6 +55,7 @@ const imports = creerImports({
     sonarr: creerArr('Sonarr', `${config.sonarr}/api/v3`, config.configSonarr)
   }
 })
+const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces, imports)
 
 const compte = creerCompte({ donnees: DONNEES, exigerCode: true, dire: (m) => console.log(m) })
 const serveur = creerServeur(application, { compte, admet: porteLocale({ port: config.port, portPublic, sources }) })

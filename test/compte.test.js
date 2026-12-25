@@ -419,3 +419,19 @@ test('nom de domaine : compris ou refusé', () => {
   assert.equal(lire(' https://Films.Exemple.fr/ '), DOMAINE)
   for (const d of ['192.168.1.20', 'localhost', 'films.exemple.fr:8443', 'films.exemple.fr/x', 'a b.fr', '-a.fr']) assert.throws(() => lire(d), /SEANCE_DOMAINE/, d)
 })
+
+test('ce que l’interface demande seule (livraisons) ne retient pas une session que personne ne touche', async (t) => {
+  const m = await monde(t, { docker: { jellyfin: false } })
+  const n = navigateur(m.s.base)
+  await m.creer(n)
+  m.temps.date += 110 * MINUTE
+  assert.equal((await n.appel('GET', 'livraisons?films=1')).statut, 200)
+  m.temps.date += 15 * MINUTE
+  assert.equal((await n.appel('GET', 'etat')).statut, 401, 'deux heures sans s’en servir')
+})
+
+test('la route des livraisons demande le compte', async (t) => {
+  const m = await monde(t, { docker: { jellyfin: false } })
+  await m.creer(navigateur(m.s.base))
+  assert.equal((await navigateur(m.s.base).appel('GET', 'livraisons?films=1')).statut, 401)
+})

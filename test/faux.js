@@ -1,10 +1,12 @@
 // Faux Radarr, Sonarr, Prowlarr, TVmaze et qBittorrent. `node test/faux.js` ouvre Séance dessus pour regarder l'interface.
 import { createServer } from 'node:http'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { creerAcces } from '../serveur/acces.js'
 import { creerApplication } from '../serveur/application.js'
+import { creerArr } from '../serveur/arr.js'
+import { creerImports } from '../serveur/docker/imports.js'
 import { creerCompte } from '../serveur/compte/compte.js'
 import { creerServeur } from '../serveur/http.js'
 import { creerQb } from '../serveur/qbittorrent.js'
@@ -127,8 +129,9 @@ const fiches = (l, terme) => l.filter((x) => sansAccents(terme).startsWith(sansA
 /**
  * systeme: false pour une application sans gestion des programmes. compte : les réglages de creerCompte, pour demander
  * la connexion comme en vrai (avec un calcul allégé) ; sans, l'application est ouverte. domaine : la porte d'Internet en plus.
+ * docker : { jellyfin } pour faire comme en conteneur, avec de vrais fichiers et la surveillance des imports.
  */
-export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null, compte: reglages = null, domaine = null } = {}) {
+export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null, compte: reglages = null, domaine = null, docker = null } = {}) {
   const d = donnees()
   const media = mkdtempSync(join(tmpdir(), 'seance-'))
   mkdirSync(join(media, 'outils'))
@@ -140,6 +143,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (req.method === 'GET' && chemin === 'system/status') return [200, { version: '1.0' }]
     if (req.method === 'GET' && chemin === 'config/host') return [200, { id: 1, bindAddress: '127.0.0.1', authenticationMethod: 'forms' }]
     if (req.method !== 'GET') d.appels.push({ methode: req.method, chemin: chemin + url.search, corps: corps ? JSON.parse(corps) : null })
+    if (req.method === 'POST' && chemin === 'command') d.surCommande?.(JSON.parse(corps))
     const r = routes(req.method, chemin, url, corps && JSON.parse(corps))
     return r === undefined ? [404, { message: 'NotFound' }] : Array.isArray(r) && r.statut ? [r.statut, r.corps] : [200, r]
   }
@@ -183,7 +187,13 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (c === 'notification') return [{ id: 1, name: 'srtmerger', fields: [{ name: 'path', value: join(media, 'outils', 'sous-titres.cmd') }] }]
     if (c === 'downloadclient') return [{ id: 1, name: 'qBittorrent', enable: true, fields: [{ name: 'host' }, { name: 'port' }, { name: 'username' }, { name: 'password' }] }]
     if (c === 'queue') return { records: d.fileSeries.map((q) => ({ ...q, series: d.series.find((x) => x.id === q.seriesId) })) }
-    if (c === 'history') return { records: [] }
+    if (c === 'history') return { records: d.historiqueSeries ?? [] }
+    if (c === 'episodefile') return Object.values(d.fichiersEpisodes ?? {}).filter((x) => x.seriesId === +url.searchParams.get('seriesId'))
+    const un = /^episode\/(\d+)$/.exec(c)
+    if (un) {
+      const e = d.fichiersEpisodes?.[un[1]]
+      return e && { id: +un[1], seriesId: e.seriesId, hasFile: true, episodeFile: e }
+    }
     if (c === 'rootfolder') return [{ path: join(media, 'series') + '\\' }]
     if (c === 'qualityprofile') return [{ id: 1, name: 'Any', formatItems: [], minFormatScore: 0, cutoffFormatScore: 0 }, { id: 4, name: 'HD-1080p', formatItems: [{ format: 3, name: 'x265', score: 10 }], minFormatScore: 0, cutoffFormatScore: 0 }]
     if (c === 'customformat') return [{ id: 3, name: 'x265' }]
@@ -200,7 +210,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (c === 'episode') {
       const id = +url.searchParams.get('seriesId')
       if (id === 77 && !d.episodesCharges) return (d.episodesCharges = true) && []
-      return [1, 2].flatMap((sn) => [1, 2, 3].map((n) => ({ id: sn * 100 + n, seasonNumber: sn, episodeNumber: n, title: `Épisode ${n}`, airDateUtc: sn === 2 && n === 3 ? '2099-01-01T00:00:00Z' : '2020-01-01T00:00:00Z', hasFile: sn === 1, monitored: !(sn === 2 && n === 1) })))
+      return [1, 2].flatMap((sn) => [1, 2, 3].map((n) => ({ id: sn * 100 + n, seasonNumber: sn, episodeNumber: n, title: `Épisode ${n}`, airDateUtc: sn === 2 && n === 3 ? '2099-01-01T00:00:00Z' : '2020-01-01T00:00:00Z', hasFile: sn === 1 || Boolean(d.fichiersEpisodes?.[sn * 100 + n]), episodeFileId: sn * 100 + n, monitored: !(sn === 2 && n === 1) })))
     }
     if (c === 'release') return [
       { guid: 'g-pack', indexerId: 3, title: 'Severance.S01.1080p.WEB-DL', quality: { quality: { name: 'WEBDL-1080p', resolution: 1080 } }, size: 9 * Go, seasonNumber: 1, fullSeason: true, languages: [{ name: 'English' }], indexer: 'Libre (Prowlarr)', protocol: 'torrent', seeders: 20, rejected: false },
@@ -257,18 +267,85 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   const pareFeu = { ouverte: false, async regleOuverte() { return this.ouverte }, async ouvrir() { this.ouverte = true }, async profils() { return [{ ip: '192.168.1.20', public: false }] } }
   const portTelephone = await new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)) }) })
   const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, annonce, portCourt, reseau: pareFeu, ecoute: '127.0.0.1' })
-  const application = creerApplication(config, qb, programmes?.systeme, acces)
+  const enConteneur = docker && commeDocker({ d, config, media, docker, sources: { radarr: adresse(radarr), sonarr: adresse(sonarr) }, cle })
+  const application = creerApplication(config, qb, programmes?.systeme, acces, enConteneur?.imports)
   await acces.demarrer(application)
   const compte = reglages && creerCompte({ donnees: join(media, 'compte'), cout: 1024, ...reglages })
   const seance = creerServeur(application, compte ? { compte } : { sansCompte: true })
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
   const internet = domaine && creerServeur(application, { compte, domaine })
   if (internet) await new Promise((ok) => internet.listen(0, '127.0.0.1', ok))
-  return { d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  return { ...enConteneur, d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+}
+
+/**
+ * La démonstration d'un conteneur : les fichiers existent, Séance suit les imports et « lance » les sous-titres.
+ * arriverFilm et arriverEpisode font ce que feraient Radarr et Sonarr en rangeant un téléchargement.
+ */
+function commeDocker({ d, config, media, docker, sources, cle }) {
+  config.docker = { jellyfin: Boolean(docker.jellyfin), pages: {} }
+  const journal = join(config.outils, 'sous-titres.jsonl')
+  const video = (...chemin) => {
+    const f = join(media, ...chemin)
+    mkdirSync(dirname(f), { recursive: true })
+    writeFileSync(f, `video ${chemin.at(-1)}`)
+    return f
+  }
+  const ancien = new Date(Date.now() - 30 * 86400_000).toISOString()
+  for (const film of d.films.filter((x) => x.movieFile)) {
+    film.movieFile.path = video('films', film.movieFile.relativePath)
+    film.movieFile.dateAdded = ancien
+  }
+  d.fichiersEpisodes = Object.fromEntries([101, 102, 103].map((id) => [id, { id, seriesId: 2, path: video('series', `e${id}.mkv`), dateAdded: ancien }]))
+  d.historiqueSeries = []
+  let import_ = 0
+  const depuis = (age) => new Date(Date.now() - age).toISOString()
+
+  function arriverFilm(id, { age = 0 } = {}) {
+    const film = d.films.find((x) => x.id === id)
+    const path = video('films', `${film.title}.mkv`)
+    Object.assign(film, { hasFile: true, movieFile: { path, relativePath: `${film.title}.mkv`, size: 1e9, quality: { quality: { name: 'Bluray-1080p' } }, mediaInfo: { subtitles: '' }, dateAdded: depuis(age) } })
+    d.historique.push({ id: ++import_, movieId: id, date: new Date().toISOString(), data: { importedPath: path } })
+    return path
+  }
+  function arriverEpisode(serieId, saison, numero, { age = 0 } = {}) {
+    const id = saison * 100 + numero
+    const path = video('series', `e${id}.mkv`)
+    d.fichiersEpisodes[id] = { id, seriesId: serieId, path, dateAdded: depuis(age) }
+    d.historiqueSeries.push({ id: ++import_, seriesId: serieId, episodeId: id, date: new Date().toISOString(), data: { importedPath: path } })
+    return path
+  }
+
+  // Le script des sous-titres, sans rien chercher : il écrit dans le journal comme le vrai.
+  const script = { duree: 0 }
+  const lancer = async (fichier, id, app) => {
+    const ligne = (etat) => appendFileSync(journal, `${JSON.stringify({ date: new Date().toISOString(), [app === 'radarr' ? 'filmId' : 'serieId']: id, fichier, etat })}\n`)
+    ligne('debut')
+    await new Promise((ok) => setTimeout(ok, script.duree))
+    ligne('merged')
+  }
+  const imports = creerImports({
+    donnees: join(media, 'imports'),
+    sources: { radarr: creerArr('Radarr', `${sources.radarr}/api/v3`, cle), sonarr: creerArr('Sonarr', `${sources.sonarr}/api/v3`, cle) },
+    lancer,
+    journaliser: () => {}
+  })
+  return { imports, script, arriverFilm, arriverEpisode }
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const s = await demarrer({ port: Number(process.env.PORT) || 7901 })
+  // DOCKER=1 : comme en conteneur sans Jellyfin (JELLYFIN=1 pour l'avoir). « Relancer la recherche » fait alors arriver le fichier.
+  const docker = process.env.DOCKER === '1' ? { jellyfin: process.env.JELLYFIN === '1' } : null
+  const s = await demarrer({ port: Number(process.env.PORT) || 7901, docker })
+  if (docker) {
+    s.script.duree = 5000
+    s.imports.surveiller(3000)
+    const bientot = (faire) => setTimeout(faire, 4000)
+    s.d.surCommande = (c) => {
+      if (c.name === 'MoviesSearch') for (const id of c.movieIds) bientot(() => s.arriverFilm(id))
+      if (c.name === 'SeasonSearch') bientot(() => [1, 2].forEach((n) => s.arriverEpisode(c.seriesId, c.seasonNumber, n)))
+    }
+  }
   writeFileSync(s.application.journal, `${JSON.stringify({ date: new Date().toISOString(), filmId: 1, etat: 'merged', source: 'OpenSubtitles', synchro: 0.86 })}\n${JSON.stringify({ date: new Date().toISOString(), filmId: 2, etat: 'not-found' })}\n`)
   console.log(`Démonstration : ${s.base} (mot de passe qBittorrent : bon ; accès téléphone, à activer : ${s.telephone})`)
 }

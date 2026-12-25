@@ -1,0 +1,18 @@
+# Séance sur un serveur qui a déjà nginx : il prend la place de Caddy (pas avec docker-compose.internet.yml, ils se
+# disputeraient les ports 80 et 443). Dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.nginx.yml
+#   SEANCE_DOMAINE=films.exemple.fr   un nom qui pointe déjà vers ce serveur
+#   SEANCE_PORT_RELAIS=7912           seulement si ce port est déjà pris
+# La configuration de nginx, et les commandes à lancer, sont dans docker/nginx.conf.
+services:
+  seance:
+    ports:
+      # La porte d'Internet : elle croit ce que le relais lui dit de l'adresse du visiteur. Sur 127.0.0.1 seulement,
+      # jamais ailleurs : seul le nginx de cette machine doit la joindre.
+      - "127.0.0.1:${SEANCE_PORT_RELAIS:-7912}:7912"
+    environment:
+      SEANCE_DOMAINE: ${SEANCE_DOMAINE:?Mets ton nom de domaine dans .env}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,29 @@
+# Jellyfin en plus, pour regarder les films et séries sur la télé ou le téléphone. installation/installer.sh le
+# règle tout seul ; à la main, dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.jellyfin.yml
+# Au premier accès, Jellyfin donne le compte administrateur au premier venu : crée le tien tout de suite, et ne
+# l'ouvre au réseau (JELLYFIN_ECOUTE=0.0.0.0) que chez toi. Sur un serveur loué, jamais : Docker passe outre le
+# pare-feu, entre par un tunnel SSH.
+services:
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    restart: unless-stopped
+    depends_on:
+      preparer:
+        condition: service_completed_successfully
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Paris}
+    ports:
+      - "${JELLYFIN_ECOUTE:-127.0.0.1}:${JELLYFIN_PORT:-8096}:8096"
+    volumes:
+      - ${CONFIG:-./config}/jellyfin:/config
+      # En lecture seule : Jellyfin ne supprime ni ne renomme rien. Bibliothèques à créer : /data/films et /data/series.
+      - ${MEDIA:-./media}/films:/data/films:ro
+      - ${MEDIA:-./media}/series:/data/series:ro
+
+  seance:
+    environment:
+      # Séance sait alors qu'on peut regarder les films sur le serveur.
+      SEANCE_JELLYFIN: "1"

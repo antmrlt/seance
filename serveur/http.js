@@ -136,7 +136,8 @@ export function creerServeur(application, { porte = null, compte = null, domaine
             if (r.cookies.length) res.setHeader('Set-Cookie', r.cookies)
             return json(200, r.corps)
           }
-          const session = compte.session(client)
+          // Ce que l'interface demande seule, même onglet caché : ça ne doit pas empêcher la session d'expirer.
+          const session = compte.session(client, req.method === 'GET' && route === 'livraisons')
           if (!session) return json(401, { erreur: 'Connecte-toi.', mode: 'compte' })
           if (domaine && RESERVE.test(route)) return json(403, { erreur: 'À faire sur le serveur.' })
           if (SENSIBLE.test(`${req.method} ${route}`)) compte.exigerVerifiee(session)

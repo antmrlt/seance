@@ -1,3 +1,6 @@
 # Windows lit ces fichiers : fins de ligne CRLF (cmd perd ses étiquettes sinon).
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+
+# Linux lit ce script : fins de ligne LF, même depuis un dépôt cloné sous Windows.
+*.sh text eol=lf

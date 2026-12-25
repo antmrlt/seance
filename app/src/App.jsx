@@ -9,6 +9,7 @@ import { Entree } from './composants/Entree.jsx'
 import { Fiche } from './composants/Fiche.jsx'
 import { FicheSerie } from './composants/FicheSerie.jsx'
 import { Message } from './composants/Message.jsx'
+import { useEnregistrement } from './enregistrement.js'
 import { memoriserPrets } from './modele.js'
 import { api, definirConfirmeur } from './outils.js'
 import { Arrivees } from './pages/Arrivees.jsx'
@@ -105,6 +106,7 @@ export function App() {
   }, [])
 
   const dire = useCallback((texte, erreur = false) => setMessage({ texte, erreur, n: Date.now() }), [])
+  useEnregistrement(connecte ? etat : null, dire)
   const confirmer = useCallback((titre, texte, bouton) => new Promise((ok) => setDemande({ titre, texte, bouton, ok })), [])
 
   /** Lance une action : erreur affichée, état relu ensuite. Renvoie false si l'action a échoué ou a été abandonnée. */

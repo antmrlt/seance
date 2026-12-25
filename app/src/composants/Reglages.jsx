@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
+import { actif, choisir } from '../livraisons.js'
 import { accord, api, debit, taille } from '../outils.js'
 import { ConnexionQb } from './ConnexionQb.jsx'
 import { Langues } from './Langues.jsx'
@@ -39,6 +40,29 @@ function resumeServices(s, docker) {
   if (docker) return 'Gérés par Docker.'
   if (s.misesAJour) return accord(s.misesAJour, 'mise à jour disponible', 'mises à jour disponibles') + '.'
   return 'Tout est installé, à jour et lancé.'
+}
+
+/** Docker seulement : propre à cet appareil, comme la qualité préférée. */
+function SurCetAppareil() {
+  const { etat } = useSeance()
+  const [oui, setOui] = useState(() => actif(etat))
+  return (
+    <label className="interrupteur">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={oui}
+        onChange={(e) => {
+          choisir(e.target.checked)
+          setOui(e.target.checked)
+        }}
+      />
+      <span>
+        Enregistrer sur cet appareil dès que c’est prêt
+        <small>Ce que tu demandes depuis ce navigateur, sous-titres compris.</small>
+      </span>
+    </label>
+  )
 }
 
 /** Les noms des fichiers : titre et année, et en français si on veut. Radarr renomme tout ce qui existe déjà. */
@@ -121,6 +145,12 @@ export function Reglages() {
             </button>
           )}
         </section>
+        {etat.docker && (
+          <section>
+            <h2 className="sur-titre">Sur cet appareil</h2>
+            <SurCetAppareil />
+          </section>
+        )}
         <section>
           <h2 className="sur-titre">Noms des fichiers</h2>
           <Noms />

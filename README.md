@@ -33,8 +33,10 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Changement de version d'un film ou d'une saison.
 - Ajout de sources avec les filtres de Prowlarr.
 - Compte protégé par un mot de passe et un code à usage unique, ou par une clé d'accès (empreinte, visage).
-- Hébergement sur un serveur Linux, ouvert à Internet en HTTPS.
+- Installation sous Linux par un script, avec Jellyfin en option.
+- Hébergement sur un serveur Linux, ouvert à Internet en HTTPS avec Caddy ou avec ton nginx.
 - Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
+- Avec Docker et sans Jellyfin, ce que tu demandes s'enregistre sur ton ordinateur dès que c'est prêt.
 - Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
 - Installation et mises à jour des programmes depuis la page **Services**.
 - Notifications Windows, limite de vitesse, espace disque et ménage des téléchargements terminés.
@@ -67,13 +69,23 @@ Windows demande une autorisation pour qBittorrent, qui s'installe dans Program F
 
 Tout tourne en conteneurs : Séance (avec ffmpeg), qBittorrent, Prowlarr, Radarr et Sonarr. Il faut Docker 28 ou plus récent avec `docker compose`, sur un processeur x86-64 ou ARM 64 bits.
 
+Sous Linux, un script pose quelques questions (Jellyfin, dossier des médias, nom de domaine, VPN), écrit `.env` et démarre la pile :
+
 ```bash
 git clone https://github.com/antmrlt/seance.git && cd seance
+bash installation/installer.sh
+```
+
+Le relancer permet de changer de réponse : il garde les autres réglages de `.env`, et retire le conteneur devenu inutile (Jellyfin, Caddy) sans toucher aux films. `bash installation/installer.sh --aide` liste les options pour répondre sans questions.
+
+Sur Mac, ou pour tout régler à la main, remplace le script par :
+
+```bash
 cp .env.example .env      # PUID et PGID : ce que répondent `id -u` et `id -g`
 docker compose up -d
 ```
 
-Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement. Pour créer ton compte, il faut le code d'installation, que donne `docker compose exec seance node serveur/compte/secours.js`.
+Le premier démarrage construit l'image et télécharge les autres, ce qui prend quelques minutes. Ouvre ensuite `http://127.0.0.1:7900` : les programmes sont reliés automatiquement. Pour créer ton compte, il faut le code d'installation, que le script affiche et que donne aussi `docker compose exec seance node serveur/compte/secours.js`.
 
 | Variable de `.env` | Rôle | Par défaut |
 |---|---|---|
@@ -81,14 +93,23 @@ Le premier démarrage construit l'image et télécharge les autres, ce qui prend
 | `MEDIA` | Films, séries et téléchargements (sur un seul disque, pour les liens) | `./media` |
 | `CONFIG` | Réglages des programmes | `./config` |
 | `SEANCE_PORT`, `QBITTORRENT_PORT`, `PROWLARR_PORT`, `RADARR_PORT`, `SONARR_PORT` | Ports publiés sur `127.0.0.1` | `7900`, `8090`, `9696`, `7878`, `8989` |
+| `JELLYFIN_PORT`, `JELLYFIN_ECOUTE` | Port de Jellyfin, et adresse où il écoute (`0.0.0.0` pour le réseau local) | `8096`, `127.0.0.1` |
 
 Mettre à jour : `git pull`, `docker compose pull`, puis `docker compose up -d --build`. Arrêter : `docker compose down` (fichiers et réglages restent).
 
 En Docker, c'est Docker qui installe et relance les programmes : les boutons correspondants n'existent pas, ni « Ouvrir le dossier » ni les notifications Windows.
 
+#### Jellyfin (facultatif)
+
+[Jellyfin](https://jellyfin.org) sert à regarder les films et les séries depuis la machine qui les télécharge, sur une télé ou un téléphone. Le script propose de l'installer ; à la main, ajoute `docker-compose.jellyfin.yml` à `COMPOSE_FILE`.
+
+À la première visite, crée tout de suite le compte administrateur : Jellyfin le donne au premier venu. Ce compte est distinct de celui de Séance. Ajoute ensuite deux bibliothèques, `/data/films` et `/data/series`, montées en lecture seule.
+
+Jellyfin n'écoute que sur `127.0.0.1`. Sur un réseau local, le script propose de l'ouvrir aux autres appareils. Avec un nom de domaine, il reste fermé : passe par un tunnel SSH (`ssh -L 8096:127.0.0.1:8096 utilisateur@serveur`). Le script et les relais ne le publient pas sur Internet.
+
 ### Sur un serveur, ouvert à Internet
 
-Il faut un serveur Linux avec Docker, un nom de domaine qui pointe vers lui (enregistrement A, et AAAA s'il a une adresse IPv6), et ses ports 80 et 443 ouverts (TCP, plus UDP 443 pour HTTP/3). Après l'installation ci-dessus, ajoute dans `.env` :
+Il faut un serveur Linux avec Docker, un nom de domaine qui pointe vers lui (enregistrement A, et AAAA s'il a une adresse IPv6), et ses ports 80 et 443 ouverts (TCP, plus UDP 443 pour HTTP/3 avec Caddy). Donne ce nom au script d'installation, ou ajoute à la main dans `.env` :
 
 ```sh
 COMPOSE_FILE=docker-compose.yml:docker-compose.internet.yml
@@ -97,7 +118,11 @@ SEANCE_DOMAINE=films.exemple.fr
 
 Lance `docker compose up -d`, lis le code d'installation avec `docker compose exec seance node serveur/compte/secours.js`, puis ouvre `https://films.exemple.fr` et crée ton compte. Ajoute ensuite une clé d'accès sur ton téléphone, page **Compte**.
 
-[Caddy](https://caddyserver.com) obtient et renouvelle le certificat. Seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
+[Caddy](https://caddyserver.com) obtient et renouvelle le certificat.
+
+**Si nginx est déjà sur le serveur**, ou si les ports 80 et 443 sont pris, le script n'installe pas Caddy. Il écrit une configuration nginx dans `config/nginx/seance.conf` et affiche les commandes à lancer (copie, vérification, puis `certbot` pour le certificat) : il ne modifie pas le système lui-même. À la main, les étapes sont en tête de [`docker/nginx.conf`](docker/nginx.conf), avec `docker-compose.nginx.yml` à la place de `docker-compose.internet.yml`.
+
+Avec l'un ou l'autre, seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
 
 Avec le VPN en plus : `COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml:docker-compose.internet.yml`. Vérifie que ton hébergeur accepte le torrent : beaucoup l'interdisent ou suspendent le serveur à la première plainte.
 
@@ -180,13 +205,23 @@ Séance annonce elle-même ce nom sur le réseau (mDNS) : rien à régler sur la
 
 « Télécharger ici » (sur la fiche d'un film) et « Télécharger » (à côté d'un épisode) enregistrent la vidéo sur l'appareil. Sur un PC, clic droit puis « Enregistrer le lien sous… » pour choisir le dossier.
 
+### Enregistrement automatique (Docker sans Jellyfin)
+
+Sans Jellyfin, un film ou un épisode demandé depuis un ordinateur s'y enregistre tout seul dès qu'il est prêt, sous-titres compris. Il faut un onglet Séance ouvert ; s'il était fermé, l'envoi part à la réouverture. Seul le navigateur qui a fait la demande le reçoit, et les films déjà dans la bibliothèque ne partent pas. Les fichiers restent sur le serveur.
+
+Dans les réglages, « Enregistrer sur cet appareil dès que c'est prêt » se règle appareil par appareil. Il est éteint par défaut sur un téléphone ou une tablette, et quand Jellyfin est installé.
+
+Au deuxième fichier, le navigateur peut demander d'autoriser les téléchargements multiples. Un envoi bloqué ou interrompu n'est pas relancé : utilise alors « Télécharger ici ». Dans un onglet en arrière-plan, les envois s'arrêtent quand la session expire (2 heures, ou 7 jours avec « Rester connecté »).
+
 ### VPN (Proton)
 
 qBittorrent ne télécharge qu'à travers le VPN, et plus du tout s'il se coupe. Il faut un abonnement Proton payant : [l'offre gratuite bloque le torrent](https://protonvpn.com/support/p2p-vpn-redirection).
 
 **Sur Windows**, installe l'application Proton VPN et connecte-toi, puis page **Services**, bloc **VPN** : « Passer par Proton VPN ». Séance ne voit jamais ton compte Proton. qBittorrent garde le réglage, même Séance fermée. Le même bloc accepte la carte réseau d'un autre VPN. Seul qBittorrent est attaché au VPN : pour les recherches et le reste du PC, c'est l'application Proton qui décide.
 
-**Avec Docker**, un conteneur [gluetun](https://github.com/qdm12/gluetun) se place devant qBittorrent. Sur account.proton.me, crée une configuration WireGuard, puis mets dans `.env` sa valeur `PrivateKey` :
+**Avec Docker**, un conteneur [gluetun](https://github.com/qdm12/gluetun) se place devant qBittorrent. Sur [account.protonvpn.com](https://account.protonvpn.com), ouvre **Téléchargements** puis **Configuration WireGuard**, crée une configuration et télécharge-la. Le script d'installation demande alors sa ligne `PrivateKey` (saisie invisible), ou le chemin du fichier `.conf` ; `bash installation/installer.sh --vpn-fichier proton.conf` répond sans question, et `--sans-vpn` retire le VPN.
+
+Sans le script, mets la valeur `PrivateKey` dans `.env` :
 
 ```sh
 COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
@@ -263,6 +298,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Les clés API ne quittent pas le serveur. Sur Windows, les identifiants sont chiffrés pour ton compte ; en Docker, ils sont dans un fichier non chiffré, lisible par le seul utilisateur de Séance.
 - L'accès réseau, coupé par défaut, ouvre les ports 80 et 7911 (Docker : 7911 seul), limités au réseau local et protégés par un code, avec un nombre d'essais limité. Les identifiants, ce réglage et le VPN restent réservés au PC.
 - L'accès réseau est en HTTP, sans chiffrement, et son code remplace le compte : ne l'active que sur un réseau de confiance. Il n'existe pas quand Séance est ouverte à Internet (`SEANCE_DOMAINE`).
+- Jellyfin, s'il est installé, a son propre compte, que celui de Séance ne protège pas. Il n'écoute que sur `127.0.0.1`, sauf si tu l'ouvres à ton réseau.
 
 ## Dépannage
 
@@ -272,6 +308,8 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 | « Accès refusé » avec Docker | `docker compose logs seance` donne l'adresse à ajouter dans `SEANCE_SOURCES` |
 | Pas de certificat HTTPS | Le nom doit pointer vers le serveur et les ports 80 et 443 être ouverts : `docker compose logs relais` dit ce qui bloque |
 | « Trop d'essais » | Attends un quart d'heure, ou utilise une clé d'accès |
+| « Accès refusé » derrière nginx | Attendu en HTTP : lance `certbot` pour passer en HTTPS |
+| Un film prêt ne s'enregistre pas tout seul | Onglet Séance ouvert, réglage « Enregistrer sur cet appareil » allumé, téléchargements multiples autorisés. Sinon « Télécharger ici » |
 | Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
 | Un programme ne démarre pas | Page **Services**, puis les journaux `seance.log` et `services.log` |
 
@@ -283,6 +321,8 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Le VPN n'a pas été essayé avec un compte Proton réel. Sous Windows, la liaison est testée avec un faux qBittorrent ; sous Docker, la coupure est vérifiée avec un serveur VPN injoignable.
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
+- Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
+- L'enregistrement automatique a été essayé dans Edge sur des données de démonstration, pas avec de vrais téléchargements de Radarr et Sonarr, ni dans Firefox ou Safari.
 
 ## Désinstaller
 
@@ -307,8 +347,8 @@ npm run paquet     # dist/Seance-<version>.zip et .exe
 | `serveur/` | Le serveur local ; `systeme/` gère les programmes Windows, `docker/` la pile en conteneurs |
 | `interface/` | L'interface compilée |
 | `outils/` | Le script des sous-titres et la ligne de commande de SRT Merger |
-| `installation/`, `construire/` | Installeur Windows et fabrication du paquet |
-| `docker/` | Fichiers utilisés par l'image Docker |
+| `installation/`, `construire/` | Installeur Windows, script d'installation Linux et fabrication du paquet |
+| `docker/` | Fichiers utilisés par l'image Docker, configurations de Caddy et de nginx |
 | `test/` | Tests et faux services |
 
 ## Licence et crédits

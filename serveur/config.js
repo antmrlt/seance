@@ -97,6 +97,8 @@ export function lireConfig(env = process.env) {
       accesReseau: env.SEANCE_ACCES_RESEAU === '1',
       /** Le nom sur Internet, derrière le relais HTTPS (docker-compose.internet.yml). */
       domaine: domaine(env.SEANCE_DOMAINE),
+      /** Jellyfin fait partie de la pile (docker-compose.jellyfin.yml). Sans lui, l'appareil qui demande un film l'enregistre chez lui. */
+      jellyfin: env.SEANCE_JELLYFIN === '1',
       /** Les pages des programmes, telles que le navigateur les ouvre. */
       pages: { qbittorrent: env.SEANCE_OUVRIR_QBITTORRENT, prowlarr: env.SEANCE_OUVRIR_PROWLARR, radarr: env.SEANCE_OUVRIR_RADARR, sonarr: env.SEANCE_OUVRIR_SONARR }
     }

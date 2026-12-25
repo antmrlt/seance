@@ -287,13 +287,14 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
   }
   const vivante = (s) => horloge() < s.fin && horloge() - s.vu < (s.rester ? DUREES.longue : DUREES.courte).repos
 
-  function session(client) {
+  /** passif : une demande automatique, qui ne compte pas comme « se servir » de la session. */
+  function session(client, passif = false) {
     if (!client.jeton) return null
     const v = lire()
     const e = empreinte(client.jeton)
     const s = v?.sessions.find((x) => egal(x.empreinte, e))
     if (!s || !vivante(s)) return null
-    if (horloge() - s.vu > 5 * MINUTE) ecrire({ ...v, sessions: v.sessions.map((x) => (x === s ? { ...s, vu: horloge(), ip: client.ip } : x)) })
+    if (!passif && horloge() - s.vu > 5 * MINUTE) ecrire({ ...v, sessions: v.sessions.map((x) => (x === s ? { ...s, vu: horloge(), ip: client.ip } : x)) })
     return s
   }
   function ouvrirSession(client, { rester, mode }) {

@@ -1,4 +1,5 @@
 // Appels au serveur local et mise en forme des valeurs.
+import { noter } from './livraisons.js'
 
 /** Ouverte ailleurs que sur le PC (le téléphone) : ce qui n'agit que sur le PC est masqué. */
 export const DISTANT = !['127.0.0.1', 'localhost'].includes(globalThis.location?.hostname ?? 'localhost')
@@ -8,6 +9,7 @@ let confirmeur = null
 export const definirConfirmeur = (f) => (confirmeur = f)
 
 export async function api(methode, chemin, corps) {
+  const depart = Date.now()
   let r
   try {
     r = await fetch(`/api/${chemin}`, {
@@ -19,7 +21,15 @@ export async function api(methode, chemin, corps) {
     throw new Error(DISTANT ? 'Séance ne répond pas. Vérifie ta connexion.' : 'Séance ne tourne plus. Relance-la depuis son icône.')
   }
   const j = await r.json().catch(() => ({}))
-  if (r.ok) return j
+  if (r.ok) {
+    try {
+      // Ce qui est demandé d'ici sera enregistré ici.
+      noter(methode, chemin, corps, j, depart)
+    } catch {
+      // mémoire du navigateur pleine ou refusée : la demande, elle, est faite
+    }
+    return j
+  }
   if (j.confirmer && confirmeur) {
     if (await confirmeur()) return api(methode, chemin, corps)
     throw Object.assign(new Error('Annulé : rien n’a changé.'), { annule: true })

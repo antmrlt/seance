@@ -7,6 +7,7 @@ import { creerArr, Erreur } from './arr.js'
 import { affiche, apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
+import { creerLivraisons } from './livraisons.js'
 import { ecrireLangues, lireLangues } from './langues.js'
 import { creerVpn } from './vpn.js'
 import { creerSeries } from './series.js'
@@ -39,8 +40,8 @@ function memo(ms, lire) {
   return f
 }
 
-/** systeme : les programmes derrière Séance (serveur/systeme), facultatif dans les tests. */
-export function creerApplication(config, qb, systeme = null, acces = null) {
+/** systeme : les programmes derrière Séance (serveur/systeme), facultatif dans les tests. imports : les sous-titres en Docker. */
+export function creerApplication(config, qb, systeme = null, acces = null, imports = null) {
   const radarr = creerArr('Radarr', `${config.radarr}/api/v3`, config.configRadarr)
   const prowlarr = creerArr('Prowlarr', `${config.prowlarr}/api/v1`, config.configProwlarr)
   const sonarr = creerArr('Sonarr', `${config.sonarr}/api/v3`, config.configSonarr)
@@ -295,14 +296,24 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
       menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer },
       systeme: sys.status === 'fulfilled' ? sys.value : null,
       docker: Boolean(config.docker),
+      jellyfin: Boolean(config.docker?.jellyfin),
       vpn: vpn?.resume() ?? null
     }
   }
 
   const source = (i) => ({ id: i.id, nom: i.name, active: i.enable, acces: i.privacy, langue: i.language, description: i.description ?? '' })
 
+  /** Le chemin d'une vidéo du dossier des médias, ou null : rien d'autre ne sort de Séance. */
+  function videoAdmise(brut) {
+    const chemin = resolve(brut)
+    return chemin.toLowerCase().startsWith(resolve(config.media).toLowerCase() + sep) && /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i.test(chemin) ? chemin : null
+  }
+  // En Docker seulement : là, Séance sait quand les sous-titres d'un fichier sont finis.
+  const livraisons = config.docker && imports && creerLivraisons({ films, series: () => series.liste(), sonarr, imports, journal, admise: videoAdmise })
+
   const routes = {
     'GET etat': etat,
+    ...(livraisons && { 'GET livraisons': async (_, __, params) => livraisons(params) }),
 
     'GET recherche': async (_, __, params) => {
       const q = (params.get('q') ?? '').trim()
@@ -518,9 +529,8 @@ export function creerApplication(config, qb, systeme = null, acces = null) {
   /** La vidéo d'un film ou d'un épisode, pour la télécharger depuis un autre appareil. Jamais un chemin venu du navigateur. */
   async function fichier(type, id, episode) {
     const brut = type === 'films' ? (await filmDe(id)).movieFile.path : await series.fichier(id, episode)
-    const chemin = resolve(brut)
-    if (!chemin.toLowerCase().startsWith(resolve(config.media).toLowerCase() + sep) || !/\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i.test(chemin))
-      throw new Erreur('Ce fichier n’est pas une vidéo du dossier des médias.', 400)
+    const chemin = videoAdmise(brut)
+    if (!chemin) throw new Erreur('Ce fichier n’est pas une vidéo du dossier des médias.', 400)
     return chemin
   }
 

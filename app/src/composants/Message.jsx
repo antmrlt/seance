@@ -10,7 +10,8 @@ export function Message({ message }) {
     const m = ref.current
     if (m.matches(':popover-open')) m.hidePopover()
     m.showPopover()
-    const t = setTimeout(() => m.hidePopover(), message.erreur ? 9000 : 4000)
+    // Une phrase longue (un avertissement) a le temps d’être lue.
+    const t = setTimeout(() => m.hidePopover(), message.erreur || message.texte.length > 90 ? 9000 : 4000)
     return () => clearTimeout(t)
   }, [message])
   return (

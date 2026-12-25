@@ -50,13 +50,23 @@ export function creerImports({ donnees, sources, script, lancer = lancerScript(s
     return actuel && existsSync(actuel) ? actuel : null
   }
 
+  /** Les imports dont les sous-titres ne sont pas finis, du plus ancien au plus récent. */
+  async function aTraiter(app) {
+    const vus = lire()
+    // 3 = import terminé
+    const h = await sources[app]('GET', 'history?eventType=3&pageSize=200&sortKey=date&sortDirection=descending')
+    const faits = new Set(vus.faits[app] ?? [])
+    return h.records.filter((e) => Date.parse(e.date) > Date.parse(vus.depuis) && !faits.has(e.id)).reverse()
+  }
+
+  /** Les fichiers que le script va encore réécrire, peut-être : ils ne sont pas prêts à être envoyés. */
+  const enAttente = async (app) =>
+    (await aTraiter(app)).map((e) => ({ filmId: e.movieId, serieId: e.seriesId, episodeId: e.episodeId, chemin: e.data?.importedPath }))
+
   async function passeDe(app) {
     const api = sources[app]
     const vus = lire()
-    // 3 = import terminé
-    const h = await api('GET', 'history?eventType=3&pageSize=200&sortKey=date&sortDirection=descending')
-    const faits = new Set(vus.faits[app] ?? [])
-    const nouveaux = h.records.filter((e) => Date.parse(e.date) > Date.parse(vus.depuis) && !faits.has(e.id)).reverse()
+    const nouveaux = await aTraiter(app)
     for (const e of nouveaux) {
       const chemin = await cheminDe(app, api, e).catch(() => null)
       if (chemin) {
@@ -85,5 +95,5 @@ export function creerImports({ donnees, sources, script, lancer = lancerScript(s
     return () => clearInterval(m)
   }
 
-  return { passe, surveiller }
+  return { passe, surveiller, enAttente }
 }
