@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { Affiche, Halo } from '../composants/Affiche.jsx'
+import { Avis } from '../composants/Avis.jsx'
 import { ChoixSaisons } from '../composants/ChoixSaisons.jsx'
 import { Dialogue, useDernier } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
@@ -68,6 +69,7 @@ function FicheSuggestion({ s: actuelle, fermer, ajouter, versions, ajoute }) {
           <div className="fiche-corps">
             <h2 className="fiche-titre">{s.titre}</h2>
             <p className="fiche-sous-titre">{[s.annee, s.type === 'serie' ? `Saison ${s.saison}${s.listes.length ? ' en cours' : ''}` : dureeFilm(s.duree), s.note > 0 && `${s.note.toFixed(1).replace('.', ',')} / 10`].filter(Boolean).join(' · ')}</p>
+            <Avis film={s} />
             <p className={`fiche-dispo ${classeDispo(s.dispo)}`}>{s.dispo.etat === 'ok' ? `Disponible sur tes sources · ${texteDispo(s.dispo, s)}` : texteDispo(s.dispo, s)}</p>
             <p className="fiche-resume">{s.resume || 'Pas de résumé.'}</p>
             <dl className="fiche-infos">

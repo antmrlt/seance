@@ -412,6 +412,11 @@ a.bouton { text-decoration: none; }
 .fiche-corps { display: flex; flex-direction: column; min-width: 0; }
 .fiche-titre { font-size: 32px; line-height: 40px; padding-right: 40px; }
 .fiche-sous-titre { margin-top: 4px; color: var(--texte-2); }
+.avis { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 12px; font-size: 13px; line-height: 20px; }
+.avis-site { display: inline-flex; flex-wrap: wrap; gap: 0 10px; color: var(--texte-2); text-decoration: none; }
+.avis-site:hover .avis-nom { text-decoration: underline; }
+.avis-nom, .avis-echelle { color: var(--texte-3); }
+.avis-site strong { color: var(--texte); font-weight: 600; }
 .fiche-arrivee { display: grid; gap: 8px; margin-top: 20px; padding: 12px; border-radius: var(--rayon); background: rgb(11 11 12 / 0.6); }
 .fiche-resume { margin-top: 20px; color: var(--texte-2); max-width: 62ch; }
 .fiche-infos { display: grid; gap: 8px; margin-top: 20px; font-size: 13px; }

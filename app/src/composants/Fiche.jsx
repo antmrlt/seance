@@ -4,6 +4,7 @@ import { arrivees, texteEtat } from '../modele.js'
 import { NOMS_LANGUES } from './Langues.jsx'
 import { api, DISTANT, dureeFilm, genre, langue, pct, taille } from '../outils.js'
 import { Affiche, Halo } from './Affiche.jsx'
+import { Avis } from './Avis.jsx'
 import { ActionPrincipale } from './Carte.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
@@ -77,6 +78,7 @@ export function Fiche({ id, fermer }) {
             <div className="fiche-corps">
               <h2 className="fiche-titre">{f.titre}</h2>
               <p className="fiche-sous-titre">{[f.annee, dureeFilm(f.duree)].filter(Boolean).join(' · ')}</p>
+              <Avis film={f} />
               {arrivee && (
                 <div className="fiche-arrivee">
                   <p className={arrivee.bloque ? 'souci' : 'texte-second'}>{arrivee.texte}</p>

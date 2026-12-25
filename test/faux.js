@@ -111,6 +111,7 @@ export function donnees() {
     ],
     fichesSeries: [{ tvdbId: 334824, title: 'Dark', year: 2017, status: 'ended', genres: ['Drama', 'Science Fiction'], ratings: { value: 8.7, votes: 40000 }, seasons: [{ seasonNumber: 1 }, { seasonNumber: 3 }], ...posterTvdb }],
     appels: [],
+    avis: [],
     sid: 0
   }
 }
@@ -225,6 +226,16 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return id ? (d.series.find((x) => x.id === +id[1]) ?? (+id[1] === 77 ? serieF(77, 'Severance', 2022, [saison(1, true, 0, 9)]) : undefined)) : undefined
   }))
   const tvmaze = await ecouter((req, url) => [200, url.pathname.startsWith('/schedule') ? d.programme : []])
+  // Wikidata et AlloCiné. Seul Nosferatu (1002) a tout ; les autres titres n'y sont pas.
+  const avis = await ecouter((req, url) => {
+    d.avis.push(url.pathname)
+    if (d.avisEnPanne) return [503, 'Indisponible']
+    if (url.pathname === '/sparql') return [200, { results: { bindings: /P4947 "1002"|P4835/.test(url.searchParams.get('query')) ? [{ n: { value: '77' } }] : [] } }]
+    const item = (qui, note) => `<div class="rating-item"><span class="x rating-title"> ${qui} </span><span class="stareval-note">${note}</span></div>`
+    if (url.pathname.startsWith('/film/')) return [200, `${item('Presse', '4,1')}${item('Spectateurs', '4,5')}<span class="stareval-note">1,0</span>`]
+    if (url.pathname.startsWith('/series/')) return [200, item('Spectateurs', '4,7')]
+    return [200, 'Rien ici']
+  })
   const prowlarr = await ecouter(arr(async (m, c, url, corps) => {
     if (m === 'POST' && c === 'indexer' && corps.fields.some((x) => x.name === 'cle' && !x.value)) return Object.assign([], { statut: 400, corps: [{ errorMessage: 'Clé refusée.' }] })
     if (m === 'POST' && c === 'indexer/test' && d.essais[corps.name]) {
@@ -267,7 +278,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
+  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), avis: { allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)
@@ -284,7 +295,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
   const internet = domaine && creerServeur(application, { compte, domaine })
   if (internet) await new Promise((ok) => internet.listen(0, '127.0.0.1', ok))
-  return { ...enConteneur, d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  return { ...enConteneur, d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, avis, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
 }
 
 /**

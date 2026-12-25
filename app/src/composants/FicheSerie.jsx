@@ -4,6 +4,7 @@ import { arrivees, texteEtat } from '../modele.js'
 import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
 import { usePreferences } from '../preferences.jsx'
 import { Affiche, Halo } from './Affiche.jsx'
+import { Avis } from './Avis.jsx'
 import { ActionPrincipale } from './Carte.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
@@ -130,6 +131,7 @@ export function FicheSerie({ id, fermer }) {
             <div className="fiche-corps">
               <h2 className="fiche-titre">{f.titre}</h2>
               <p className="fiche-sous-titre">{[f.annee, nbSaisons(f.saisons.length), STATUTS[f.statut]].filter(Boolean).join(' · ')}</p>
+              <Avis film={f} />
               {arrivee && (
                 <div className="fiche-arrivee">
                   <p className={arrivee.bloque ? 'souci' : 'texte-second'}>

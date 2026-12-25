@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile, statfs } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
+import { creerAvis } from './avis.js'
 import { affiche, apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
@@ -344,6 +345,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   // En Docker seulement : là, Séance sait quand les sous-titres d'un fichier sont finis.
   const livraisons = config.docker && imports && creerLivraisons({ films, series: () => series.liste(), sonarr, imports, journal, admise: videoAdmise })
 
+  const avis = creerAvis({ dossier: config.donnees, ...config.avis })
+
   const titres = creerTitres({ radarr, journal, imports, admise: videoAdmise, apres: () => films.oublier() })
 
   const routes = {
@@ -433,6 +436,10 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       for (const m of [...l].sort((a, b) => rang(a) - rang(b))) if (m.status === 'released') planifier(`f:${m.tmdbId}`, controleFilm(m))
       return l.map((m) => suggestion(m, dispoDe(`f:${m.tmdbId}`)))
     },
+
+    /** Numéro TMDB pour un film, TheTVDB pour une série : la fiche peut être celle d'un titre pas encore ajouté. */
+    'GET avis/films/:id': ([id]) => avis('film', id),
+    'GET avis/series/:id': ([id]) => avis('serie', id),
 
     'GET reglages/langues': async () => langues(),
     'PUT reglages/langues': async (_, corps) => ecrireLangues(config.outils, corps),
