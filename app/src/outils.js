@@ -40,6 +40,8 @@ export async function api(methode, chemin, corps) {
 const nombre = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d })
 export const taille = (o) => (o >= 1024 ** 3 ? `${nombre(o / 1024 ** 3)} Go` : `${nombre(o / 1024 ** 2, 0)} Mo`)
 export const debit = (o) => (o >= 1024 ** 2 ? `${nombre(o / 1024 ** 2)} Mo/s` : `${nombre(o / 1024, 0)} Ko/s`)
+/** Une note sur 5 : « 4,4 ». */
+export const surCinq = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export const pct = (v) => `${Math.floor(v * 100)} %`
 export const accord = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 export const entier = (n) => nombre(n, 0)

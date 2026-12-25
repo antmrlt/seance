@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { Affiche, Halo } from '../composants/Affiche.jsx'
-import { Avis } from '../composants/Avis.jsx'
+import { Affiche } from '../composants/Affiche.jsx'
 import { ChoixSaisons } from '../composants/ChoixSaisons.jsx'
-import { Dialogue, useDernier } from '../composants/Dialogue.jsx'
+import { FicheDecouverte } from '../composants/FicheDecouverte.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Rangee } from '../composants/Rangee.jsx'
-import { Versions } from '../composants/Versions.jsx'
-import { api, dureeFilm, genre, langue, ligneInfos, taille } from '../outils.js'
+import { api, ligneInfos, surCinq, taille } from '../outils.js'
 import { Preferences, usePreferences } from '../preferences.jsx'
-import { cleDe, composer, definitions, fusionner, genresDe, majuscule, TRIS } from '../suggestions.js'
+import { aNoter, avecNotes, cleDe, composer, definitions, fusionner, genresDe, majuscule, noteDe, TRIS } from '../suggestions.js'
 
 /** Combien de titres la grille montre à la fois. */
 const PAS = 60
@@ -25,13 +23,19 @@ const classeDispo = (d) => (d.etat === 'ok' ? 'dispo' : d.etat === 'attente' ? '
 
 function CarteSuggestion({ s, ouvrir, ajouter, ajoute }) {
   const dispo = s.dispo.etat === 'ok'
+  const n = noteDe(s)
   return (
     <article className={`carte suggestion ${dispo ? 'disponible' : ['absent', 'inconnu'].includes(s.dispo.etat) ? 'indisponible' : ''}`}>
       <div className="carte-cadre">
         <button type="button" className="carte-affiche" onClick={() => ouvrir(s)} aria-label={`${s.titre}${s.type === 'serie' ? ', série' : ''}, ${texteDispo(s.dispo, s)}. Ouvrir la fiche`}>
           {s.type === 'serie' && <span className="type-serie" aria-hidden="true">Série</span>}
           <Affiche film={s} />
-          {s.note > 0 && <span className="note" aria-hidden="true">{s.note.toFixed(1).replace('.', ',')}</span>}
+          {n && (
+            <span className="note" aria-hidden="true">
+              {n.origine && <span className="note-origine">{n.origine} </span>}
+              {surCinq(n.note)}
+            </span>
+          )}
         </button>
         <div className="carte-panneau">
           <p className="carte-infos">{ligneInfos({ ...s, saisons: null }) || '\u00a0'}</p>
@@ -50,62 +54,6 @@ function CarteSuggestion({ s, ouvrir, ajouter, ajoute }) {
         <p className={`etat ${classeDispo(s.dispo)}`}>{ajoute ? (s.type === 'serie' ? 'Ajoutée' : 'Ajouté') : texteDispo(s.dispo, s)}</p>
       </div>
     </article>
-  )
-}
-
-function FicheSuggestion({ s: actuelle, fermer, ajouter, versions, ajoute }) {
-  const s = useDernier(actuelle)
-  return (
-    <Dialogue ouvert={Boolean(actuelle)} fermer={fermer} titre={s?.titre ?? ''} classe="dialogue-fiche" sansTitre>
-      {s && (
-        <div className="fiche">
-          <Halo film={s} classe="halo-fiche" />
-          <button type="button" className="bouton-icone fiche-fermer" aria-label="Fermer" onClick={fermer}>
-            <Icone nom="effacer" />
-          </button>
-          <div className="fiche-affiche">
-            <Affiche film={s} />
-          </div>
-          <div className="fiche-corps">
-            <h2 className="fiche-titre">{s.titre}</h2>
-            <p className="fiche-sous-titre">{[s.annee, s.type === 'serie' ? `Saison ${s.saison}${s.listes.length ? ' en cours' : ''}` : dureeFilm(s.duree), s.note > 0 && `${s.note.toFixed(1).replace('.', ',')} / 10`].filter(Boolean).join(' · ')}</p>
-            <Avis film={s} />
-            <p className={`fiche-dispo ${classeDispo(s.dispo)}`}>{s.dispo.etat === 'ok' ? `Disponible sur tes sources · ${texteDispo(s.dispo, s)}` : texteDispo(s.dispo, s)}</p>
-            <p className="fiche-resume">{s.resume || 'Pas de résumé.'}</p>
-            <dl className="fiche-infos">
-              {s.genres.length > 0 && (
-                <div>
-                  <dt>Genre</dt>
-                  <dd>{s.genres.map(genre).join(', ')}</dd>
-                </div>
-              )}
-              {s.langue && (
-                <div>
-                  <dt>Langue originale</dt>
-                  <dd>{langue(s.langue)}</dd>
-                </div>
-              )}
-            </dl>
-            <div className="boutons">
-              {ajoute ? (
-                <span className="etat route"><Icone nom="coche" taille={16} /> {s.type === 'serie' ? 'Ajoutée' : 'Ajouté'}</span>
-              ) : (
-                <>
-                  <button type="button" className="bouton ambre" onClick={() => ajouter(s)} disabled={!s.sorti}>
-                    <Icone nom="plus" taille={16} />
-                    Ajouter
-                  </button>
-                  <button type="button" className="bouton discret" onClick={() => versions(s)} disabled={!s.sorti}>
-                    <Icone nom="liste" taille={16} />
-                    Voir les versions
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </Dialogue>
   )
 }
 
@@ -161,6 +109,37 @@ function useSources() {
   return etat
 }
 
+/** Les notes d'AlloCiné des cartes. Séance les prépare en arrière-plan : on redemande tant qu'il en manque. */
+function useNotes(titres) {
+  const [notes, setNotes] = useState({})
+  const voulus = useMemo(() => aNoter(titres), [titres])
+  const derniers = useRef(voulus)
+  derniers.current = voulus
+  const pret = voulus.length > 0
+  const nombre = voulus.length
+  useEffect(() => {
+    if (!pret) return
+    let fini = false
+    let minuteur
+    const lire = async () => {
+      try {
+        const r = await api('POST', 'avis/notes', { titres: derniers.current })
+        if (fini) return
+        setNotes(r.notes)
+        if (r.reste) minuteur = setTimeout(lire, 15000)
+      } catch {
+        // sans elles, les cartes gardent la note des listes
+      }
+    }
+    minuteur = setTimeout(lire, 500)
+    return () => {
+      fini = true
+      clearTimeout(minuteur)
+    }
+  }, [pret, nombre])
+  return notes
+}
+
 function texteAvancement(a) {
   if (a.fait < a.total) return `Exploration de tes sources : ${a.fait} sur ${a.total}`
   return a.reste ? `Reconnaissance des titres : encore ${a.reste}` : 'Exploration de tes sources…'
@@ -178,7 +157,6 @@ export function Decouvrir() {
   const { liste, erreur, enCours } = useListes()
   const sources = useSources()
   const [ouverte, setOuverte] = useState(null)
-  const [cible, setCible] = useState(null)
   const [saisons, setSaisons] = useState(null)
   const [ajoutes, setAjoutes] = useState(() => new Set())
   const [type, setType] = useState('')
@@ -198,7 +176,9 @@ export function Decouvrir() {
 
   const verifies = liste?.filter((s) => s.sorti && s.dispo.etat !== 'attente').length ?? 0
   const aVerifier = liste?.filter((s) => s.sorti).length ?? 0
-  const tout = useMemo(() => fusionner(liste ?? [], sources.titres), [liste, sources.titres])
+  const reunis = useMemo(() => fusionner(liste ?? [], sources.titres), [liste, sources.titres])
+  const notes = useNotes(reunis)
+  const tout = useMemo(() => avecNotes(reunis, notes), [reunis, notes])
   // Seulement ce que tes sources ont vraiment, et en VF si c'est ce que tu veux.
   const disponibles = useMemo(() => tout.filter((s) => s.dispo.etat === 'ok' && (prefs.langue !== 'vf' || s.dispo.francais)), [tout, prefs.langue])
   const duType = useMemo(() => disponibles.filter((s) => !type || (s.type ?? 'film') === type), [disponibles, type])
@@ -330,24 +310,14 @@ export function Decouvrir() {
         </div>
       )}
 
-      <FicheSuggestion
+      <FicheDecouverte
         s={ouverte}
         fermer={() => setOuverte(null)}
-        ajouter={(s) => (s.type === 'serie' && setOuverte(null), ajouter(s))}
-        ajoute={ouverte && ajoutes.has(cleDe(ouverte))}
-        versions={(s) => {
-          setOuverte(null)
-          if (s.type === 'serie') setCible({ type: 'serie', tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison: s.saison, saisons: Array.from({ length: s.saison }, (_, i) => i + 1) })
-          else setCible({ tmdbId: s.tmdbId, titre: s.titre, annee: s.annee })
-        }}
-      />
-      <Versions
-        cible={cible}
         prefs={prefs}
-        fermer={(choisi) => {
-          if (choisi) setAjoutes((x) => new Set(x).add(cible.type === 'serie' ? `s${cible.tvdbId}` : `f${cible.tmdbId}`))
-          setCible(null)
-        }}
+        ajouter={ajouter}
+        ajoute={Boolean(ouverte && ajoutes.has(cleDe(ouverte)))}
+        marquer={(s) => setAjoutes((x) => new Set(x).add(cleDe(s)))}
+        bloque={ouverte?.sorti === false}
       />
       <ChoixSaisons
         cible={saisons}

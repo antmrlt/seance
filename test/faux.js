@@ -226,15 +226,29 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return id ? (d.series.find((x) => x.id === +id[1]) ?? (+id[1] === 77 ? serieF(77, 'Severance', 2022, [saison(1, true, 0, 9)]) : undefined)) : undefined
   }))
   const tvmaze = await ecouter((req, url) => [200, url.pathname.startsWith('/schedule') ? d.programme : []])
-  // Wikidata et AlloCiné. Seul Nosferatu (1002) a tout ; les autres titres n'y sont pas.
+  // Wikidata et AlloCiné. Seuls les films 1002 et 1003 y sont ; les autres titres n'y sont pas.
   const avis = await ecouter((req, url) => {
     d.avis.push(url.pathname)
     if (d.avisEnPanne) return [503, 'Indisponible']
-    if (url.pathname === '/sparql') return [200, { results: { bindings: /P4947 "1002"|P4835/.test(url.searchParams.get('query')) ? [{ n: { value: '77' } }] : [] } }]
-    const item = (qui, note) => `<div class="rating-item"><span class="x rating-title"> ${qui} </span><span class="stareval-note">${note}</span></div>`
+    if (url.pathname === '/sparql') {
+      const q = url.searchParams.get('query')
+      const ids = [...q.matchAll(/"(\d+)"/g)].map((m) => m[1]).filter((i) => q.includes('P4835') || ['1002', '1003'].includes(i))
+      return [200, { results: { bindings: ids.map((i) => ({ i: { value: i }, n: { value: '77' } })) } }]
+    }
+    const item = (qui, note) => `<div class="rating-item"><span class="x rating-title"> ${qui} </span><span class="stareval-note">${note}</span><span class="stareval-review light"> 1200 notes, 7 critiques</span></div>`
     if (url.pathname.startsWith('/film/')) return [200, `${item('Presse', '4,1')}${item('Spectateurs', '4,5')}<span class="stareval-note">1,0</span>`]
     if (url.pathname.startsWith('/series/')) return [200, item('Spectateurs', '4,7')]
     return [200, 'Rien ici']
+  })
+  // Le service de fiches de Radarr et celui de Sonarr.
+  const details = await ecouter((req, url) => {
+    const photo = (n) => `https://image.tmdb.org/t/p/h632/${n}.jpg`
+    if (d.detailsEnPanne) return [500, 'Panne']
+    if (url.pathname.startsWith('/series/')) return [200, { images: [{ coverType: 'Fanart', url: 'https://artworks.thetvdb.com/banners/fond.jpg' }], actors: [{ name: 'Adam Scott', character: 'Mark', image: 'https://ailleurs.test/x.jpg' }] }]
+    return [200, {
+      Images: [{ CoverType: 'Fanart', Url: 'https://image.tmdb.org/t/p/original/24Ov8wnusgnzXwjV1eDm0Lzo5da.jpg' }], YoutubeTrailerId: 'U2Qp5pL3ovA', Translations: [{ Language: 'fr-FR', Overview: 'Un comte s’installe à Wisborg, et la ville change.' }],
+      Credits: { Crew: [{ Job: 'Director', Name: 'F. W. Murnau' }, { Job: 'Producer', Name: 'Un autre' }], Cast: Array.from({ length: 20 }, (_, i) => ({ Name: `Acteur ${i + 1}`, Character: `Rôle ${i + 1}`, Images: i ? [] : [{ CoverType: 'Headshot', Url: photo('a') }] })) }
+    }]
   })
   const prowlarr = await ecouter(arr(async (m, c, url, corps) => {
     if (m === 'POST' && c === 'indexer' && corps.fields.some((x) => x.name === 'cle' && !x.value)) return Object.assign([], { statut: 400, corps: [{ errorMessage: 'Clé refusée.' }] })
@@ -278,7 +292,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), avis: { allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
+  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)
@@ -295,7 +309,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
   const internet = domaine && creerServeur(application, { compte, domaine })
   if (internet) await new Promise((ok) => internet.listen(0, '127.0.0.1', ok))
-  return { ...enConteneur, d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, avis, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
+  return { ...enConteneur, d, config, application, programmes, pareFeu, qbittorrent: adresse(qbittorrent), telephone: `http://127.0.0.1:${portTelephone}`, base: adresse(seance), compte, internet: internet && adresse(internet), fermer: () => acces.fermer() || [seance, ...(internet ? [internet] : []), radarr, sonarr, prowlarr, tvmaze, avis, details, qbittorrent].forEach((s) => { s.closeAllConnections(); s.close() }) }
 }
 
 /**

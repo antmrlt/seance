@@ -309,6 +309,8 @@ select { padding-right: 8px; }
 .filtre-texte input { width: 220px; padding-left: 36px; }
 .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--carte), 1fr)); gap: 32px 16px; }
 .resultat { display: flex; flex-direction: column; min-width: 0; }
+.resultat-affiche { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.resultat-affiche:hover .affiche { filter: none; }
 .resultat-affiche .affiche { filter: brightness(0.9); }
 .resultat.pret .resultat-affiche .affiche { filter: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 32px rgb(255 255 255 / 0.06); }
 .resultat h3 { margin-top: 8px; font: 500 14px/20px 'Inter Variable', system-ui, sans-serif; letter-spacing: 0; }
@@ -402,27 +404,94 @@ a.bouton { text-decoration: none; }
 .versions-pied { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--trait); font-size: 13px; }
 
 
-/* La fiche : l'affiche du film diffuse sa lumière derrière tout le reste. */
-.dialogue-fiche { width: min(920px, calc(100vw - 32px)); background: rgb(11 11 12 / 0.62); overflow: hidden; }
-.dialogue-fiche .dialogue-corps { display: block; padding: 0; overflow: visible; }
-.fiche { position: relative; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; padding: 40px; isolation: isolate; }
-.halo-fiche { inset: -20% auto auto -20%; width: 70%; height: 120%; z-index: -1; filter: blur(80px) saturate(1.5); opacity: 0.45; }
-.fiche-fermer { position: absolute; top: 12px; right: 12px; }
-.fiche-affiche .affiche { box-shadow: 0 24px 64px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.1); }
-.fiche-corps { display: flex; flex-direction: column; min-width: 0; }
-.fiche-titre { font-size: 32px; line-height: 40px; padding-right: 40px; }
-.fiche-sous-titre { margin-top: 4px; color: var(--texte-2); }
-.avis { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 12px; font-size: 13px; line-height: 20px; }
-.avis-site { display: inline-flex; flex-wrap: wrap; gap: 0 10px; color: var(--texte-2); text-decoration: none; }
-.avis-site:hover .avis-nom { text-decoration: underline; }
-.avis-nom, .avis-echelle { color: var(--texte-3); }
-.avis-site strong { color: var(--texte); font-weight: 600; }
+.note-origine { color: var(--texte-2); font-weight: 400; }
 .fiche-arrivee { display: grid; gap: 8px; margin-top: 20px; padding: 12px; border-radius: var(--rayon); background: rgb(11 11 12 / 0.6); }
-.fiche-resume { margin-top: 20px; color: var(--texte-2); max-width: 62ch; }
 .fiche-infos { display: grid; gap: 8px; margin-top: 20px; font-size: 13px; }
 .fiche-infos div { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 16px; }
 .fiche-infos dt { color: var(--texte-3); }
 .fiche-infos dd { overflow-wrap: anywhere; }
+
+/* ---------- la fiche en pleine page ---------- */
+/* L'image du film d'abord, en grand ; les versions, les saisons et la distribution dessous. */
+.dialogue-film {
+  --haut: 100dvh; --bord: clamp(20px, 3.4vw, 64px);
+  width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0;
+  background: var(--fond); backdrop-filter: none; box-shadow: none; overflow: hidden auto; overscroll-behavior: contain;
+}
+.dialogue-film .dialogue-corps { display: block; max-height: none; padding: 0; overflow: visible; }
+.film { padding-bottom: 64px; font-size: 15px; line-height: 24px; }
+.film-tete { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: min(780px, 86dvh); overflow: hidden; }
+/* Aucune image trouvée : la fiche ne garde pas une page vide au-dessus du titre. */
+.film-tete.sans-image { min-height: 0; }
+.film-image { position: absolute; inset: 0; z-index: -1; }
+.film-image::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgb(11 11 12 / 0.93) 0%, rgb(11 11 12 / 0.82) max(34%, 420px), rgb(11 11 12 / 0.12) max(68%, 900px), rgb(11 11 12 / 0.05) max(100%, 1200px)),
+    linear-gradient(0deg, var(--fond) 0%, rgb(11 11 12 / 0) 34%),
+    linear-gradient(180deg, rgb(11 11 12 / 0.7) 0, rgb(11 11 12 / 0) 120px);
+}
+.halo-film { inset: -10% -10% auto auto; width: 80%; height: 120%; filter: blur(90px) saturate(1.5); opacity: 0.6; }
+.film-fond { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 20%; opacity: 0; transition: opacity 0.7s ease-out; }
+.film-fond.la { opacity: 1; }
+.film-retour { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; min-height: 44px; margin: 12px calc(var(--bord) - 12px); padding: 0 14px 0 8px; border: 0; border-radius: var(--rayon); background: none; font-weight: 500; }
+.film-retour:hover { background: rgb(11 11 12 / 0.5); }
+.film-texte { display: flex; flex-direction: column; gap: 20px; max-width: calc(620px + 2 * var(--bord)); margin-top: auto; padding: 40px var(--bord) 48px; }
+.film-titre { font-size: clamp(44px, 5.4vw, 84px); line-height: 1; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: break-word; }
+.film-titre.long { font-size: clamp(34px, 3.6vw, 56px); line-height: 1.06; }
+.film-titre-suite { display: block; padding-top: 8px; font-size: 0.55em; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; }
+.film-infos { display: grid; color: #d6d6d8; }
+.film-resume { color: #e2e2e2; text-wrap: pretty; }
+.film .boutons { margin-top: 4px; }
+.film-tete .bouton { min-height: 48px; padding: 0 20px; }
+.film-tete a.bouton { text-decoration: none; }
+.film-tete .bouton.discret { background: rgb(11 11 12 / 0.55); color: var(--texte); box-shadow: inset 0 0 0 1px #6b6b73; }
+.film-tete .bouton.discret.danger { color: var(--souci); }
+.film-tete .bouton.discret:hover:not(:disabled) { background: var(--surface-2); }
+.film-ajoute { min-height: 48px; font-size: 15px; }
+.avis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; min-height: 52px; }
+.avis-note { display: flex; align-items: center; gap: 16px; text-decoration: none; }
+.avis-note strong { font: 600 52px/52px var(--titre); letter-spacing: -0.03em; }
+.avis-detail { display: grid; line-height: 20px; }
+.avis-presse, .avis-lien { color: #c4c4c8; }
+a.avis-note:hover .avis-detail > :first-child, .avis-lien:hover { text-decoration: underline; }
+.avis-lien { text-decoration: none; }
+
+.film-section { padding: 24px var(--bord) 32px; }
+.film-section h3 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; margin-bottom: 16px; }
+.film-section-tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.film-section-tete h3 { margin: 0; }
+.film-section .fiche-arrivee { max-width: 720px; margin: 0 0 20px; background: var(--surface); }
+.film-section .fiche-infos { margin: 0; font-size: 14px; }
+.acteurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(132px, (100% - 7 * 16px) / 8), 1fr)); gap: 24px 16px; }
+.acteurs li { min-width: 0; line-height: 20px; }
+.acteurs img, .acteur-vide { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--rayon-affiche); }
+.acteur-vide { display: grid; place-items: center; font: 600 32px/1 var(--titre); }
+.acteurs strong { display: block; padding-top: 10px; font-weight: 500; }
+.acteurs li > span:last-child { font-size: 14px; color: var(--texte-3); }
+
+/* Les versions sur la fiche : des lignes, on en choisit une, le bouton suit. */
+.versions-page .versions { gap: 0; border-top: 1px solid var(--trait-2); }
+.versions-page .versions > li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--trait-2); }
+.versions-page .versions > li.prise { background: rgb(240 166 64 / 0.1); }
+.versions-page .versions > li.prise:has(> .bouton) { padding-right: 16px; }
+.versions-page .version {
+  flex: 1; min-width: 0; padding: 12px 16px; border-radius: 0; background: none; box-shadow: none; font-size: 15px;
+  grid-template-columns: 18px minmax(0, 1fr) 104px 84px;
+  grid-template-areas: 'rond qualite pairs taille' 'rond titre titre titre' 'rond refus refus refus';
+  gap: 2px 20px;
+}
+.versions-page .version:hover:not(:disabled) { background: rgb(255 255 255 / 0.04); }
+.versions-page .version-qualite strong { font-size: 16px; }
+.versions-page .version-conseil { padding: 0; background: none; color: var(--ambre-vif); font-size: 14px; font-weight: 500; }
+.versions-page .version-taille { font-weight: 500; }
+.version-rond { grid-area: rond; width: 18px; height: 18px; border: 1.5px solid var(--texte-3); border-radius: 50%; }
+.prise .version-rond { border-color: var(--ambre); background: radial-gradient(circle, var(--ambre) 45%, transparent 50%); }
+.versions-page .version.conseillee { background: none; box-shadow: none; }
+.versions-page .versions-filtres { padding-bottom: 0; margin-bottom: 20px; border: 0; }
+.versions-page .versions-pied { margin-top: 12px; padding: 0; border: 0; }
+.versions-plus { margin-top: 16px; }
+.versions-page .versions-saisons { margin-bottom: 16px; }
 
 /* ---------- lumière de l'accueil et de la découverte ---------- */
 .accueil-recherche::before, .decouvrir-tete::before {
@@ -502,8 +571,6 @@ a.bouton { text-decoration: none; }
 .etat.dispo { color: var(--ambre); }
 .etat.attente, .etat.absent { color: var(--texte-3); }
 .suggestion .etat { white-space: normal; }
-.fiche-dispo { margin-top: 16px; font-weight: 500; color: var(--texte-2); }
-.fiche-dispo.dispo { color: var(--ambre); }
 
 /* ---------- interrupteurs ---------- */
 input[type='checkbox'][role='switch'] {
@@ -535,9 +602,6 @@ input[type='checkbox'][role='switch']:checked::before { transform: translateX(14
 .saisons-choix label span:first-of-type { flex: 1; font-weight: 500; }
 .saisons-choix input { width: 16px; height: 16px; accent-color: var(--ambre); }
 .saisons-reglages { margin-top: 16px; font-size: 13px; }
-.dialogue-fiche .fiche { max-height: calc(var(--haut) - 2px); overflow: auto; }
-.fiche-saisons { grid-column: 1 / -1; }
-.fiche-saisons h3 { margin-bottom: 12px; font: 600 18px/24px var(--titre); }
 .saisons { display: grid; gap: 6px; }
 .saison { border-radius: var(--rayon); background: rgb(26 26 29 / 0.8); }
 .saison-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 12px 8px 4px; }
@@ -659,11 +723,17 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .resultats .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ecran { padding-top: 32px; }
   .ecran-tete h1 { font-size: 24px; line-height: 32px; }
-  .fiche { grid-template-columns: 1fr; padding: 24px; gap: 20px; }
-  .fiche-affiche { width: 140px; }
-  .fiche-titre { font-size: 24px; line-height: 32px; }
   .fiche-infos div { grid-template-columns: 1fr; gap: 0; }
   .dialogue { --haut: calc(100dvh - 16px); }
+  .dialogue-film { --haut: 100dvh; }
+  .film-texte { padding-top: 120px; padding-bottom: 32px; }
+  .film-tete .boutons > .bouton { flex: 1 1 auto; }
+  .film-section h3 { font-size: 24px; line-height: 32px; }
+  .acteurs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+  .versions-page .versions > li { flex-wrap: wrap; }
+  .versions-page .versions > li.prise:has(> .bouton) { padding: 0 0 12px; }
+  .versions-page .versions > li.prise .bouton { flex: 1; margin: 0 4px; min-height: 44px; }
+  .versions-page .version { flex-basis: 100%; padding: 12px 4px; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-areas: 'rond qualite taille' 'rond titre pairs' 'rond refus refus'; gap: 2px 12px; }
   /* Peu de hauteur : les filtres défilent avec les versions. */
   .dialogue-versions .versions-corps { flex: none; overflow: visible; }
 }
@@ -705,8 +775,6 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .dialogue::backdrop { background: rgb(0 0 0 / 0); transition: background-color 0.32s var(--doux), overlay 0.32s allow-discrete, display 0.32s allow-discrete; }
 .dialogue[open]::backdrop { background: rgb(0 0 0 / 0.5); }
 @starting-style { .dialogue[open]::backdrop { background: rgb(0 0 0 / 0); } }
-.halo-fiche { transition: opacity 1.2s ease-out; }
-@starting-style { .dialogue[open] .halo-fiche { opacity: 0; } }
 .message {
   opacity: 0; translate: 0 12px;
   transition: opacity 0.25s var(--doux), translate 0.35s var(--doux), overlay 0.35s allow-discrete, display 0.35s allow-discrete;

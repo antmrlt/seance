@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { texteEtat } from '../modele.js'
 import { api, ligneInfos, repereLangue } from '../outils.js'
+import { cleDe } from '../suggestions.js'
 import { Affiche } from './Affiche.jsx'
 import { ChoixSaisons } from './ChoixSaisons.jsx'
+import { FicheDecouverte } from './FicheDecouverte.jsx'
 import { Icone } from './Icone.jsx'
-import { Versions } from './Versions.jsx'
 
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
 const normal = (s = '') => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -25,15 +26,15 @@ function Fantomes() {
 }
 
 /** Un résultat : affiche, ligne d'infos, repère, et l'ajout en un clic (ou le choix des saisons). */
-function Resultat({ r, connu, ajoute, ajouter, versions }) {
+function Resultat({ r, connu, ajoute, ajouter, ouvrir }) {
   const { telechargementDe, ouvrirFiche } = useSeance()
   const serie = r.type === 'serie'
   const repere = serie ? [r.saisons.length ? `${r.saisons.length} saison${r.saisons.length > 1 ? 's' : ''}` : '', STATUTS[r.statut]].filter(Boolean).join(' · ') : repereLangue(r.langue)
   return (
     <article className={`resultat ${connu?.etat === 'pret' ? 'pret' : ''}`}>
-      <div className="resultat-affiche" title={r.resume || undefined}>
+      <button type="button" className="resultat-affiche" title={r.resume || undefined} aria-label={`${r.titre}. Ouvrir la fiche`} onClick={() => (connu ? ouvrirFiche(connu.id, serie ? 'serie' : 'film') : ouvrir(r))}>
         <Affiche film={r} />
-      </div>
+      </button>
       <h3>{r.titre}</h3>
       <p className="resultat-infos">{ligneInfos(serie ? { ...r, saisons: null } : r)}</p>
       {connu ? (
@@ -59,11 +60,9 @@ function Resultat({ r, connu, ajoute, ajouter, versions }) {
               <Icone nom="plus" taille={16} />
               Ajouter
             </button>
-            {(!serie || r.saisons.length > 0) && (
-              <button type="button" className="bouton discret petit" onClick={() => versions(r)} aria-label={`Voir les versions de ${r.titre}`}>
-                Versions
-              </button>
-            )}
+            <button type="button" className="bouton discret petit" onClick={() => ouvrir(r)} aria-label={`Voir la fiche de ${r.titre}`}>
+              Fiche
+            </button>
           </div>
         </>
       )}
@@ -76,7 +75,7 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
   const { profil, leger, langue } = prefs
   const { etat, agir } = useSeance()
   const [ajoutes, setAjoutes] = useState(() => new Set())
-  const [cible, setCible] = useState(null)
+  const [ouverte, setOuverte] = useState(null)
   const [saisons, setSaisons] = useState(null)
 
   if (erreur)
@@ -112,7 +111,7 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
       </h2>
       <div className="grille" aria-busy={chargement}>
         {films.map((r) => (
-          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={ajoutes.has(`f${r.tmdbId}`)} ajouter={ajouterFilm} versions={setCible} />
+          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={ajoutes.has(`f${r.tmdbId}`)} ajouter={ajouterFilm} ouvrir={setOuverte} />
         ))}
       </div>
     </section>
@@ -133,7 +132,7 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
               connu={mesSeries.get(r.tvdbId)}
               ajoute={ajoutes.has(`s${r.tvdbId}`)}
               ajouter={setSaisons}
-              versions={(x) => setCible({ ...x, saisons: x.saisons.map((s) => s.numero), saison: x.saisons[0]?.numero ?? 1 })}
+              ouvrir={setOuverte}
             />
           ))}
         </div>
@@ -144,13 +143,13 @@ export function Resultats({ resultats, prefs, chargement, erreur, reessayer, q =
   return (
     <>
       {seriesDabord ? [sectionSeries, sectionFilms] : [sectionFilms, sectionSeries]}
-      <Versions
-        cible={cible}
+      <FicheDecouverte
+        s={ouverte}
+        fermer={() => setOuverte(null)}
         prefs={prefs}
-        fermer={(choisi) => {
-          if (choisi) marquer(cible.type === 'serie' ? `s${cible.tvdbId}` : `f${cible.tmdbId}`)
-          setCible(null)
-        }}
+        ajouter={(r) => (r.type === 'serie' ? setSaisons(r) : ajouterFilm(r))}
+        ajoute={Boolean(ouverte && ajoutes.has(cleDe(ouverte)))}
+        marquer={(r) => marquer(cleDe(r))}
       />
       <ChoixSaisons
         cible={saisons}

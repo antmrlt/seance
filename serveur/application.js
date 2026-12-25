@@ -5,6 +5,7 @@ import { readFile, statfs } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
+import { creerDetails } from './details.js'
 import { affiche, apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
@@ -345,6 +346,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   // En Docker seulement : là, Séance sait quand les sous-titres d'un fichier sont finis.
   const livraisons = config.docker && imports && creerLivraisons({ films, series: () => series.liste(), sonarr, imports, journal, admise: videoAdmise })
 
+  const details = creerDetails(config.details)
   const avis = creerAvis({ dossier: config.donnees, ...config.avis })
 
   const titres = creerTitres({ radarr, journal, imports, admise: videoAdmise, apres: () => films.oublier() })
@@ -438,8 +440,12 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     },
 
     /** Numéro TMDB pour un film, TheTVDB pour une série : la fiche peut être celle d'un titre pas encore ajouté. */
-    'GET avis/films/:id': ([id]) => avis('film', id),
-    'GET avis/series/:id': ([id]) => avis('serie', id),
+    'GET avis/films/:id': ([id]) => avis.fiche('film', id),
+    'GET avis/series/:id': ([id]) => avis.fiche('serie', id),
+    'GET details/films/:id': ([id]) => details('film', id),
+    'GET details/series/:id': ([id]) => details('serie', id),
+    /** Les cartes de Découvrir. titres : « f » + numéro TMDB ou « s » + numéro TheTVDB, les plus en vue d'abord. */
+    'POST avis/notes': async (_, { titres }) => avis.notes(Array.isArray(titres) ? titres.slice(0, 5000) : []),
 
     'GET reglages/langues': async () => langues(),
     'PUT reglages/langues': async (_, corps) => ecrireLangues(config.outils, corps),

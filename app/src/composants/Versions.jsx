@@ -25,7 +25,7 @@ const enVo = (v) => !v.langues.length || v.langues.some((l) => l !== 'French')
 const langueOk = (v, l) => l === 'toutes' || (l === 'vf' ? francais(v) : enVo(v))
 
 /** Repère de langue court : ce qui compte pour choisir, pas la liste complète. */
-function repere(v) {
+export function repere(v) {
   if (francais(v)) return v.langues.length > 1 ? 'VF + VO' : 'VF'
   return v.langues.length ? 'VO' : ''
 }
@@ -54,6 +54,11 @@ const TRIS = {
   leger: ['Le plus léger', (a, b) => a.taille - b.taille],
   partage: ['Le plus partagé', (a, b) => (b.pairs ?? 0) - (a.pairs ?? 0)]
 }
+/** Les versions déjà trouvées d'un titre pas encore ajouté : rouvrir sa fiche ne réinterroge pas les sources. */
+const GARDE = 10 * 60_000
+const trouvees = new Map()
+/** Sur la fiche, la liste montre d'abord les premières. */
+const PREMIERES = 8
 const AUCUNE = { profil: '', profils: [], leger: false, langue: 'vo' }
 
 /**
@@ -61,7 +66,7 @@ const AUCUNE = { profil: '', profils: [], leger: false, langue: 'vo' }
  * Pour un titre déjà dans ta liste, Radarr (ou Sonarr) juge aussi chaque version.
  * Pour un titre pas encore ajouté, rien n'est ajouté tant qu'on ne choisit pas.
  */
-export function Versions({ cible, fermer, prefs = AUCUNE }) {
+export function useVersions({ cible, prefs = AUCUNE, termine }) {
   const { agir, actualiser, confirmer } = useSeance()
   const { profil, profils, leger, langue } = prefs
   const serie = cible?.type === 'serie'
@@ -82,7 +87,8 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
 
   useEffect(() => {
     // Une seule série de demandes par ouverture et par saison (le mode strict de React rejoue les effets).
-    if (!cible || (cible.type === 'serie' && saison !== (cible.saison ?? cible.saisons?.[0] ?? 1) && !courant.current)) return
+    if (!cible) return void (courant.current = null)
+    if (cible.type === 'serie' && saison !== (cible.saison ?? cible.saisons?.[0] ?? 1) && !courant.current) return
     const demande = { cible, saison }
     if (courant.current?.cible === cible && courant.current?.saison === saison) return
     courant.current = demande
@@ -106,6 +112,13 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         return n
       })
 
+    const cle = `${cible.type === 'serie' ? `s${cible.tvdbId}.${saison}` : `f${cible.tmdbId}`}`
+    const gardees = !deja && trouvees.get(cle)
+    if (gardees && Date.now() - gardees.date < GARDE) {
+      fusionner(gardees.liste, false)
+      setSources({ total: 0, repondu: 0, pret: true })
+      return
+    }
     // Les sources, une par une : les premières versions s'affichent en une ou deux secondes.
     ;(async () => {
       try {
@@ -115,16 +128,22 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         const titres = [cible.titre, cible.titreOriginal].filter((t, i, l) => t && /^[\p{Script=Latin}\d\s\p{P}\p{S}]+$/u.test(t) && l.indexOf(t) === i)
         const params = new URLSearchParams([...titres.map((t) => ['titre', t]), cible.type === 'serie' ? ['saison', String(saison)] : ['annee', String(cible.annee || '')]])
         const route = cible.type === 'serie' ? 'versions/apercu-serie' : 'versions/apercu'
+        const toutes = []
+        let pannes = 0
         await Promise.all(
           actives.map(async (s) => {
             try {
-              fusionner(await api('GET', `${route}?${params}&source=${s.id}`), false)
+              const l = await api('GET', `${route}?${params}&source=${s.id}`)
+              toutes.push(...l)
+              fusionner(l, false)
             } catch {
+              pannes++
               // une source en panne n'empêche pas les autres
             }
             if (!fini()) setSources((x) => ({ ...x, repondu: x.repondu + 1 }))
           })
         )
+        if (!deja && toutes.length && !pannes) trouvees.set(cle, { date: Date.now(), liste: toutes })
       } catch {
         if (!fini()) setSources({ total: 0, repondu: 0, pret: true })
       }
@@ -171,18 +190,28 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
     if (ok) {
       void actualiser()
       courant.current = null
-      fermer(true)
+      termine?.()
     }
   }
 
-  const quitter = () => {
-    courant.current = null
-    fermer(false)
+  return {
+    vue, serie, logiciel, saison, setSaison, sources, radarr, erreur, envoi, enAttente, leger, conseil, choisir,
+    liste, acceptees, refusees, nombres, resolution, setResolution, filtreLangue, setFiltreLangue, tri, setTri
   }
+}
+
+/**
+ * La liste et ses filtres. Dans une fenêtre, toucher une version la prend. Sur la fiche (page), on la choisit
+ * d'abord : { prise, prendre, verbe, bouton }, `bouton` montrant l'action sur la ligne choisie.
+ */
+export function PanneauVersions({ versions, page = null }) {
+  const { vue, logiciel, saison, setSaison, sources, radarr, erreur, envoi, enAttente, leger, conseil, choisir, liste, acceptees, refusees, nombres, resolution, setResolution, filtreLangue, setFiltreLangue, tri, setTri } = versions
+  const [toutes, setToutes] = useState(false)
+  const montrees = page && !toutes ? acceptees.slice(0, PREMIERES) : acceptees
 
   const ligne = (v, i) => (
-    <li key={v.guid} style={{ '--i': Math.min(i, 12) }}>
-      <button type="button" className={`version ${v.refus ? 'refusee' : ''} ${v === conseil ? 'conseillee' : ''}`} onClick={() => choisir(v)} disabled={Boolean(envoi)}>
+    <li key={v.guid} className={page?.prise === v ? 'prise' : ''} style={{ '--i': Math.min(i, 12) }}>
+      <button type="button" className={`version ${v.refus ? 'refusee' : ''} ${v === conseil ? 'conseillee' : ''}`} aria-pressed={page ? page.prise === v : undefined} onClick={() => (page ? page.prendre(v) : choisir(v))} disabled={Boolean(envoi)}>
         <span className="version-qualite">
           <strong>{v.qualite || 'Qualité inconnue'}</strong>
           {v.portee && <span className={`version-portee ${estPack(v) ? 'pack' : ''}`}>{v.portee}</span>}
@@ -194,20 +223,24 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         </span>
         <span className="version-taille">{taille(v.taille)}</span>
         <span className="version-pairs">{v.pairs === null ? '' : `${entier(v.pairs)} ${v.pairs > 1 ? 'sources' : 'source'}`}</span>
-        <span className="version-choisir">{envoi === v.guid ? 'Envoi…' : 'Choisir'}</span>
+        {page ? <span className="version-rond" aria-hidden="true" /> : <span className="version-choisir">{envoi === v.guid ? 'Envoi…' : 'Choisir'}</span>}
         <span className="version-titre">
           {lisible(v.titre)}
           {v.source && <span className="texte-tertiaire"> · {v.source}</span>}
         </span>
         {v.refus && <span className="version-refus">{v.refus}</span>}
       </button>
+      {page?.bouton && page.prise === v && (
+        <button type="button" className="bouton ambre petit" onClick={() => choisir(v)} disabled={Boolean(envoi) || v.actuelle}>
+          {envoi === v.guid ? 'Envoi…' : page.verbe}
+        </button>
+      )}
     </li>
   )
 
   const etatRadarr = { attente: ` · ${logiciel} vérifie chaque version selon tes réglages…`, ok: ' · vérifiées selon tes réglages', sans: ` · ${logiciel} vérifiera celle que tu choisis`, erreur: '' }[radarr]
-  const titre = vue ? (vue.type === 'serie' ? `Versions de ${vue.titre}` : `Versions de ${vue.titre}${vue.annee ? ` (${vue.annee})` : ''}`) : ''
   return (
-    <Dialogue ouvert={Boolean(cible)} fermer={quitter} titre={titre} classe="dialogue-versions">
+    <div className={page ? 'versions-page' : 'dialogue-colonne'}>
       {vue?.type === 'serie' && vue.saisons?.length > 1 && (
         <div className="filtres versions-saisons" role="group" aria-label="Saison">
           {vue.saisons.map((n) => (
@@ -265,12 +298,17 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         )}
       </div>
 
-      <div className="versions-corps dialogue-defile">
+      <div className={page ? '' : 'versions-corps dialogue-defile'}>
         {!enAttente && !liste.length && !erreur && <p className="texte-second">Aucune version trouvée pour l’instant sur tes sources.</p>}
         {liste.length > 0 && !acceptees.length && !refusees.length && <p className="texte-second">Aucune version avec ces filtres.</p>}
-        {acceptees.length > 0 && <ul className="versions">{acceptees.map(ligne)}</ul>}
+        {acceptees.length > 0 && <ul className="versions">{montrees.map(ligne)}</ul>}
+        {montrees.length < acceptees.length && (
+          <button type="button" className="bouton discret versions-plus" onClick={() => setToutes(true)}>
+            Voir les {acceptees.length} versions
+          </button>
+        )}
         {refusees.length > 0 && (
-          <details className="versions-refusees" open={!acceptees.length}>
+          <details className="versions-refusees" open={!page && !acceptees.length}>
             <summary>
               Refusées par tes réglages <span className="compte">{refusees.length}</span>
             </summary>
@@ -279,6 +317,18 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         )}
       </div>
       <p className="versions-pied texte-second">{vue?.filmId || vue?.serieId ? 'Fermer ne change rien.' : 'Rien n’est ajouté ni téléchargé tant que tu ne choisis pas une version.'}</p>
+    </div>
+  )
+}
+
+/** Les versions dans une fenêtre, pour une saison d'une série déjà suivie. */
+export function Versions({ cible, fermer, prefs = AUCUNE }) {
+  const versions = useVersions({ cible, prefs, termine: () => fermer(true) })
+  const { vue } = versions
+  const titre = vue ? (vue.type === 'serie' ? `Versions de ${vue.titre}` : `Versions de ${vue.titre}${vue.annee ? ` (${vue.annee})` : ''}`) : ''
+  return (
+    <Dialogue ouvert={Boolean(cible)} fermer={() => fermer(false)} titre={titre} classe="dialogue-versions">
+      <PanneauVersions versions={versions} />
     </Dialogue>
   )
 }

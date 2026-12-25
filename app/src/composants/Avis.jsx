@@ -1,22 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api } from '../outils.js'
-
-const surCinq = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-function Site({ nom, lien, notes = [] }) {
-  return (
-    <a className="avis-site" href={lien} target="_blank" rel="noreferrer">
-      <span className="avis-nom">{nom}</span>
-      {notes.filter(([, n]) => n).map(([qui, n]) => (
-        <span key={qui}>
-          {`${qui} `}
-          <strong>{surCinq(n)}</strong>
-          <span className="avis-echelle"> / 5</span>
-        </span>
-      ))}
-    </a>
-  )
-}
+import { api, surCinq } from '../outils.js'
+import { noteDe } from '../suggestions.js'
 
 /** Les notes d'AlloCiné, qui arrivent après la fiche, et pour un film un lien vers Letterboxd, qui ne laisse pas lire les siennes. */
 export function Avis({ film }) {
@@ -32,16 +16,39 @@ export function Avis({ film }) {
     }
   }, [chemin])
 
-  if (!chemin) return null
-  const attente = recu?.chemin !== chemin
-  const allocine = attente ? null : recu.allocine
-  const unFilm = film.type !== 'serie'
-  if (!attente && !allocine && !unFilm) return null
+  const attente = Boolean(chemin) && recu?.chemin !== chemin
+  const allocine = attente ? null : recu?.allocine
+  const spectateurs = allocine?.spectateurs ?? film.allocine?.[0]
+  // Sans les spectateurs d'AlloCiné : la presse, ou la note des listes, avec son origine.
+  const autre = noteDe(film)
+  const [note, origine] = spectateurs ? [spectateurs, 'spectateurs AlloCiné'] : attente ? [] : allocine?.presse ? [allocine.presse, 'presse AlloCiné'] : autre ? [autre.note, autre.origine === 'TMDB' ? 'TMDB' : 'note des spectateurs TV'] : []
+  const texte = note && (
+    <>
+      <strong>{surCinq(note)}</strong>
+      <span className="avis-detail">
+        <span>sur 5, {origine}</span>
+        {spectateurs && allocine?.presse ? <span className="avis-presse">Presse {surCinq(allocine.presse)}</span> : null}
+      </span>
+    </>
+  )
+  const lettre = film.type !== 'serie' && film.tmdbId
+  if (!attente && !texte && !lettre) return null
   return (
     <div className="avis">
-      {attente && <span className="texte-tertiaire">Notes AlloCiné…</span>}
-      {allocine && <Site nom="AlloCiné" lien={allocine.lien} notes={[['presse', allocine.presse], ['spectateurs', allocine.spectateurs]]} />}
-      {unFilm && <Site nom="Voir sur Letterboxd" lien={`https://letterboxd.com/tmdb/${film.tmdbId}/`} />}
+      {texte ? (
+        allocine ? (
+          <a className="avis-note" href={allocine.lien} target="_blank" rel="noreferrer">{texte}</a>
+        ) : (
+          <span className="avis-note">{texte}</span>
+        )
+      ) : (
+        attente && <span className="texte-tertiaire">Notes AlloCiné…</span>
+      )}
+      {lettre && (
+        <a className="avis-lien" href={`https://letterboxd.com/tmdb/${film.tmdbId}/`} target="_blank" rel="noreferrer">
+          Voir sur Letterboxd
+        </a>
+      )}
     </div>
   )
 }

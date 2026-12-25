@@ -15,6 +15,19 @@ export function fusionner(listes, sources) {
   return [...par.values()]
 }
 
+/** notes : { f27205: [4.5, 119283] }, reçues d'AlloCiné. */
+export const avecNotes = (titres, notes) => titres.map((s) => (notes[cleDe(s)] ? { ...s, allocine: notes[cleDe(s)] } : s))
+/** Les titres dont on veut la note d'AlloCiné, les plus en vue d'abord : ceux des listes, puis les plus connus. */
+export const aNoter = (titres) => {
+  const enListe = titres.filter((s) => s.listes.length)
+  return [...enListe, ...alterner(titres.filter((s) => !s.listes.length))].map(cleDe)
+}
+/** La note à montrer, toujours sur 5, et d'où elle vient si ce n'est pas d'AlloCiné. */
+export function noteDe(s) {
+  if (s.allocine) return { note: s.allocine[0], origine: '' }
+  return s.note > 0 ? { note: s.note / 2, origine: s.type === 'serie' ? 'TV' : 'TMDB' } : null
+}
+
 /** Peu de choix, mais larges : les sources donnent une trentaine de genres. La fiche garde les genres précis. */
 const FAMILLES = {
   action: ['action', 'aventure', 'guerre', 'western', 'martial arts'],
@@ -30,8 +43,11 @@ const FAMILLE_DE = new Map(Object.entries(FAMILLES).flatMap(([f, l]) => l.map((g
 export const genresDe = (s) => [...new Set((s.genres ?? []).map((g) => FAMILLE_DE.get(genre(g))).filter(Boolean))]
 
 const connus = (a, b) => (b.votes ?? 0) - (a.votes ?? 0)
-/** Une note ne compte que si assez de monde l'a donnée. */
-const notee = (s) => ((s.votes ?? 0) >= (s.type === 'serie' ? 2000 : 500) ? (s.note ?? 0) : 0)
+/**
+ * Une note ne compte que si assez de monde l'a donnée. Celle des spectateurs d'AlloCiné (sur 5, ramenée sur 10) prime ;
+ * celle de TMDB ou de TheTVDB ne sert que si AlloCiné n'en a pas.
+ */
+const notee = (s) => s.allocine ? (s.allocine[1] >= 100 ? s.allocine[0] * 2 : 0) : ((s.votes ?? 0) >= (s.type === 'serie' ? 2000 : 500) ? (s.note ?? 0) : 0)
 
 const parNote = (l) => [...l].sort((a, b) => notee(b) - notee(a) || connus(a, b))
 

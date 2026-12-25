@@ -3,11 +3,10 @@ import { useSeance } from '../App.jsx'
 import { arrivees, texteEtat } from '../modele.js'
 import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
 import { usePreferences } from '../preferences.jsx'
-import { Affiche, Halo } from './Affiche.jsx'
-import { Avis } from './Avis.jsx'
 import { ActionPrincipale } from './Carte.jsx'
-import { Dialogue, useDernier } from './Dialogue.jsx'
+import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
+import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
 import { Versions } from './Versions.jsx'
 
@@ -112,26 +111,29 @@ export function FicheSerie({ id, fermer }) {
     infos.push(['État', texteEtat(f, t)])
     if (f.voulus) infos.push(['Épisodes', `${f.fichiers} sur ${f.voulus} demandés${f.taille ? ` · ${taille(f.taille)}` : ''}`])
     if (f.prochain) infos.push(['Prochain épisode', jour(f.prochain)])
-    if (f.genres?.length) infos.push(['Genre', f.genres.map(genre).join(', ')])
-    if (f.langue) infos.push(['Langue originale', langue(f.langue)])
   }
 
   return (
     <>
-      <Dialogue ouvert={Boolean(actuelle)} fermer={fermer} titre={f ? f.titre : ''} classe="dialogue-fiche dialogue-fiche-serie" sansTitre>
+      <FenetreFilm film={f} ouvert={Boolean(actuelle)} fermer={fermer}>
         {f && (
-          <div className="fiche">
-            <Halo film={f} classe="halo-fiche" />
-            <button type="button" className="bouton-icone fiche-fermer" aria-label="Fermer" onClick={fermer}>
-              <Icone nom="effacer" />
-            </button>
-            <div className="fiche-affiche">
-              <Affiche film={f} />
-            </div>
-            <div className="fiche-corps">
-              <h2 className="fiche-titre">{f.titre}</h2>
-              <p className="fiche-sous-titre">{[f.annee, nbSaisons(f.saisons.length), STATUTS[f.statut]].filter(Boolean).join(' · ')}</p>
-              <Avis film={f} />
+          <GrandEcran
+            film={f}
+            fermer={fermer}
+            infos={<span>{[f.annee, nbSaisons(f.saisons.length), STATUTS[f.statut], f.genres?.map(genre).join(', '), f.langue && `VO ${langue(f.langue)}`].filter(Boolean).join(' · ')}</span>}
+            actions={
+              <>
+                <ActionPrincipale film={f} telechargement={t} petit={false} />
+              </>
+            }
+            fin={
+              <button type="button" className="bouton discret danger" onClick={supprimer}>
+                <Icone nom="corbeille" taille={16} />
+                Supprimer
+              </button>
+            }
+          >
+            <section className="film-section" aria-label="Où en est cette série">
               {arrivee && (
                 <div className="fiche-arrivee">
                   <p className={arrivee.bloque ? 'souci' : 'texte-second'}>
@@ -141,7 +143,6 @@ export function FicheSerie({ id, fermer }) {
                   <Etapes etapes={arrivee.etapes} progression={t && t.etape === 'telechargement' ? t.progression : null} />
                 </div>
               )}
-              <p className="fiche-resume">{f.resume || 'Pas de résumé.'}</p>
               <dl className="fiche-infos">
                 {infos.map(([k, v]) => (
                   <div key={k}>
@@ -150,15 +151,8 @@ export function FicheSerie({ id, fermer }) {
                   </div>
                 ))}
               </dl>
-              <div className="boutons">
-                <ActionPrincipale film={f} telechargement={t} petit={false} />
-                <button type="button" className="bouton discret danger" onClick={supprimer}>
-                  <Icone nom="corbeille" taille={16} />
-                  Supprimer
-                </button>
-              </div>
-            </div>
-            <section className="fiche-saisons" aria-label="Saisons">
+            </section>
+            <section className="film-section" aria-label="Saisons">
               <h3>Saisons</h3>
               <ul className="saisons">
                 {f.saisons.map((s) => (
@@ -185,9 +179,9 @@ export function FicheSerie({ id, fermer }) {
                 ))}
               </ul>
             </section>
-          </div>
+          </GrandEcran>
         )}
-      </Dialogue>
+      </FenetreFilm>
       <Versions cible={versions} prefs={prefs} fermer={() => (setVersions(null), charger())} />
     </>
   )
