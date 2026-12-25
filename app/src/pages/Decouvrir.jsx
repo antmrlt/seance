@@ -242,39 +242,38 @@ export function Decouvrir() {
           ))}
         </div>
         <h1>Découvrir</h1>
-        <p className="texte-second">Les films et les séries dont on parle, et tout ce que tes sources ont{precision}.</p>
-        <div className="decouvrir-outils">
+        <div className="decouvrir-intro">
+          <p className="texte-second">Les films et les séries dont on parle, et tout ce que tes sources ont{precision}.</p>
           {cherche && (
             <span className="verification">
               <span className="point-vivant" aria-hidden="true" />
               {sources.avancement ? texteAvancement(sources.avancement) : `Vérification sur tes sources : ${verifies} sur ${aVerifier}`}
             </span>
           )}
-          <Preferences {...prefs} />
         </div>
       </header>
 
-      {disponibles.length > 0 && (
-        <div className="decouvrir-filtres" ref={filtres}>
-          <div className="segment" role="group" aria-label="Films ou séries">
-            {TYPES.map(([k, nom]) => (
-              <button key={k} type="button" aria-pressed={type === k} onClick={() => filtrer({ type: k, liste: '' })}>
-                {nom}
-              </button>
-            ))}
-          </div>
-          <div className="decouvrir-genres" role="group" aria-label="Genre">
-            <button type="button" className="pastille" aria-pressed={!genreVoulu} onClick={() => filtrer({ genre: '', liste: '' })}>
-              Tous les genres
+      <div className="decouvrir-filtres" ref={filtres}>
+        <div className="segment" role="group" aria-label="Films ou séries">
+          {TYPES.map(([k, nom]) => (
+            <button key={k} type="button" aria-pressed={type === k} onClick={() => filtrer({ type: k, liste: '' })}>
+              {nom}
             </button>
-            {genres.map((g) => (
-              <button key={g} type="button" className="pastille" aria-pressed={genreVoulu === g} onClick={() => filtrer({ genre: genreVoulu === g ? '' : g })}>
-                {majuscule(S(g))}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
-      )}
+        <label className="preference decouvrir-genre">
+          <span>Genre</span>
+          <select value={genreVoulu} onChange={(e) => filtrer(e.target.value ? { genre: e.target.value } : { genre: '', liste: '' })}>
+            <option value="">Tous les genres</option>
+            {[...new Set([...genres, ...(genreVoulu ? [genreVoulu] : [])])].map((g) => (
+              <option key={g} value={g}>
+                {majuscule(S(g))}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Preferences {...prefs} />
+      </div>
 
       {erreur && !liste && !disponibles.length ? (
         <p className="vide">{erreur}</p>

@@ -122,7 +122,7 @@ select { padding-right: 8px; }
   border-bottom: 1px solid var(--trait);
 }
 .menu { display: flex; align-items: center; gap: 0 4px; font-size: 14px; }
-.marque-lien { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--texte); text-decoration: none; }
+.marque-lien { position: absolute; left: calc(var(--marge) - 8px); top: 6px; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--texte); text-decoration: none; }
 .marque { display: inline-flex; align-items: center; gap: 8px; font-family: var(--titre); font-size: 17px; font-weight: 600; letter-spacing: -0.045em; }
 .symbole { display: block; flex: none; }
 .point { color: var(--trait-3); }
@@ -592,10 +592,9 @@ a.avis:hover dt { text-decoration: underline; }
 /* ---------- découvrir ---------- */
 .decouvrir-tete { position: relative; isolation: isolate; overflow: hidden; padding: 64px var(--marge) 32px; margin-bottom: 8px; }
 .decouvrir-tete h1 { font-size: 44px; line-height: 52px; letter-spacing: -0.025em; }
-.decouvrir-tete > p { margin-top: 8px; font-size: 16px; line-height: 24px; }
+.decouvrir-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 8px; font-size: 13px; }
+.decouvrir-intro p { font-size: 16px; line-height: 24px; }
 .decouvrir-lumiere { justify-content: flex-start; opacity: 0.45; mask-image: linear-gradient(to bottom, #000 30%, transparent 95%); }
-.decouvrir-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; font-size: 13px; }
-.decouvrir-outils .preferences { margin-left: auto; justify-content: flex-end; }
 .note { position: absolute; top: 8px; right: 8px; padding: 0 6px; border-radius: 4px; background: rgb(11 11 12 / 0.78); font-size: 12px; line-height: 20px; font-weight: 600; }
 .suggestion.indisponible .affiche { filter: brightness(0.55) saturate(0.6); }
 .etat.dispo { color: var(--ambre); }
@@ -714,9 +713,8 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .menu { font-size: 13px; }
   .menu-lien { padding: 0 5px; }
   .accueil-texte h1, .decouvrir-tete h1 { font-size: 30px; line-height: 36px; }
-  .accueil-texte p, .decouvrir-tete > p { font-size: 14px; line-height: 20px; }
+  .accueil-texte p, .decouvrir-intro p { font-size: 14px; line-height: 20px; }
   .decouvrir-tete { padding-top: 32px; }
-  .decouvrir-outils .preferences { margin-left: 0; justify-content: flex-start; }
   .episodes { padding-left: 12px; }
   .saison-actions { width: 100%; justify-content: flex-end; }
   .lumiere-affiche { width: 34%; }
@@ -910,11 +908,17 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 }
 
 /* ---------- découvrir : filtres et grille ---------- */
-.decouvrir-filtres { display: flex; align-items: center; gap: 12px 16px; padding: 0 var(--marge); margin-bottom: 24px; scroll-margin-top: calc(var(--barre) + 8px); }
-.decouvrir-filtres .segment { flex: none; }
-/* Une seule ligne de genres, qui défile au doigt. */
-.decouvrir-genres { display: flex; flex: 1; min-width: 0; gap: 8px; overflow-x: auto; padding: 2px; }
-.decouvrir-genres .pastille { flex: none; white-space: nowrap; }
+/* Tout sur une ligne ; quand la place manque, elle défile au doigt. */
+.decouvrir-filtres { display: flex; align-items: center; gap: 16px; padding: 2px var(--marge); margin-bottom: 24px; font-size: 13px; overflow-x: auto; scrollbar-width: none; scroll-margin-top: calc(var(--barre) + 8px); }
+.decouvrir-filtres > *, .decouvrir-filtres .preference { flex: none; }
+.decouvrir-filtres .preferences { flex-wrap: nowrap; gap: 16px; margin-left: auto; }
+.decouvrir-genre select { width: 168px; text-overflow: ellipsis; }
+@media (max-width: 1240px) {
+  /* Les noms se lisent encore par un lecteur d'écran. */
+  .decouvrir-filtres { position: relative; gap: 12px; }
+  .decouvrir-filtres .preferences { gap: 12px; }
+  .decouvrir-filtres .preference > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .decouvrir.revenue :is(.rangees, .piste, .grille, .decouvrir-tete) > * { animation: none; }
 .decouvrir .rangee-tete .tout-voir { flex: none; align-self: center; }
 .decouvrir-grille { padding: 0 var(--marge); }
@@ -925,8 +929,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .decouvrir-grille-tete select { min-height: 32px; font-size: 13px; }
 .decouvrir-plus { display: flex; margin: 32px auto 0; }
 @media (max-width: 720px) {
-  .decouvrir-filtres { flex-direction: column; align-items: stretch; margin-bottom: 20px; }
-  .decouvrir-filtres .segment { align-self: flex-start; }
+  .decouvrir-filtres { gap: 12px; margin-bottom: 20px; }
   .decouvrir-grille .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 

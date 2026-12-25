@@ -3,7 +3,7 @@ import { arrivees } from '../modele.js'
 import { Icone } from './Icone.jsx'
 import { Logo } from './Logo.jsx'
 
-/** Le menu tient en une ligne de texte, centrée ; les paramètres sont en retrait à droite. */
+/** Le logo à gauche, le menu en une ligne de texte centrée, les paramètres à droite. */
 export function Barre({ page }) {
   const { etat } = useSeance()
   const n = etat ? arrivees(etat).length : 0
@@ -20,7 +20,6 @@ export function Barre({ page }) {
       <a className="evitement" href="#contenu">Aller au contenu</a>
       <nav className="menu" aria-label="Menu principal">
         <a href="#/" className="marque-lien" aria-label="Séance, accueil"><Logo /></a>
-        <span className="point" aria-hidden="true">·</span>
         {lien('bibliotheque', '#/', 'Bibliothèque')}
         <span className="point" aria-hidden="true">·</span>
         {lien('decouvrir', '#/decouvrir', 'Découvrir')}

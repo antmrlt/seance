@@ -78,7 +78,8 @@ export function definitions(annee = new Date().getFullYear(), source = 'allocine
   return [
     liste('film', 'tendance', 'Films tendance de la semaine'),
     liste('serie', 'moment', 'Séries du moment'),
-    liste('film', 'populaire', 'Films populaires en ce moment'),
+    // La moitié sont aussi en tendance : ceux-là reviennent en fin de rangée, sinon il n'en reste que quelques-uns.
+    { ...liste('film', 'populaire', 'Films populaires en ce moment'), prend: (s) => film(s) && s.listes.includes('populaire'), reprend: true },
     liste('serie', 'nouvelle', 'Nouvelles séries'),
     liste('film', 'pourToi', 'D’après ta bibliothèque'),
     { cle: 'recents', titre: 'Sortis récemment', prend: (s) => film(s) && s.annee >= annee - 1, ordre: alterner },
@@ -92,7 +93,7 @@ export function definitions(annee = new Date().getFullYear(), source = 'allocine
 }
 
 /**
- * Chaque titre n'apparaît que dans une rangée, et une rangée en montre au plus `maximum`.
+ * Chaque titre n'apparaît que dans une rangée (sauf celles qui « reprennent »), et une rangée en montre au plus `maximum`.
  * « total » compte tout ce qui correspond : c'est ce que montre « Tout voir ».
  */
 export function composer(titres, maximum = 24, annee, source) {
@@ -101,7 +102,7 @@ export function composer(titres, maximum = 24, annee, source) {
   for (const d of definitions(annee, source)) {
     const tous = titres.filter(d.prend)
     const libres = tous.filter((s) => !pris.has(cleDe(s)))
-    const montres = (d.ordre ? d.ordre(libres) : libres).slice(0, maximum)
+    const montres = [...(d.ordre ? d.ordre(libres) : libres), ...(d.reprend ? tous.filter((s) => pris.has(cleDe(s))) : [])].slice(0, maximum)
     if (!montres.length || (!d.officielle && d.cle !== 'reste' && montres.length < 6)) continue
     for (const s of montres) pris.add(cleDe(s))
     rangees.push({ cle: d.cle, titre: d.titre, titres: montres, total: tous.length })
