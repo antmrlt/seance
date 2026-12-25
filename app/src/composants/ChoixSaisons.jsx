@@ -76,7 +76,7 @@ export function ChoixSaisons({ cible, prefs, fermer }) {
       )}
       {saisons?.length === 0 && <p className="texte-second">Aucune saison annoncée pour l’instant : les épisodes arriveront à leur sortie.</p>}
       {saisons?.length > 0 && (
-        <ul className="saisons-choix">
+        <ul className="saisons-choix dialogue-defile">
           {saisons.map((x) => (
             <li key={x.numero}>
               <label>

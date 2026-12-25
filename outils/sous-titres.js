@@ -97,12 +97,57 @@ async function options(app, id) {
   return args
 }
 
+/** Le nom qui aide à trouver les sous-titres : titre d'origine et qualité, que « La Mule (2018).mkv » ne dit pas. */
+async function nomDeRecherche(app, id) {
+  if (!id || app !== LOGICIELS.radarr) return null
+  const m = await appeler(app, `movie/${id}`).then((x) => x.json()).catch(() => null)
+  // Les sites cherchent en lettres latines : un titre d'origine en japonais ne donnerait rien.
+  if (!m?.originalTitle || !m.year || /[^\u0000-\u024f\u2010-\u2026]/.test(m.originalTitle)) return null
+  return `${m.originalTitle} (${m.year}) ${m.movieFile?.quality?.quality?.name ?? ''}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** Un second nom pour le même fichier (lien, sans copie), dans un dossier caché à côté. null si le disque ne sait pas faire. */
+function preter(film, nom) {
+  if (!nom || nom === path.parse(film).name) return null
+  const dossier = path.join(path.dirname(film), `.seance-${process.pid}`)
+  try {
+    fs.mkdirSync(dossier)
+    const lien = path.join(dossier, nom + path.extname(film))
+    fs.linkSync(film, lien)
+    return { dossier, lien }
+  } catch {
+    fs.rmSync(dossier, { recursive: true, force: true })
+    return null
+  }
+}
+
+/** Met le résultat à la place du film, sous le nom du film. */
+async function rendre(film, resultat) {
+  if (!fs.existsSync(film)) throw new Error('le film a changé de place pendant le traitement')
+  const final = path.join(path.dirname(film), path.parse(film).name + path.extname(resultat))
+  if (final !== film && fs.existsSync(final)) throw new Error(`le fichier existe déjà : ${final}`)
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(resultat, final)
+      break
+    } catch (e) {
+      // Un film en cours de lecture est verrouillé sous Windows.
+      if (i >= 10 || !['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e
+      await pause(1000)
+    }
+  }
+  if (final !== film) fs.rmSync(film, { force: true })
+  return final
+}
+
 async function traiter(film, movieId, app = LOGICIELS.radarr) {
   await verrouiller()
+  let pret = null
   try {
     log(`Début : ${film}`)
     suivre(app, movieId, film, 'debut')
-    const r = spawnSync(process.execPath, [CLI, film, ...(await options(app, movieId)), '--replace', '--json'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, APPDATA: ISOLE, XDG_CONFIG_HOME: ISOLE } })
+    pret = preter(film, await nomDeRecherche(app, movieId))
+    const r = spawnSync(process.execPath, [CLI, pret?.lien ?? film, ...(await options(app, movieId)), '--replace', '--json'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, APPDATA: ISOLE, XDG_CONFIG_HOME: ISOLE } })
     let res
     try {
       res = JSON.parse(r.stdout)
@@ -110,6 +155,8 @@ async function traiter(film, movieId, app = LOGICIELS.radarr) {
       suivre(app, movieId, film, 'error')
       return log(`Échec (code ${r.status}) : ${(r.stderr || String(r.error)).trim().split('\n')[0]}`)
     }
+    if (pret && res.status === 'merged') res.output = await rendre(film, res.output)
+    else if (pret) delete res.output
     for (const a of res.added) log(`  ${a.language} : ${a.source}, ${Math.round((a.sync ?? 0) * 100)} % sur la voix, décalage ${a.offset} s`)
     if (res.missing.length) log(`  Rien d'assez bien synchronisé : ${res.missing.join(', ')}`)
     log(`Fin : ${res.status}${res.error ? ` (${res.error})` : ''}`)
@@ -119,6 +166,7 @@ async function traiter(film, movieId, app = LOGICIELS.radarr) {
     log(`Erreur : ${e.message}`)
     suivre(app, movieId, film, 'error')
   } finally {
+    if (pret) fs.rmSync(pret.dossier, { recursive: true, force: true })
     fs.rmSync(VERROU, { force: true })
   }
 }

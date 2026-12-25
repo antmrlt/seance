@@ -78,6 +78,68 @@ test('arrêter, démarrer, surveiller : un arrêt voulu n’est pas annulé, une
   assert.equal((await api('POST', 'systeme/inconnu/demarrer')).statut, 404)
 })
 
+/** Retient les programmes, puis les laisse finir. */
+function retenir(t) {
+  let finir
+  s.programmes.rythme.attendre = new Promise((ok) => (finir = ok))
+  const lacher = () => {
+    s.programmes.rythme.attendre = null
+    finir()
+  }
+  t.after(lacher)
+  return lacher
+}
+const systemeVu = async () => (await api('GET', 'etat')).corps.systeme
+async function jusqua(vrai) {
+  for (let i = 0; i < 100; i++) {
+    if (await vrai()) return
+    await new Promise((ok) => setTimeout(ok, 10))
+  }
+  assert.fail('jamais arrivé')
+}
+
+test('un démarrage est annoncé jusqu’au bout, sans passer pour un arrêt', async (t) => {
+  const { tournent, systeme, appels } = s.programmes
+  tournent.delete('radarr.exe')
+  const lacher = retenir(t)
+  const demande = api('POST', 'systeme/radarr/demarrer')
+  await jusqua(async () => (await systemeVu()).activites.length)
+  let vu = await systemeVu()
+  assert.deepEqual(vu.activites, [{ nom: 'radarr', titre: 'Radarr', texte: 'Démarrage…' }])
+  assert.deepEqual(vu.arretes, [])
+  assert.equal(service((await api('GET', 'systeme')).corps, 'radarr').activite, 'Démarrage…')
+  // La surveillance ne le lance pas une deuxième fois, même s'il n'apparaît pas encore.
+  tournent.delete('radarr.exe')
+  const avant = appels.length
+  await systeme.veiller()
+  assert.equal(appels.length, avant)
+  tournent.add('radarr.exe')
+  lacher()
+  assert.equal((await demande).statut, 200)
+  vu = await systemeVu()
+  assert.deepEqual([vu.activites, vu.arretes], [[], []])
+})
+
+test('mise à jour de qBittorrent : fermé le temps de l’installeur, sans alerte ; un vrai arrêt se voit toujours', async (t) => {
+  const { tournent, poser } = s.programmes
+  const lacher = retenir(t)
+  await api('POST', 'systeme/qbittorrent/installer')
+  await jusqua(() => !tournent.has('qbittorrent.exe'))
+  const vu = await systemeVu()
+  assert.deepEqual(vu.activites, [{ nom: 'qbittorrent', titre: 'qBittorrent', texte: 'Mise à jour…' }])
+  assert.deepEqual(vu.arretes, [])
+  lacher()
+  assert.equal((await fin()).tache.erreur, null)
+  assert.deepEqual((await systemeVu()).activites, [])
+  assert.ok(tournent.has('qbittorrent.exe'))
+
+  // Un vrai arrêt se voit toujours.
+  await api('POST', 'systeme/qbittorrent/arreter')
+  assert.deepEqual((await systemeVu()).arretes.map((a) => a.nom), ['qbittorrent'])
+  await api('POST', 'systeme/qbittorrent/demarrer')
+  poser('qBittorrent', '4.6.3')
+})
+
 test('mettre à jour Sonarr : zip officiel posé dans son dossier, puis relancé', async () => {
   const { appels, exe, tournent } = s.programmes
   const { statut, corps } = await api('POST', 'systeme/sonarr/installer')

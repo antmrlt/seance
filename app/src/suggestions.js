@@ -15,7 +15,19 @@ export function fusionner(listes, sources) {
   return [...par.values()]
 }
 
-export const genresDe = (s) => [...new Set((s.genres ?? []).map(genre))]
+/** Peu de choix, mais larges : les sources donnent une trentaine de genres. La fiche garde les genres précis. */
+const FAMILLES = {
+  action: ['action', 'aventure', 'guerre', 'western', 'martial arts'],
+  comédie: ['comédie'],
+  'policier et thriller': ['policier', 'thriller', 'mystère', 'suspense', 'espionnage', 'judiciaire'],
+  'science-fiction et fantastique': ['science-fiction', 'fantastique', 'surnaturel'],
+  animation: ['animation', 'anime'],
+  horreur: ['horreur'],
+  drame: ['drame', 'romance', 'histoire', 'musique', 'musical'],
+  documentaire: ['documentaire']
+}
+const FAMILLE_DE = new Map(Object.entries(FAMILLES).flatMap(([f, l]) => l.map((g) => [g, f])))
+export const genresDe = (s) => [...new Set((s.genres ?? []).map((g) => FAMILLE_DE.get(genre(g))).filter(Boolean))]
 
 const connus = (a, b) => (b.votes ?? 0) - (a.votes ?? 0)
 /** Une note ne compte que si assez de monde l'a donnée. */
@@ -37,7 +49,6 @@ export const TRIS = [
   ['recents', 'Les plus récents', (l) => alterner(l).sort((a, b) => (b.annee ?? 0) - (a.annee ?? 0))]
 ]
 
-const GENRES_EN_RANGEES = ['action', 'comédie', 'thriller', 'science-fiction', 'animation', 'horreur', 'drame', 'aventure', 'fantastique', 'policier', 'famille', 'romance', 'documentaire']
 export const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Les rangées possibles, dans l'ordre : d'abord les listes du moment, puis ce qu'on tire des sources. */
@@ -55,7 +66,7 @@ export function definitions(annee = new Date().getFullYear()) {
     { cle: 'notes', titre: 'Les films les mieux notés', prend: (s) => film(s) && notee(s) >= 7.3, ordre: parNote },
     { cle: 'series-notees', titre: 'Les séries les mieux notées', prend: (s) => s.type === 'serie' && notee(s) >= 8, ordre: parNote },
     { cle: 'classiques', titre: 'Les classiques', prend: (s) => film(s) && s.annee > 0 && s.annee <= annee - 20, ordre: alterner },
-    ...GENRES_EN_RANGEES.map((g) => ({ cle: `genre-${g}`, titre: majuscule(g), prend: (s) => genresDe(s).includes(g), ordre: alterner })),
+    ...Object.keys(FAMILLES).map((g) => ({ cle: `genre-${g}`, titre: majuscule(g), prend: (s) => genresDe(s).includes(g), ordre: alterner })),
     { cle: 'reste', titre: 'Tout ce que tes sources ont', prend: () => true, ordre: alterner }
   ]
 }

@@ -265,7 +265,7 @@ export function Versions({ cible, fermer, prefs = AUCUNE }) {
         )}
       </div>
 
-      <div className="versions-corps">
+      <div className="versions-corps dialogue-defile">
         {!enAttente && !liste.length && !erreur && <p className="texte-second">Aucune version trouvée pour l’instant sur tes sources.</p>}
         {liste.length > 0 && !acceptees.length && !refusees.length && <p className="texte-second">Aucune version avec ces filtres.</p>}
         {acceptees.length > 0 && <ul className="versions">{acceptees.map(ligne)}</ul>}

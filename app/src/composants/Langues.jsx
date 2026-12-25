@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { api } from '../outils.js'
+import { Icone } from './Icone.jsx'
 
 export const NOMS_LANGUES = { fre: 'Français', eng: 'Anglais', spa: 'Espagnol', ger: 'Allemand', ita: 'Italien', por: 'Portugais', dut: 'Néerlandais', ara: 'Arabe', jpn: 'Japonais', kor: 'Coréen' }
 
+/** Les langues choisies d'abord ; les autres se déplient. */
 function Choix({ titre, choisies, basculer, toutes }) {
+  const [ouvert, setOuvert] = useState(false)
   return (
     <fieldset>
       <legend>{titre}</legend>
@@ -14,11 +17,15 @@ function Choix({ titre, choisies, basculer, toutes }) {
             Toutes
           </button>
         )}
-        {Object.entries(NOMS_LANGUES).map(([code, nom]) => (
+        {Object.entries(NOMS_LANGUES).filter(([code]) => ouvert || choisies.includes(code)).map(([code, nom]) => (
           <button key={code} type="button" className="pastille" aria-pressed={choisies.includes(code)} onClick={() => basculer(code)}>
             {nom}
           </button>
         ))}
+        <button type="button" className="pastille choix-plus" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+          <Icone nom={ouvert ? 'effacer' : 'plus'} taille={14} />
+          {ouvert ? 'Réduire' : 'Autre langue'}
+        </button>
       </div>
     </fieldset>
   )

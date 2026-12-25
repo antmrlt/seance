@@ -54,6 +54,8 @@ export function donnees() {
       { hash: H('e'), name: 'Le.Bureau.des.Legendes.S02', progress: 0.6, dlspeed: 2 * 1024 ** 2, eta: 1200, state: 'downloading', size: 20 * Go, ratio: 0, category: 'sonarr' }
     ],
     historique: [{ downloadId: H('C') }],
+    /** Ce que répond le test d'une source, par nom : { erreur, attendre }. Sans rien : elle fonctionne. */
+    essais: { 'Site bloqué': { erreur: 'Unable to access bloque.test, blocked by CloudFlare Protection.' } },
     sources: [{ id: 1, name: 'Bibliothèque libre', definitionName: 'bibliotheque', enable: true, privacy: 'public', fields: [] }],
     schema: [
       {
@@ -73,7 +75,8 @@ export function donnees() {
       modele('Club ouvert', 'club', 'semiPrivate', 'fr-FR', [[5000, 5070], [100001]]),
       modele('Dépêches Usenet', 'Newznab', 'private', 'en-US', [[2000]], { protocol: 'usenet' }),
       modele('Flux au choix', 'Torznab', 'private', 'en-US', [], { indexerUrls: [''], fields: [{ name: 'baseUrl', label: 'Adresse', type: 'textbox', value: 'https://flux.test' }] }),
-      modele('Autre flux au choix', 'Torznab', 'private', 'en-US', [])
+      modele('Autre flux au choix', 'Torznab', 'private', 'en-US', []),
+      modele('Site bloqué', 'bloque', 'public', 'fr-FR', [[2000]])
     ],
     decouverte: [
       { tmdbId: 2001, title: 'Nosferatu', year: 1922, status: 'released', isTrending: true, ratings: { tmdb: { value: 7.8 } }, genres: ['Horror'], ...affiche('x') },
@@ -117,7 +120,7 @@ const ecouter = (gestion) =>
     const s = createServer(async (req, res) => {
       let corps = ''
       for await (const m of req) corps += m
-      const [statut, valeur, entetes] = gestion(req, new URL(req.url, 'http://x'), corps)
+      const [statut, valeur, entetes] = await gestion(req, new URL(req.url, 'http://x'), corps)
       res.writeHead(statut, entetes).end(typeof valeur === 'string' ? valeur : JSON.stringify(valeur))
     }).listen(0, '127.0.0.1', () => ok(s))
   })
@@ -136,7 +139,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   const media = mkdtempSync(join(tmpdir(), 'seance-'))
   mkdirSync(join(media, 'outils'))
   writeFileSync(join(media, 'cle.xml'), '<Config><ApiKey>cle-secrete</ApiKey></Config>')
-  const arr = (routes) => (req, url, corps) => {
+  const arr = (routes) => async (req, url, corps) => {
     if (req.headers['x-api-key'] !== 'cle-secrete') return [401, { message: 'Unauthorized' }]
     const chemin = url.pathname.replace(/^\/api\/v\d\//, '')
     // Communs aux trois : Séance vérifie qu'ils répondent et qu'ils sont réservés à ce PC.
@@ -144,7 +147,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (req.method === 'GET' && chemin === 'config/host') return [200, { id: 1, bindAddress: '127.0.0.1', authenticationMethod: 'forms' }]
     if (req.method !== 'GET') d.appels.push({ methode: req.method, chemin: chemin + url.search, corps: corps ? JSON.parse(corps) : null })
     if (req.method === 'POST' && chemin === 'command') d.surCommande?.(JSON.parse(corps))
-    const r = routes(req.method, chemin, url, corps && JSON.parse(corps))
+    const r = await routes(req.method, chemin, url, corps && JSON.parse(corps))
     return r === undefined ? [404, { message: 'NotFound' }] : Array.isArray(r) && r.statut ? [r.statut, r.corps] : [200, r]
   }
   const radarr = await ecouter(arr((m, c, url, corps) => {
@@ -161,6 +164,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (c === 'movie') return d.films
     if (c === 'queue') return { records: d.file.map((q) => ({ ...q, movie: d.films.find((x) => x.id === q.movieId) })) }
     if (c === 'history') return { records: d.historique }
+    if (c === 'history/movie') return d.rangements ?? []
     if (c === 'manualimport') return [{ path: 'C:\\dl\\bonus.mkv', size: 1, quality: { q: 1 }, languages: [], releaseGroup: 'X' }, { path: 'C:\\dl\\film.mkv', size: 9, quality: { q: 1 }, languages: [], releaseGroup: 'X' }]
     if (c === 'release') return [
       version('Nosferatu.1922.720p', 'WEBDL-720p', 4.1, ['English'], { quality: { quality: { name: 'WEBDL-720p', resolution: 720 } } }),
@@ -221,8 +225,13 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return id ? (d.series.find((x) => x.id === +id[1]) ?? (+id[1] === 77 ? serieF(77, 'Severance', 2022, [saison(1, true, 0, 9)]) : undefined)) : undefined
   }))
   const tvmaze = await ecouter((req, url) => [200, url.pathname.startsWith('/schedule') ? d.programme : []])
-  const prowlarr = await ecouter(arr((m, c, url, corps) => {
-    if (m === 'POST' && c === 'indexer' && !corps.fields.find((x) => x.name === 'cle').value) return Object.assign([], { statut: 400, corps: [{ errorMessage: 'Clé refusée.' }] })
+  const prowlarr = await ecouter(arr(async (m, c, url, corps) => {
+    if (m === 'POST' && c === 'indexer' && corps.fields.some((x) => x.name === 'cle' && !x.value)) return Object.assign([], { statut: 400, corps: [{ errorMessage: 'Clé refusée.' }] })
+    if (m === 'POST' && c === 'indexer/test' && d.essais[corps.name]) {
+      const { erreur, attendre } = d.essais[corps.name]
+      await attendre
+      return erreur ? Object.assign([], { statut: 400, corps: [{ errorMessage: erreur }] }) : {}
+    }
     if (m !== 'GET') return {}
     if (c === 'indexer') return d.sources
     if (c === 'indexer/schema') return d.schema

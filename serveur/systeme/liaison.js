@@ -1,6 +1,7 @@
 // Relie les programmes entre eux. Chaque fonction peut être relancée : ce qui est déjà en place n'est pas refait,
 // et un réglage que tu as changé toi-même n'est pas écrasé.
 import { pbkdf2Sync, randomBytes, randomInt } from 'node:crypto'
+import { nomDeFilm } from '../noms.js'
 import { attendre, pause } from './commandes.js'
 
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
@@ -83,7 +84,7 @@ export async function relierRadarr(radarr, config, qbId, { script = `${config.ou
   const neuf = await dossierRacine(radarr, config.films)
   const premiereFois = async () => {
     const n = await radarr('GET', 'config/naming')
-    await radarr('PUT', `config/naming/${n.id}`, { ...n, renameMovies: true })
+    await radarr('PUT', `config/naming/${n.id}`, { ...n, renameMovies: true, standardMovieFormat: nomDeFilm(false), movieFolderFormat: nomDeFilm(false) })
     const q = (await radarr('GET', 'qualitydefinition')).find((x) => x.title === 'Bluray-1080p')
     if (q) await radarr('PUT', `qualitydefinition/${q.id}`, { ...q, maxSize: 150, preferredSize: 100 })
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { actif, choisir } from '../livraisons.js'
 import { accord, api, debit, taille } from '../outils.js'
+import { Bouton } from './Bouton.jsx'
 import { ConnexionQb } from './ConnexionQb.jsx'
 import { Langues } from './Langues.jsx'
 
@@ -35,6 +36,7 @@ export function ChoixVitesse() {
 function resumeServices(s, docker) {
   if (!s) return 'qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres.'
   if (s.tache && !s.tache.fin) return `${s.tache.titre} en cours…`
+  if (s.activites?.length) return s.activites.map((a) => `${a.titre} : ${a.texte.toLowerCase()}`).join(' ')
   if (s.manquants.length) return `Pas encore installé : ${s.manquants.join(', ')}.`
   if (s.arretes.length) return `Arrêté : ${s.arretes.map((a) => a.titre).join(', ')}.`
   if (docker) return 'Gérés par Docker.'
@@ -65,7 +67,7 @@ function SurCetAppareil() {
   )
 }
 
-/** Les noms des fichiers : titre et année, et en français si on veut. Radarr renomme tout ce qui existe déjà. */
+/** Les noms des fichiers : le titre seul, et en français si on veut. Radarr renomme tout ce qui existe déjà. */
 function Noms() {
   const { etat, agir, confirmer } = useSeance()
   const [noms, setNoms] = useState(null)
@@ -91,8 +93,8 @@ function Noms() {
       <label className="interrupteur">
         <input type="checkbox" role="switch" checked={noms.renommer} onChange={(e) => changer({ ...noms, renommer: e.target.checked })} />
         <span>
-          Titre et année seulement
-          <small>{exemple ? `${exemple.titre} (${exemple.annee}).mkv` : 'Le Titre (2014).mkv'}</small>
+          Titre seulement
+          <small>{exemple ? `${exemple.titre}.mkv` : 'Le Titre.mkv'}</small>
         </span>
       </label>
       <label className="interrupteur">
@@ -168,9 +170,9 @@ export function Reglages() {
             {qb === 'eteint' && etat.docker ? (
               <p className="texte-second">qBittorrent ne répond pas. Docker le relance seul ; sinon : docker compose restart qbittorrent.</p>
             ) : qb === 'eteint' ? (
-              <button type="button" className="bouton discret large" onClick={() => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent démarre.')}>
+              <Bouton className="bouton discret large" encours={Boolean(etat.systeme?.activites?.some((a) => a.nom === 'qbittorrent'))} onClick={() => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent est lancé.')}>
                 Démarrer qBittorrent
-              </button>
+              </Bouton>
             ) : (
               <button type="button" className="bouton discret large" onClick={() => setConnexion(true)}>
                 Connecter qBittorrent

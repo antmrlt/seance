@@ -1,4 +1,4 @@
-// Le compte de Séance : un seul utilisateur, un mot de passe ET un code à usage unique, ou une clé d'accès.
+// Le compte de Séance : un seul utilisateur, un mot de passe (avec, s'il l'active, un code du téléphone), ou une clé d'accès.
 // Ce que garde donnees/compte.json ne permet pas de se connecter : le mot de passe est haché (scrypt), le secret des
 // codes est chiffré avec une clé tirée du mot de passe, et des sessions et codes de secours il n'y a que l'empreinte.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
@@ -192,7 +192,7 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
     return { bon, cle, rendre }
   }
   /**
-   * Mot de passe et code, vérifiés ensemble : la réponse ne dit pas lequel des deux est faux. Le code est marqué
+   * Le mot de passe, et le code s'il est activé (totp n'est pas null), vérifiés ensemble : la réponse ne dit pas lequel des deux est faux. Le code est marqué
    * comme utilisé avant de rendre la main, pour que deux demandes simultanées ne s'en servent pas deux fois.
    */
   async function identifier(client, { motDePasse, code }) {
@@ -200,7 +200,8 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
     const v = exiger()
     const saisi = recopie(code)
     let suite = null
-    if (bon && /^\d{6}$/.test(saisi)) {
+    if (bon && !v.totp) suite = { mode: 'mot de passe' }
+    else if (bon && /^\d{6}$/.test(saisi)) {
       const pas = verifierTotp(dechiffrer(cle, v.totp.secret), saisi, v.totp.dernierPas, horloge())
       if (pas !== null) suite = { mode: 'mot de passe', totp: { ...v.totp, dernierPas: pas } }
     } else if (bon && saisi.length === 16) {
@@ -210,7 +211,7 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
     if (!suite) {
       // Le bon mot de passe avec un mauvais code mérite d'être vu : quelqu'un le connaît peut-être.
       noter(client, 'refus', bon ? 'bon mot de passe, mauvais code' : 'mauvais mot de passe')
-      throw new Erreur('Mot de passe ou code refusé. Un même code ne sert qu’une fois.', 401)
+      throw new Erreur(v.totp ? 'Mot de passe ou code refusé. Un même code ne sert qu’une fois.' : 'Ce n’est pas le bon mot de passe.', 401)
     }
     const { mode, ...change } = suite
     ecrire({ ...v, ...change })
@@ -361,24 +362,17 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
     'GET session': (c) => {
       const v = lire()
       if (!v) return { etape: 'creer', code: exigerCode }
-      return { etape: session(c) ? 'ouverte' : 'connexion', cle: Boolean(c.rpId) && v.cles.some((k) => k.rpId === c.rpId) }
+      return { etape: session(c) ? 'ouverte' : 'connexion', codes: Boolean(v.totp), cle: Boolean(c.rpId) && v.cles.some((k) => k.rpId === c.rpId) }
     },
-    'POST compte/preparer': (c, { installation }) => {
-      verifierInstallation(c, installation)
-      return preparerCodes('creation')
-    },
-    'POST compte/creer': async (c, { installation, ticket, motDePasse, code, rester }) => {
+    'POST compte/creer': async (c, { installation, motDePasse, rester }) => {
       verifierInstallation(c, installation)
       const m = verifierMotDePasse(motDePasse)
-      const { secret, pas } = secretConfirme(ticket, 'creation', code)
-      const { motDePasse: hache, cle } = await nouveauSecret(m)
+      const { motDePasse: hache } = await nouveauSecret(m)
       if (lire()) throw new Erreur('Le compte existe déjà.', 409)
-      const { codes, secours } = nouveauxCodes()
-      ecrire({ version: 1, id: randomBytes(16).toString('base64url'), cree: horloge(), motDePasse: hache, totp: { secret: chiffrer(cle, secret), dernierPas: pas }, secours, cles: [], appareils: [], sessions: [] })
-      tickets.clear()
+      ecrire({ version: 1, id: randomBytes(16).toString('base64url'), cree: horloge(), motDePasse: hache, totp: null, secours: [], cles: [], appareils: [], sessions: [] })
       rmSync(fichierCode, { force: true })
       noter(c, 'creation')
-      return { corps: { secours: codes }, cookies: ouvrirSession(c, { rester }) }
+      return { corps: null, cookies: ouvrirSession(c, { rester }) }
     },
     'POST session/ouvrir': async (c, { motDePasse, code, rester }) => {
       const mode = await identifier(c, { motDePasse, code })
@@ -418,6 +412,7 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
       const v = exiger()
       return {
         cree: v.cree,
+        codes: Boolean(v.totp),
         secours: v.secours.length,
         clePossible: Boolean(c.rpId),
         cles: v.cles.map((k) => ({ id: k.id, nom: k.nom, cree: k.cree, vu: k.vu ?? null, ici: k.rpId === c.rpId })),
@@ -453,11 +448,12 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
       rendre()
       const n = await nouveauSecret(m)
       const v = exiger()
-      ecrire({ ...v, motDePasse: n.motDePasse, totp: { ...v.totp, secret: chiffrer(n.cle, dechiffrer(cle, v.totp.secret)) }, sessions: fermerAutres(v, s) })
+      ecrire({ ...v, motDePasse: n.motDePasse, totp: v.totp && { ...v.totp, secret: chiffrer(n.cle, dechiffrer(cle, v.totp.secret)) }, sessions: fermerAutres(v, s) })
       noter(c, 'mot-de-passe')
       return null
     },
     'POST compte/codes/preparer': (_, __, s) => preparerCodes(s.id),
+    /** Active le code du téléphone, ou change d'application. La première fois, donne les codes de secours. */
     'PUT compte/codes': async (c, { motDePasse, ticket, code }, s) => {
       const { secret, pas } = secretConfirme(ticket, s.id, code)
       const { bon, cle, rendre } = await motDePasseBon(c, motDePasse)
@@ -467,14 +463,24 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
       }
       rendre()
       const v = exiger()
-      ecrire({ ...v, totp: { secret: chiffrer(cle, secret), dernierPas: pas }, sessions: fermerAutres(v, s) })
+      const neufs = v.totp ? null : nouveauxCodes()
+      ecrire({ ...v, totp: { secret: chiffrer(cle, secret), dernierPas: pas }, secours: neufs?.secours ?? v.secours, sessions: fermerAutres(v, s) })
       tickets.delete(ticket)
-      noter(c, 'codes')
+      noter(c, neufs ? 'codes-actives' : 'codes')
+      return { secours: neufs?.codes ?? null }
+    },
+    'DELETE compte/codes': (c) => {
+      const v = exiger()
+      if (!v.totp) return null
+      ecrire({ ...v, totp: null, secours: [] })
+      noter(c, 'codes-retires')
       return null
     },
     'POST compte/secours': (c) => {
+      const v = exiger()
+      if (!v.totp) throw new Erreur('Le code du téléphone n’est pas activé.', 409)
       const { codes, secours } = nouveauxCodes()
-      ecrire({ ...exiger(), secours })
+      ecrire({ ...v, secours })
       noter(c, 'secours')
       return { secours: codes }
     },

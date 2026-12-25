@@ -162,7 +162,8 @@ test('renommer : titre et année, et titres français sur demande', async () => 
   assert.deepEqual((await api('GET', 'reglages/noms')).corps, { renommer: false, francais: false })
   s.d.appels.length = 0
   await api('PUT', 'reglages/noms', { renommer: true, francais: true })
-  assert.equal(dernier('config/naming').corps.standardMovieFormat, '{Movie Title} ({Release Year})')
+  assert.equal(dernier('config/naming').corps.standardMovieFormat, '{Movie Title:FR} ({Release Year})')
+  assert.equal(dernier('config/naming').corps.movieFolderFormat, '{Movie Title:FR} ({Release Year})')
   assert.equal(dernier('config/ui').corps.movieInfoLanguage, 2)
   for (let i = 0; i < 50 && !s.d.appels.some((a) => a.corps?.name === 'RenameMovie'); i++) await new Promise((ok) => setTimeout(ok, 20))
   const noms = s.d.appels.filter((a) => a.chemin === 'command').map((a) => a.corps.name)
@@ -363,4 +364,18 @@ test('coffre : illisible en clair, relisible par ce compte', { skip: process.pla
   const { readFileSync } = await import('node:fs')
   assert.ok(!Buffer.from(readFileSync(`${s.config.media}/x/secret`, 'utf8'), 'base64').toString('latin1').includes('admin'))
   assert.deepEqual(await c.lire(), { utilisateur: 'admin', motDePasse: 'é"$x' })
+})
+
+test('versions : l’actuelle reste reconnue quand le fichier a été renommé', async (t) => {
+  const f = s.d.films.find((x) => x.id === 1)
+  const avant = f.movieFile
+  t.after(() => ((f.movieFile = avant), delete s.d.rangements))
+  f.movieFile = { ...avant, sceneName: undefined }
+  s.d.rangements = [
+    { date: '2026-01-01T00:00:00Z', sourceTitle: 'Nosferatu.1922.720p' },
+    { date: '2026-02-01T00:00:00Z', sourceTitle: 'Nosferatu 1922 1080p x265' }
+  ]
+  const { corps } = await api('GET', 'films/1/versions')
+  assert.equal(corps.filter((v) => v.actuelle).length, 1)
+  assert.match(corps.find((v) => v.actuelle).titre ?? corps.find((v) => v.actuelle).title, /1080p.x265/)
 })

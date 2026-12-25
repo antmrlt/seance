@@ -27,6 +27,8 @@ export function systemeFaux({ config, qb, cle, enMarche = ['qbittorrent.exe', 'r
   ]
   const tournent = new Set(enMarche)
   const appels = []
+  /** `rythme.attendre` : une promesse qui retient les programmes au démarrage et l'installeur de qBittorrent. */
+  const rythme = { attendre: null }
   const versions = { qbittorrent: '5.3.0', prowlarr: '3.2.1.5871', radarr: '7.1.2.11103', sonarr: '4.0.20.3014', ...dernieres }
   const url = (s) => (s.nom === 'qbittorrent' ? `https://exemple.test/qbittorrent_${versions.qbittorrent}_x64_setup.exe` : `https://exemple.test/${s.titre}.main.${versions[s.nom]}.win-x64.zip`)
 
@@ -42,7 +44,10 @@ export function systemeFaux({ config, qb, cle, enMarche = ['qbittorrent.exe', 'r
       appels.push(['tuer', image, Boolean(force)])
       if (force) tournent.delete(image.toLowerCase())
     },
-    portOuvert: async (port) => services.some((s) => s.port === port && tournent.has(s.image.toLowerCase())),
+    portOuvert: async (port) => {
+      await rythme.attendre
+      return services.some((s) => s.port === port && tournent.has(s.image.toLowerCase()))
+    },
     attendre: async (condition) => {
       for (let i = 0; i < 10; i++) {
         try {
@@ -70,6 +75,7 @@ export function systemeFaux({ config, qb, cle, enMarche = ['qbittorrent.exe', 'r
       return dossier
     },
     eleve: async (programme, args) => {
+      await rythme.attendre
       appels.push(['eleve', basename(programme), ...args])
       const v = /qbittorrent_([\d.]+)_x64/.exec(readFileSync(programme, 'utf8'))?.[1]
       if (v) poser('qBittorrent', v)
@@ -115,5 +121,5 @@ export function systemeFaux({ config, qb, cle, enMarche = ['qbittorrent.exe', 'r
     qbIni,
     windows: { avecWindows: () => avecWindows, reglerAvecWindows: async (v) => (avecWindows = v), relancerSeance: () => appels.push(['relancer']) }
   })
-  return { systeme, appels, tournent, exe, poser, coffre: () => coffre, qbIni }
+  return { systeme, rythme, appels, tournent, exe, poser, coffre: () => coffre, qbIni }
 }

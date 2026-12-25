@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { demarrer } from './faux.js'
 import { dispoSerie, identite, reconnaitre } from '../serveur/modele.js'
-import { composer, fusionner } from '../app/src/suggestions.js'
+import { composer, definitions, fusionner, genresDe } from '../app/src/suggestions.js'
 
 let s
 before(async () => (s = await demarrer()))
@@ -56,6 +56,12 @@ test('découverte par les sources : ce qui est disponible, reconnu et pas déjà
   // Rien de neuf : la liste n'est pas renvoyée, et les sources ne sont pas réinterrogées.
   const encore = await api(`decouverte/sources?v=${r.version}`)
   assert.deepEqual([encore.titres, encore.avancement], [null, null])
+})
+
+test('genres : une trentaine ramenée à huit familles', () => {
+  assert.deepEqual(genresDe({ genres: ['Crime', 'Thriller', 'Mystery', 'Food'] }), ['policier et thriller'])
+  assert.deepEqual(genresDe({ genres: ['Anime', 'Animation', 'Fantasy'] }), ['animation', 'science-fiction et fantastique'])
+  assert.equal(definitions(2026).filter((d) => d.cle.startsWith('genre-')).length, 8)
 })
 
 test('page : un titre des deux côtés garde sa rangée avec la meilleure disponibilité, et n’apparaît qu’une fois', () => {

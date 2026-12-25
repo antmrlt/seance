@@ -1,17 +1,29 @@
-import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Icone } from './Icone.jsx'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useSeance } from '../App.jsx'
 import { api, entier } from '../outils.js'
+import { Bouton, Roue } from './Bouton.jsx'
+import { Icone } from './Icone.jsx'
 
 /** La confidentialité, dans les mots de Prowlarr. L'ordre sert aussi au tri « sans compte d'abord ». */
 const ACCES = [
-  ['public', 'Public'],
-  ['semiPrivate', 'Semi-privé'],
-  ['private', 'Privé']
+  ['public', 'Public', 'Sans compte'],
+  ['semiPrivate', 'Semi-privé', 'Inscription ouverte'],
+  ['private', 'Privé', 'Compte, souvent sur invitation']
 ]
+export const TEXTE_ACCES = { public: 'Accès libre', private: 'Compte nécessaire', semiPrivate: 'Inscription nécessaire' }
 const NOM_ACCES = Object.fromEntries(ACCES)
 const RANG_ACCES = Object.fromEntries(ACCES.map(([v], i) => [v, i]))
 
-/** Les catégories proposées d'emblée ; les autres sont dans « Plus de catégories ». */
+/** Le dernier test d'une source, sans l'ajouter. L'ordre sert au tri « celles qui fonctionnent d'abord ». */
+const TESTS = [
+  ['ok', 'Fonctionne'],
+  ['non', 'Pas testée'],
+  ['ko', 'Ne fonctionne pas']
+]
+const RANG_TEST = Object.fromEntries(TESTS.map(([v], i) => [v, i]))
+const testDe = (r) => (!r ? 'non' : r.ok ? 'ok' : 'ko')
+
+/** Les catégories proposées d'emblée ; les autres se déplient. */
 const PRINCIPALES = [2000, 5000, 5070, 5080]
 const GROUPES = [2000, 5000, 3000, 7000, 1000, 4000, 8000, 6000]
 const CATEGORIES = {
@@ -42,7 +54,8 @@ const parNom = (a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' 
 const TRIS = {
   nom: ['Nom', () => 0],
   acces: ['Sans compte d’abord', (a, b) => (RANG_ACCES[a.acces] ?? 9) - (RANG_ACCES[b.acces] ?? 9)],
-  langue: ['Langue', (a, b) => a.nomLangue.localeCompare(b.nomLangue, 'fr')]
+  langue: ['Langue', (a, b) => a.nomLangue.localeCompare(b.nomLangue, 'fr')],
+  test: ['Celles qui fonctionnent d’abord', (a, b, etat) => RANG_TEST[etat(a)] - RANG_TEST[etat(b)]]
 }
 
 function preparer({ sources, categories, usenet }) {
@@ -63,68 +76,65 @@ function preparer({ sources, categories, usenet }) {
 
 const basculer = (liste, v) => (liste.includes(v) ? liste.filter((x) => x !== v) : [...liste, v])
 
-function Pastille({ actif, compte, onClick, children }) {
-  return (
-    <button type="button" className="pastille" aria-pressed={actif} onClick={onClick}>
-      {children}
-      <span className="compte">{entier(compte)}</span>
-    </button>
-  )
-}
-
 function Cases({ options, choisies, compte, onChange }) {
-  return options.map(([v, nom]) => (
-    <label key={v} className={compte(v) || choisies.includes(v) ? '' : 'sans'}>
+  return options.map(([v, nom, detail]) => (
+    <label key={v} className={`cat-case${compte(v) || choisies.includes(v) ? '' : ' sans'}`}>
       <input type="checkbox" checked={choisies.includes(v)} onChange={() => onChange(basculer(choisies, v))} />
-      <span>{nom}</span>
+      <span>
+        {nom}
+        {detail && <small>{detail}</small>}
+      </span>
       <span className="compte">{entier(compte(v))}</span>
     </label>
   ))
 }
 
-/** Des pastilles pour le courant, et un volet à cocher pour tout le reste. */
-function Filtre({ titre, pastilles, plus, ouvert, ouvrir, note, children }) {
-  const bouton = useRef(null)
-  const id = useId()
-  const echap = (e) => {
-    if (e.key !== 'Escape' || !ouvert) return
-    // La fenêtre reste ouverte : Échap ne ferme que le volet.
-    e.preventDefault()
-    e.stopPropagation()
-    ouvrir(false)
-    bouton.current.focus()
-  }
+/** Un filtre : le courant à cocher d'emblée, le reste se déplie dessous. */
+function Filtre({ titre, plus, note, reste, children }) {
+  const [ouvert, setOuvert] = useState(false)
   return (
-    <div className="cat-filtre" role="group" aria-labelledby={id} onKeyDown={echap}>
-      <span id={id} className="cat-titre">
-        {titre}
-      </span>
-      <div className="cat-pastilles">
-        {pastilles}
-        {plus && (
-          <button type="button" ref={bouton} className="pastille cat-plus" aria-expanded={ouvert} onClick={() => ouvrir(!ouvert)}>
-            {plus}
-            <Icone nom="bas" taille={14} />
-          </button>
-        )}
-      </div>
-      {ouvert && <div className="cat-volet">{children}</div>}
+    <fieldset className="cat-filtre">
+      <legend>{titre}</legend>
+      {children}
+      {ouvert && reste}
+      {plus && (
+        <button type="button" className="cat-plus" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+          {ouvert ? 'Réduire' : plus}
+          <Icone nom="bas" taille={14} />
+        </button>
+      )}
       {note && <p className="cat-note">{note}</p>}
-    </div>
+    </fieldset>
   )
 }
 
-const Ligne = memo(function Ligne({ s, choisir }) {
+/** Les résultats des tests, relus chaque seconde et demie pendant qu'ils tournent. */
+function useEssais() {
+  const [e, setE] = useState({ passe: null, resultats: {} })
+  const encours = Boolean(e.passe && !e.passe.fin)
+  useEffect(() => {
+    const lire = () => api('GET', 'essais-sources').then(setE, () => {})
+    void lire()
+    if (!encours) return
+    const m = setInterval(lire, 1500)
+    return () => clearInterval(m)
+  }, [encours])
+  return { ...e, encours, setE }
+}
+
+const Ligne = memo(function Ligne({ s, essai, ajoutee, choisir }) {
   return (
     <li>
-      <button type="button" data-n={s.n} aria-disabled={s.ajoutee || undefined} onClick={() => !s.ajoutee && choisir({ n: s.n, nom: s.nom })}>
+      <button type="button" data-n={s.n} aria-disabled={ajoutee || undefined} onClick={() => !ajoutee && choisir(s)}>
         <span className="cat-nom">
           <strong>{s.nom}</strong>
-          {s.ajoutee && (
+          {ajoutee ? (
             <span className="cat-deja">
               <Icone nom="coche" taille={13} />
               Déjà ajoutée
             </span>
+          ) : (
+            essai && <span className={`cat-test ${essai.ok ? 'ok' : 'ko'}`}>{essai.ok ? 'Fonctionne' : essai.raison}</span>
           )}
         </span>
         <span className="cat-infos">{[NOM_ACCES[s.acces] ?? s.acces, s.nomLangue, s.genres.join(', ')].filter(Boolean).join(' · ')}</span>
@@ -134,18 +144,19 @@ const Ligne = memo(function Ligne({ s, choisir }) {
   )
 })
 
-/** La fenêtre « Ajouter une source » : les filtres de Prowlarr (nom, confidentialité, langue, catégories) et leur compte. */
-export function Catalogue({ choisir, cache }) {
+/** Le catalogue des sources : les filtres de Prowlarr (nom, confidentialité, langue, catégories) et leur compte. */
+export function Catalogue({ choisir, ouverte, ajoutees, nommer }) {
+  const { agir } = useSeance()
+  const { passe, resultats: essais, encours, setE } = useEssais()
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState('')
   const [q, setQ] = useState('')
   const [acces, setAcces] = useState([])
   const [codes, setCodes] = useState([])
   const [cats, setCats] = useState([])
+  const [tests, setTests] = useState([])
   const [tri, setTri] = useState('nom')
-  const [panneau, setPanneau] = useState(null)
   const [deplie, setDeplie] = useState(false)
-  const choisie = useRef(null)
   const deplier = useRef(null)
   const zone = useRef(null)
 
@@ -156,26 +167,22 @@ export function Catalogue({ choisir, cache }) {
     )
   }, [])
 
-  const ouvrirLigne = useCallback(
-    (s) => {
-      choisie.current = s.n
-      choisir(s)
-    },
-    [choisir]
-  )
-  // Au retour du formulaire, le clavier reprend sur la source qu'on venait d'ouvrir, avec ses filtres.
+  // Le nom de la source ouverte, pour le titre de sa fenêtre (l'adresse n'en donne que le numéro).
   useEffect(() => {
-    if (!cache && choisie.current !== null) zone.current?.querySelector(`[data-n="${choisie.current}"]`)?.focus()
-  }, [cache])
+    const s = ouverte && donnees?.liste.find((x) => String(x.n) === ouverte)
+    if (s) nommer(s.nom)
+  }, [ouverte, donnees, nommer])
 
   const texte = simple(useDeferredValue(q).trim())
   const vue = useMemo(() => {
     if (!donnees) return null
+    const etat = (s) => testDe(essais[s.nom])
     // Comme Prowlarr : plusieurs accès ou langues s'additionnent, les catégories doivent toutes y être.
     const garde = (s, sauf) =>
       (!texte || s.texte.includes(texte)) &&
       (sauf === 'acces' || !acces.length || acces.includes(s.acces)) &&
       (sauf === 'langue' || !codes.length || codes.includes(s.code)) &&
+      (sauf === 'test' || !tests.length || tests.includes(etat(s))) &&
       cats.every((c) => s.cats.has(c))
     const compter = (liste, cle) => {
       const n = new Map()
@@ -185,23 +192,31 @@ export function Catalogue({ choisir, cache }) {
     const resultats = donnees.liste.filter((s) => garde(s))
     // En cherchant : les noms qui commencent par le texte, puis ceux qui le contiennent, puis les descriptions.
     const rang = (s) => (!texte || s.nomSimple.startsWith(texte) ? 0 : s.nomSimple.includes(texte) ? 1 : 2)
-    resultats.sort((a, b) => rang(a) - rang(b) || TRIS[tri][1](a, b) || parNom(a, b))
+    resultats.sort((a, b) => rang(a) - rang(b) || TRIS[tri][1](a, b, etat) || parNom(a, b))
     return {
       resultats,
       parAcces: compter(donnees.liste.filter((s) => garde(s, 'acces')), (s) => [s.acces]),
       parLangue: compter(donnees.liste.filter((s) => garde(s, 'langue')), (s) => [s.code]),
+      parTest: compter(donnees.liste.filter((s) => garde(s, 'test')), (s) => [etat(s)]),
       parCategorie: compter(resultats, (s) => s.cats),
       usenet: texte.length > 2 ? donnees.usenet.find((s) => s.nomSimple.includes(texte)) : null
     }
-  }, [donnees, texte, acces, codes, cats, tri])
+  }, [donnees, texte, acces, codes, cats, tests, essais, tri])
 
-  const actifs = acces.length + codes.length + cats.length
+  const actifs = acces.length + codes.length + cats.length + tests.length
   const effacer = () => {
     setAcces([])
     setCodes([])
     setCats([])
+    setTests([])
     setQ('')
   }
+  // Parmi celles affichées : les publiques jamais testées, ou toutes les publiques quand elles l'ont déjà été.
+  const publiques = vue ? vue.resultats.filter((s) => s.acces === 'public' && !s.ajoutee && !ajoutees.has(s.n)) : []
+  const neuves = publiques.filter((s) => !essais[s.nom])
+  const aTester = neuves.length ? neuves : publiques
+  const tester = () => agir(async () => setE(await api('POST', 'essais-sources', { n: aTester.map((s) => s.n) })))
+  const arreter = () => agir(async () => setE(await api('DELETE', 'essais-sources')))
   /** Flèches haut et bas : de la recherche à la liste, puis d'une ligne à l'autre. */
   const fleches = (e) => {
     const pas = { ArrowDown: 1, ArrowUp: -1 }[e.key]
@@ -215,97 +230,68 @@ export function Catalogue({ choisir, cache }) {
   }
 
   const nomCategorie = (id) => donnees.noms.get(id) ?? CATEGORIES[id]
-  const pastillesLangue = donnees ? [...new Set(['fr', 'en', ...codes])].filter((c) => donnees.langues.some(([v]) => v === c)) : []
-  const pastillesCategorie = donnees ? [...new Set([...PRINCIPALES, ...cats])].filter((c) => donnees.noms.has(c)) : []
+  // Une langue ou une catégorie cochée reste visible une fois le reste replié.
+  const languesEnTete = donnees ? donnees.langues.filter(([c]) => ['fr', 'en'].includes(c) || codes.includes(c)) : []
+  const categoriesEnTete = donnees ? [...new Set([...PRINCIPALES, ...cats])].filter((c) => donnees.noms.has(c)).map((id) => [id, nomCategorie(id)]) : []
+  const enTete = new Set([...languesEnTete, ...categoriesEnTete].map(([v]) => v))
+  const resume = vue && `${entier(vue.resultats.length)} ${vue.resultats.length > 1 ? 'sources' : 'source'}`
 
+  if (erreur) return <p className="souci">{erreur}</p>
   return (
-    <div className="cat" hidden={cache} ref={zone} onKeyDown={fleches}>
-      <div className="cat-recherche">
-        <label>
+    <div className="cat" ref={zone} onKeyDown={fleches}>
+      <div className="cat-tete">
+        <label className="filtre-texte cat-recherche">
           <span className="invisible">Chercher un site par nom ou description</span>
-          <input type="search" placeholder="Nom du site ou description" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
+          <Icone nom="chercher" />
+          <input type="search" placeholder="Nom du site ou description" autoComplete="off" autoFocus={!ouverte} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <button type="button" ref={deplier} className="bouton discret cat-deplier" aria-expanded={deplie} onClick={() => setDeplie(!deplie)}>
           Filtres{actifs ? ` (${actifs})` : ''}
         </button>
+        <label className="cat-tri">
+          Trier par
+          <select value={tri} onChange={(e) => setTri(e.target.value)}>
+            {Object.entries(TRIS).map(([v, [nom]]) => (
+              <option key={v} value={v}>
+                {nom}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
-      {erreur ? (
-        <p className="souci">{erreur}</p>
-      ) : !vue ? (
-        <p className="texte-second">Chargement du catalogue…</p>
+      {!vue ? (
+        <p className="texte-second cat-attente">Chargement du catalogue…</p>
       ) : (
         <>
           <div className={`cat-filtres${deplie ? ' deplie' : ''}`}>
-            <Filtre
-              titre="Confidentialité"
-              note="Public : sans compte. Semi-privé : inscription ouverte. Privé : il faut y avoir un compte, souvent sur invitation."
-              pastilles={ACCES.map(([v, nom]) => (
-                <Pastille key={v} actif={acces.includes(v)} compte={vue.parAcces(v)} onClick={() => setAcces(basculer(acces, v))}>
-                  {nom}
-                </Pastille>
-              ))}
-            />
-            <Filtre
-              titre="Catégories"
-              plus="Plus de catégories"
-              ouvert={panneau === 'categories'}
-              ouvrir={(o) => setPanneau(o ? 'categories' : null)}
-              note={cats.length > 1 ? 'Une source doit avoir toutes les catégories choisies.' : ''}
-              pastilles={pastillesCategorie.map((v) => (
-                <Pastille key={v} actif={cats.includes(v)} compte={vue.parCategorie(v)} onClick={() => setCats(basculer(cats, v))}>
-                  {nomCategorie(v)}
-                </Pastille>
-              ))}
-            >
-              {GROUPES.filter((g) => donnees.noms.has(g)).map((g) => (
-                <div key={g} role="group" aria-label={nomCategorie(g)} className="cat-groupe">
-                  <Cases options={[...donnees.noms.keys()].filter((id) => id - (id % 1000) === g).sort((a, b) => a - b).map((id) => [id, nomCategorie(id)])} choisies={cats} compte={vue.parCategorie} onChange={setCats} />
-                </div>
-              ))}
+            <Filtre titre="Accès">
+              <Cases options={ACCES} choisies={acces} compte={vue.parAcces} onChange={setAcces} />
+            </Filtre>
+            <Filtre titre="Test" note="Seules les sources publiques se testent sans compte.">
+              <Cases options={TESTS} choisies={tests} compte={vue.parTest} onChange={setTests} />
             </Filtre>
             <Filtre
               titre="Langue"
               plus="Autres langues"
-              ouvert={panneau === 'langues'}
-              ouvrir={(o) => setPanneau(o ? 'langues' : null)}
-              pastilles={pastillesLangue.map((v) => (
-                <Pastille key={v} actif={codes.includes(v)} compte={vue.parLangue(v)} onClick={() => setCodes(basculer(codes, v))}>
-                  {nomLangue(v)}
-                </Pastille>
+              reste={<Cases options={donnees.langues.filter(([c]) => !enTete.has(c))} choisies={codes} compte={vue.parLangue} onChange={setCodes} />}
+            >
+              <Cases options={languesEnTete} choisies={codes} compte={vue.parLangue} onChange={setCodes} />
+            </Filtre>
+            <Filtre
+              titre="Contenu"
+              plus="Plus de catégories"
+              note={cats.length > 1 ? 'Une source doit avoir toutes les catégories choisies.' : ''}
+              reste={GROUPES.filter((g) => donnees.noms.has(g)).map((g) => (
+                <div key={g} role="group" aria-label={nomCategorie(g)} className="cat-groupe">
+                  <Cases options={[...donnees.noms.keys()].filter((id) => id - (id % 1000) === g && !enTete.has(id)).sort((a, b) => a - b).map((id) => [id, nomCategorie(id)])} choisies={cats} compte={vue.parCategorie} onChange={setCats} />
+                </div>
               ))}
             >
-              <div className="cat-groupe">
-                <Cases options={donnees.langues} choisies={codes} compte={vue.parLangue} onChange={setCodes} />
-              </div>
+              <Cases options={categoriesEnTete} choisies={cats} compte={vue.parCategorie} onChange={setCats} />
             </Filtre>
-            {donnees.usenet.length > 0 && <p className="cat-note">Torrent seulement : qBittorrent ne lit pas l’Usenet, les {entier(donnees.usenet.length)} sites de ce protocole sont écartés.</p>}
-          </div>
-
-          <div className="cat-barre">
-            <p role="status">
-              <strong>{entier(vue.resultats.length)}</strong> {vue.resultats.length > 1 ? 'sources' : 'source'}
-              {vue.resultats.length < donnees.liste.length && <span className="texte-second"> sur {entier(donnees.liste.length)}</span>}
-            </p>
-            {(actifs > 0 || q) && (
-              <button type="button" className="bouton discret petit" onClick={effacer}>
-                Effacer les filtres
-              </button>
-            )}
-            <label className="cat-tri">
-              Trier par
-              <select value={tri} onChange={(e) => setTri(e.target.value)}>
-                {Object.entries(TRIS).map(([v, [nom]]) => (
-                  <option key={v} value={v}>
-                    {nom}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {/* Sur un petit écran, les filtres prennent toute la place : ce bouton ramène la liste. */}
-          {deplie && (
+            {donnees.usenet.length > 0 && <p className="cat-note">Torrent seulement : les sites Usenet ne sont pas listés, qBittorrent ne les lit pas.</p>}
+            {/* Sur un petit écran, les filtres prennent toute la place : ce bouton ramène la liste. */}
             <button
               type="button"
               className="bouton ambre cat-voir"
@@ -314,15 +300,51 @@ export function Catalogue({ choisir, cache }) {
                 deplier.current.focus()
               }}
             >
-              Voir {entier(vue.resultats.length)} {vue.resultats.length > 1 ? 'sources' : 'source'}
+              Voir {resume}
             </button>
-          )}
+          </div>
 
-          <div className="catalogue">
+          <div className="cat-resultats">
+            <div className="cat-barre">
+              <p role="status">
+                <strong>{resume}</strong>
+                {vue.resultats.length < donnees.liste.length && <span className="texte-second"> sur {entier(donnees.liste.length)}</span>}
+              </p>
+              {(actifs > 0 || q) && (
+                <button type="button" className="lien-bouton" onClick={effacer}>
+                  Effacer les filtres
+                </button>
+              )}
+              {!encours && aTester.length > 0 && (
+                <Bouton className="bouton discret petit cat-tester" onClick={tester}>
+                  {neuves.length ? 'Tester' : 'Retester'} {aTester.length > 1 ? `ces ${entier(aTester.length)} sources publiques` : 'cette source publique'}
+                </Bouton>
+              )}
+            </div>
+            {passe && (
+              <div className="cat-passe" role="status">
+                {encours && <Roue />}
+                <span>
+                  {encours ? `Test des sources : ${entier(passe.faits)} sur ${entier(passe.total)}` : passe.erreur ? `Test interrompu : ${passe.erreur}` : `${entier(passe.faits)} ${passe.faits > 1 ? 'sources testées' : 'source testée'}`}
+                  {', '}
+                  {entier(passe.marchent)} {passe.marchent > 1 ? 'fonctionnent' : 'fonctionne'}
+                </span>
+                {encours && (
+                  <button type="button" className="lien-bouton" onClick={arreter}>
+                    Arrêter
+                  </button>
+                )}
+                {passe.marchent > 0 && tri !== 'test' && (
+                  <button type="button" className="lien-bouton" onClick={() => setTri('test')}>
+                    Les mettre en premier
+                  </button>
+                )}
+              </div>
+            )}
             {vue.resultats.length > 0 ? (
-              <ul>
+              <ul className="catalogue">
                 {vue.resultats.map((s) => (
-                  <Ligne key={s.n} s={s} choisir={ouvrirLigne} />
+                  <Ligne key={s.n} s={s} essai={essais[s.nom]} ajoutee={s.ajoutee || ajoutees.has(s.n)} choisir={choisir} />
                 ))}
               </ul>
             ) : (

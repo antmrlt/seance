@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { api } from '../outils.js'
+import { Bouton } from './Bouton.jsx'
 
 function Bloc({ etat, marche, children, actions }) {
   return (
@@ -19,7 +20,7 @@ function Bloc({ etat, marche, children, actions }) {
 }
 
 /** Le VPN devant qBittorrent. Réglé seulement depuis ce PC ; le VPN lui-même reste son application. */
-export function Vpn() {
+export function Vpn({ occupe }) {
   const { agir, confirmer, etat } = useSeance()
   const docker = etat?.docker
   const [v, setV] = useState(null)
@@ -54,25 +55,25 @@ export function Vpn() {
 
   return (
     <Bloc
-      etat={!v.carte ? 'Non utilisé' : v.connecte ? 'Protégé' : 'Coupé'}
+      etat={!v.carte ? 'Non utilisé' : !v.qbittorrent ? 'En attente de qBittorrent' : v.connecte ? 'Protégé' : 'Coupé'}
       marche={v.connecte}
       actions={
         v.carte ? (
-          <button type="button" className="bouton discret petit" disabled={envoi || !v.qbittorrent} onClick={retirer}>
+          <Bouton className="bouton discret petit" encours={envoi} disabled={!v.qbittorrent} onClick={() => void retirer()}>
             Ne plus passer par le VPN
-          </button>
+          </Bouton>
         ) : (
           proton && (
-            <button type="button" className="bouton ambre petit" disabled={envoi} onClick={() => changer(proton.nom, 'qBittorrent ne passe plus que par Proton VPN.')}>
+            <Bouton className="bouton ambre petit" encours={envoi} onClick={() => changer(proton.nom, 'qBittorrent ne passe plus que par Proton VPN.')}>
               Passer par Proton VPN
-            </button>
+            </Bouton>
           )
         )
       }
     >
       <p className="texte-second">qBittorrent ne télécharge qu’à travers ton VPN. S’il se coupe, tout s’arrête au lieu de passer par ta connexion normale.</p>
       {v.carte && <p className="texte-tertiaire">Carte utilisée : {v.carte}</p>}
-      {!v.qbittorrent && <p className="souci">qBittorrent ne répond pas : démarre-le ou connecte-le.</p>}
+      {!v.qbittorrent && !occupe && <p className="souci">qBittorrent ne répond pas : démarre-le ou connecte-le.</p>}
       {v.carte && v.qbittorrent && !v.connecte && <p className="souci">Le VPN n’est pas connecté : rien ne se télécharge. Connecte-le dans son application.</p>}
       {!v.carte && v.qbittorrent && !proton && <p className="texte-tertiaire">Connecte Proton VPN : le bouton apparaîtra ici.</p>}
       {!v.carte && (

@@ -1,4 +1,5 @@
 // Comment Séance se lance : sans fenêtre, avec Windows si on veut, et relancée après une mise à jour.
+import { spawn } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { BASE, INSTALLEE, RACINE } from '../config.js'
@@ -13,9 +14,22 @@ const CONHOST = join(SYSTEME, 'System32', 'conhost.exe')
 const LANCER = join(BASE, 'lancer.cmd')
 const INDEX = join(RACINE, 'serveur', 'index.js')
 
-/** Ce qui lance le serveur : lancer.cmd une fois installée (il applique les mises à jour en attente), sinon node directement. */
-export function lanceur(...args) {
-  return INSTALLEE ? { exe: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/c', LANCER, ...args] } : { exe: process.execPath, args: [INDEX, ...args] }
+/**
+ * Lance le serveur : lancer.cmd une fois installée (il applique les mises à jour en attente), sinon node directement.
+ * Détaché, cmd n'aurait pas de console et node en ouvrirait une visible. Ici, un premier cmd reçoit une console
+ * cachée et la laisse au second, qui lui survit (« start /b »). Se termine quand le second est parti.
+ */
+export function lancerSeance(...args) {
+  if (!INSTALLEE) {
+    detacher(process.execPath, [INDEX, ...args], { cwd: RACINE })
+    return Promise.resolve()
+  }
+  const ligne = `"start "" /b cmd.exe /d /s /c ""${LANCER}" ${args.join(' ')}""`
+  return new Promise((ok) => {
+    const p = spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', ligne], { cwd: BASE, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true })
+    p.on('error', ok)
+    p.on('exit', ok)
+  })
 }
 
 /** conhost --headless : une console invisible, pour que rien ne s'affiche au démarrage. */
@@ -39,7 +53,5 @@ export async function reglerAvecWindows(oui) {
 
 /** Relance Séance : une nouvelle copie attend que celle-ci libère le port, puis prend la suite. */
 export function relancerSeance() {
-  const { exe, args } = lanceur('--relance')
-  detacher(exe, args, { cwd: INSTALLEE ? BASE : RACINE })
-  setTimeout(() => process.exit(0), 300)
+  void lancerSeance('--relance').then(() => setTimeout(() => process.exit(0), 300))
 }

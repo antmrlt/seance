@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -51,4 +51,47 @@ test('script des sous-titres : les réglages de Séance, pas ceux de l’applica
   assert.deepEqual((await lancer(2)).args, ['--langs', 'fre,eng', '--keep-audio', 'fre,eng', '--keep-subs', 'fre,eng'])
   // Langue originale introuvable : aucune piste audio retirée.
   assert.deepEqual((await lancer(12345)).args, ['--langs', 'fre,eng', '--keep-subs', 'fre,eng'])
+})
+
+test('script des sous-titres : cherche sous le titre d’origine, puis rend au film son nom court', async (t) => {
+  const s = await demarrer()
+  t.after(() => s.fermer())
+  Object.assign(s.d.films.find((f) => f.id === 2), { originalTitle: 'The Mule: Part 1', year: 2018, movieFile: { quality: { quality: { name: 'Bluray-1080p' } } } })
+  const dossier = join(s.config.media, 'script-noms')
+  const films = join(dossier, 'La Mule (2018)')
+  mkdirSync(join(dossier, 'srtmerger', 'cli'), { recursive: true })
+  mkdirSync(films)
+  copyFileSync(fileURLToPath(new URL('../outils/sous-titres.js', import.meta.url)), join(dossier, 'sous-titres.js'))
+  const cli = (statut) =>
+    writeFileSync(
+      join(dossier, 'srtmerger', 'cli', 'index.js'),
+      `const fs = require('node:fs')
+const v = process.argv[2]
+fs.writeFileSync(__dirname + '/vu.txt', require('node:path').basename(v))
+if ('${statut}' !== 'merged') { console.log(JSON.stringify({ added: [], missing: ['fre'], status: '${statut}' })); process.exit() }
+const output = v.replace(/mp4$/, 'mkv')
+fs.rmSync(v)
+fs.writeFileSync(output, 'avec sous-titres')
+console.log(JSON.stringify({ added: [], missing: [], status: 'merged', output }))`
+    )
+  const film = join(films, 'La Mule (2018).mp4')
+  const lancer = () =>
+    promisify(execFile)(process.execPath, [join(dossier, 'sous-titres.js'), film, '2', 'radarr'], {
+      env: { ...process.env, SEANCE_OUTILS: dossier, SEANCE_RADARR: s.config.radarr, SEANCE_CONFIG_RADARR: s.config.configRadarr }
+    })
+  writeFileSync(film, 'original')
+
+  cli('not-found')
+  await lancer()
+  assert.equal(readFileSync(join(dossier, 'srtmerger', 'cli', 'vu.txt'), 'utf8'), 'The Mule Part 1 (2018) Bluray-1080p.mp4')
+  assert.deepEqual(readdirSync(films), ['La Mule (2018).mp4'])
+  assert.equal(readFileSync(film, 'utf8'), 'original')
+
+  cli('merged')
+  await lancer()
+  assert.deepEqual(readdirSync(films), ['La Mule (2018).mkv'])
+  assert.equal(readFileSync(join(films, 'La Mule (2018).mkv'), 'utf8'), 'avec sous-titres')
+  assert.ok(!existsSync(film))
+  const suivi = readFileSync(join(dossier, 'sous-titres.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.equal(suivi.at(-1).fichier, join(films, 'La Mule (2018).mkv'))
 })

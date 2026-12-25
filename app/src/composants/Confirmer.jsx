@@ -11,13 +11,15 @@ export function ConfirmerIdentite({ demande, fermer }) {
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [cle, setCle] = useState(false)
+  /** Le code du téléphone est activé. */
+  const [codes, setCodes] = useState(false)
   const ouvert = Boolean(demande)
   useEffect(() => {
     if (!ouvert) return
     setMotDePasse('')
     setCode('')
     setErreur('')
-    api('GET', 'session').then((s) => setCle(s.cle && clesPossibles()), () => setCle(false))
+    api('GET', 'session').then((s) => (setCle(s.cle && clesPossibles()), setCodes(s.codes)), () => setCle(false))
   }, [ouvert])
   const repondre = (oui) => {
     demande?.ok(oui)
@@ -51,10 +53,10 @@ export function ConfirmerIdentite({ demande, fermer }) {
       >
         <Identifiant />
         <MotDePasse titre="Mot de passe" valeur={motDePasse} changer={setMotDePasse} autoFocus={!cle} />
-        <Code valeur={code} changer={setCode} secours />
+        {codes && <Code valeur={code} changer={setCode} secours />}
         {erreur && <p className="souci champ" role="alert">{erreur}</p>}
         <div className="boutons">
-          <button type="submit" className={`bouton ${cle ? '' : 'ambre'}`} disabled={envoi || !motDePasse || code.replace(/\W/g, '').length < 6}>
+          <button type="submit" className={`bouton ${cle ? '' : 'ambre'}`} disabled={envoi || !motDePasse || (codes && code.replace(/\W/g, '').length < 6)}>
             {envoi ? 'Vérification…' : 'Confirmer'}
           </button>
           <button type="button" className="bouton discret" onClick={() => repondre(false)}>

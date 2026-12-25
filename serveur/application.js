@@ -9,17 +9,16 @@ import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
 import { creerLivraisons } from './livraisons.js'
 import { ecrireLangues, lireLangues } from './langues.js'
+import { creerEssais } from './essais.js'
 import { creerVpn } from './vpn.js'
 import { creerSeries } from './series.js'
+import { AVEC_QUALITE, nomDeFilm } from './noms.js'
+import { creerTitres } from './titres.js'
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
-const TITRE_ANNEE = '{Movie Title} ({Release Year})'
-// Radarr exige l'année (ou le nom d'origine) dans le nom de fichier : « Titre (Année) » est le plus court possible.
-const TITRE = TITRE_ANNEE
 /** Langue voulue → langue du profil de Radarr, et le nom du profil jumeau qui la porte. */
 const LANGUES = { vo: [{ id: -2, name: 'Original' }, 'VO'], vf: [{ id: 2, name: 'French' }, 'VF'], tous: [{ id: -1, name: 'Any' }, 'toutes langues'] }
 const JUMEAU = ' · '
-const AVEC_QUALITE = '{Movie Title} ({Release Year}) {Quality Full}'
 const FRANCAIS = 2
 const ANGLAIS = 1
 const lancer = (exe, args, options = {}) => spawn(exe, args, { detached: true, stdio: 'ignore', ...options }).on('error', () => {}).unref()
@@ -60,6 +59,31 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   const sources = memo(8000, () => prowlarr('GET', 'indexer'))
   const catalogue = memo(3600_000, () => prowlarr('GET', 'indexer/schema', undefined, 60000))
   const etatQb = memo(4000, () => qb.etat())
+  systeme?.surChangement?.(() => [films, sources, etatQb].forEach((m) => m.oublier()))
+  /** Une source prête à être envoyée à Prowlarr : les valeurs choisies, sinon celles par défaut. */
+  async function remplir(modele, valeurs) {
+    const s = structuredClone(modele)
+    const permis = new Map(champs(s).map((c) => [c.nom, c]))
+    for (const f of s.fields) {
+      const c = permis.get(f.name)
+      if (!c || c.type === 'info') continue
+      f.value = valeurs && Object.hasOwn(valeurs, f.name) ? valeurs[f.name] : c.valeur
+    }
+    const [profil] = await prowlarr('GET', 'appprofile')
+    return { ...s, enable: true, appProfileId: profil.id }
+  }
+  const essais = creerEssais({
+    dossier: config.donnees,
+    async tester(modele) {
+      try {
+        await prowlarr('POST', 'indexer/test', await remplir(modele), 40000)
+      } catch (e) {
+        // Prowlarr fermé en cours de route : ce n'est pas la faute des sources.
+        if (e.message === 'Prowlarr ne répond pas.') e.arret = true
+        throw e
+      }
+    }
+  })
   const modeleDe = async (n) => {
     const s = (await catalogue())[n]
     if (!s) throw new Erreur('Source inconnue.', 404)
@@ -190,16 +214,25 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       await pause(2000)
     }
   }
-  async function toutRenommer(langueChangee) {
+  async function toutRenommer(langueChangee, deplacer) {
     let liste = await radarr('GET', 'movie')
     if (langueChangee) {
       await attendre(await radarr('POST', 'command', { name: 'RefreshMovie', movieIds: liste.map((m) => m.id) }))
       liste = await radarr('GET', 'movie')
+    }
+    if (deplacer) {
       for (const racine of new Set(liste.map((m) => m.rootFolderPath).filter(Boolean)))
         await radarr('PUT', 'movie/editor', { movieIds: liste.filter((m) => m.rootFolderPath === racine).map((m) => m.id), rootFolderPath: racine, moveFiles: true }, 120000)
+      // Le déplacement se fait après la réponse : renommer avant la fin viserait les anciens dossiers.
+      for (let i = 0; i < 150; i++) {
+        const commandes = await radarr('GET', 'command').catch(() => [])
+        if (![commandes].flat().some((c) => /^(Bulk)?MoveMovie$/.test(c?.name) && ['queued', 'started'].includes(c.status))) break
+        await pause(1000)
+      }
     }
     const avecFichier = liste.filter((m) => m.hasFile).map((m) => m.id)
-    if (avecFichier.length) await radarr('POST', 'command', { name: 'RenameMovie', movieIds: avecFichier })
+    if (avecFichier.length) await attendre(await radarr('POST', 'command', { name: 'RenameMovie', movieIds: avecFichier }))
+    await titres.passer()
     films.oublier()
   }
 
@@ -311,6 +344,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   // En Docker seulement : là, Séance sait quand les sous-titres d'un fichier sont finis.
   const livraisons = config.docker && imports && creerLivraisons({ films, series: () => series.liste(), sonarr, imports, journal, admise: videoAdmise })
 
+  const titres = creerTitres({ radarr, journal, imports, admise: videoAdmise, apres: () => films.oublier() })
+
   const routes = {
     'GET etat': etat,
     ...(livraisons && { 'GET livraisons': async (_, __, params) => livraisons(params) }),
@@ -356,7 +391,13 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     },
     'GET films/:id/versions': async ([id]) => {
       const [liste, m] = await Promise.all([releasesDe(id), radarr('GET', `movie/${id}`).catch(() => null)])
-      return versions(liste, (r) => ({ actuelle: memeVersion(r.title, m?.movieFile?.sceneName) }))
+      let actuelle = m?.movieFile?.sceneName
+      // Radarr oublie la version d'un fichier renommé (titres.js) ; son historique, non.
+      if (m?.hasFile && !actuelle) {
+        const h = await radarr('GET', `history/movie?movieId=${id}&eventType=downloadFolderImported`).catch(() => [])
+        actuelle = [h].flat().sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0]?.sourceTitle
+      }
+      return versions(liste, (r) => ({ actuelle: memeVersion(r.title, actuelle) }))
     },
     /** Une source à la fois : l'interface affiche chaque réponse dès qu'elle arrive. */
     'GET versions/apercu': async (_, __, params) => {
@@ -397,14 +438,15 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     'PUT reglages/langues': async (_, corps) => ecrireLangues(config.outils, corps),
     'GET reglages/noms': async () => {
       const [n, ui] = await Promise.all([radarr('GET', 'config/naming'), radarr('GET', 'config/ui')])
-      return { renommer: n.renameMovies && n.standardMovieFormat === TITRE, francais: ui.movieInfoLanguage === FRANCAIS }
+      return { renommer: n.renameMovies && [nomDeFilm(false), nomDeFilm(true)].includes(n.standardMovieFormat), francais: ui.movieInfoLanguage === FRANCAIS }
     },
     'PUT reglages/noms': async (_, { renommer, francais }) => {
       const [n, ui] = await Promise.all([radarr('GET', 'config/naming'), radarr('GET', 'config/ui')])
-      await radarr('PUT', 'config/naming', { ...n, renameMovies: true, standardMovieFormat: renommer === true ? TITRE : AVEC_QUALITE, movieFolderFormat: TITRE_ANNEE })
+      const nom = nomDeFilm(francais === true)
+      await radarr('PUT', 'config/naming', { ...n, renameMovies: true, standardMovieFormat: renommer === true ? nom : nom + AVEC_QUALITE, movieFolderFormat: nom })
       const langueChangee = (ui.movieInfoLanguage === FRANCAIS) !== (francais === true)
       if (langueChangee) await radarr('PUT', 'config/ui', { ...ui, movieInfoLanguage: francais === true ? FRANCAIS : ANGLAIS })
-      void toutRenommer(langueChangee).catch(() => {})
+      void toutRenommer(langueChangee, langueChangee || n.movieFolderFormat !== nom).catch(() => {})
     },
     'DELETE films/:id': async ([id], __, params) => {
       await radarr('DELETE', `movie/${id}?deleteFiles=${params.get('fichiers') === 'oui'}&addImportExclusion=false`)
@@ -444,7 +486,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     'POST qbittorrent/demarrer': async () => {
       if (config.docker) throw new Erreur('En Docker : docker compose restart qbittorrent.', 400)
       if (!existsSync(config.qbittorrentExe)) throw new Erreur('qBittorrent est introuvable sur ce PC.', 400)
-      if (systeme) await systeme.demarrer('qbittorrent', { attendrePort: false })
+      if (systeme) await systeme.demarrer('qbittorrent')
       else lancer(config.qbittorrentExe, [])
       etatQb.oublier()
     },
@@ -490,17 +532,21 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       return { n, nom: s.name, acces: s.privacy, description: s.description ?? '', champs: champs(s) }
     },
     'POST sources': async (_, { n, valeurs }) => {
-      const s = structuredClone(await modeleDe(Number(n)))
-      const permis = new Map(champs(s).map((c) => [c.nom, c]))
-      for (const f of s.fields) {
-        const c = permis.get(f.name)
-        if (!c || c.type === 'info') continue
-        f.value = valeurs && Object.hasOwn(valeurs, f.name) ? valeurs[f.name] : c.valeur
-      }
-      const [profil] = await prowlarr('GET', 'appprofile')
-      await prowlarr('POST', 'indexer', { ...s, enable: true, appProfileId: profil.id }, 110000)
+      const s = await modeleDe(Number(n))
+      await prowlarr('POST', 'indexer', await remplir(s, valeurs), 110000)
+      // Prowlarr la teste avant de l'accepter.
+      essais.noter(s.name, true)
       sources.oublier()
     },
+    /** Quelles sources du catalogue fonctionnent. Seules les publiques se testent : les autres demandent un compte. */
+    'GET essais-sources': () => essais.etat(),
+    'POST essais-sources': async (_, { n }) => {
+      const voulues = new Set(Array.isArray(n) ? n : [])
+      const deja = new Set((await sources().catch(() => [])).map((s) => s.name))
+      essais.lancer((await catalogue()).filter((s, i) => voulues.has(i) && s.protocol !== 'usenet' && s.privacy === 'public' && !deja.has(s.name)))
+      return essais.etat()
+    },
+    'DELETE essais-sources': () => (essais.arreter(), essais.etat()),
     'POST sources/:id/tester': async ([id]) => void (await prowlarr('POST', 'indexer/test', await prowlarr('GET', `indexer/${id}`), 110000)),
     'PUT sources/:id': async ([id], { active }) => {
       await prowlarr('PUT', `indexer/${id}`, { ...(await prowlarr('GET', `indexer/${id}`)), enable: active === true }, 110000)
@@ -540,6 +586,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     series: series.liste,
     fichier,
     remplacements,
+    titres,
     vpn,
     async traiter(methode, chemin, corps, params) {
       for (const r of table) {

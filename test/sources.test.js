@@ -1,6 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { demarrer } from './faux.js'
+import { creerEssais, raison } from '../serveur/essais.js'
 import { champs } from '../serveur/modele.js'
 
 let s
@@ -60,4 +61,46 @@ test('une adresse libre reste un champ à saisir, avec son adresse par défaut',
   assert.deepEqual([adresse.options, adresse.valeur], [[], 'https://flux.test'])
   const liste = champs({ indexerUrls: ['https://a.test/', 'https://b.test/'], fields: [{ name: 'baseUrl', type: 'select', value: null }] })[0]
   assert.deepEqual([liste.options.length, liste.valeur], [2, 'https://a.test/'])
+})
+
+test('tester sans ajouter : seulement les publiques, avec la raison d’un échec', async () => {
+  const { sources } = await catalogue()
+  const n = sources.map((x) => x.n)
+  const avant = s.d.appels.length
+  let lacher
+  s.d.essais['Site libre'] = { attendre: new Promise((ok) => (lacher = ok)) }
+  const { statut, corps } = await api('POST', 'essais-sources', { n })
+  assert.deepEqual([statut, corps.passe.total, corps.passe.fin], [200, 2, false], 'ni les privées, ni celle déjà ajoutée')
+  assert.equal((await api('POST', 'essais-sources', { n })).statut, 409)
+  lacher()
+  let e
+  for (let i = 0; i < 100 && !e?.passe.fin; i++) {
+    await new Promise((ok) => setTimeout(ok, 10))
+    e = (await api('GET', 'essais-sources')).corps
+  }
+  assert.deepEqual([e.passe.faits, e.passe.marchent, e.passe.erreur], [2, 1, null])
+  assert.equal(e.resultats['Site libre'].ok, true)
+  assert.deepEqual([e.resultats['Site bloqué'].ok, e.resultats['Site bloqué'].raison], [false, 'Protégée contre les robots'])
+  const appels = s.d.appels.slice(avant)
+  assert.ok(appels.length === 2 && appels.every((a) => a.chemin === 'indexer/test'), 'rien n’est ajouté à Prowlarr')
+  assert.equal(appels.find((a) => a.corps.name === 'Site libre').corps.fields.find((x) => x.name === 'baseUrl').value, 'https://exemple.test/')
+  const prive = sources.find((x) => x.nom === 'Cercle fermé').n
+  assert.equal((await api('POST', 'essais-sources', { n: [prive] })).statut, 400)
+  assert.equal((await api('POST', 'essais-sources', {})).statut, 400)
+})
+
+test('tests des sources : arrêt demandé, Prowlarr fermé, raisons', async () => {
+  const liste = Array.from({ length: 20 }, (_, i) => ({ name: `s${i}` }))
+  const e = creerEssais({ parallele: 2, tester: () => new Promise((ok) => setTimeout(ok, 5)) })
+  e.lancer(liste)
+  e.arreter()
+  await e.attendre()
+  assert.ok(e.etat().passe.faits <= 2)
+  const f = creerEssais({ parallele: 2, tester: async () => { throw Object.assign(new Error('Prowlarr ne répond pas.'), { arret: true }) } })
+  f.lancer(liste)
+  await f.attendre()
+  assert.deepEqual([f.etat().passe.erreur, f.etat().resultats], ['Prowlarr ne répond pas.', {}], 'les sources n’y sont pour rien')
+  assert.equal(raison('Prowlarr : Unable to connect to indexer. Redirected to https://x.test'), 'Le site a changé d’adresse')
+  assert.equal(raison('Prowlarr met trop de temps à répondre.'), 'Trop lente')
+  assert.equal(raison('autre'), 'Ne répond pas')
 })

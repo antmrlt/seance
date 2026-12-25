@@ -49,6 +49,7 @@ serveur.on('listening', () => {
   console.log(`Séance : http://127.0.0.1:${config.port}`)
   // Les programmes qui doivent rester lancés démarrent avec Séance, et sont relancés s'ils s'arrêtent.
   systeme.surveiller()
+  application.titres.surveiller()
   // L'installeur n'a pas de compte : il laisse sa demande dans les données, que seul cet utilisateur Windows peut écrire.
   const demande = join(DONNEES, 'a-installer')
   if (existsSync(demande)) {

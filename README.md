@@ -32,7 +32,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.
 - Changement de version d'un film ou d'une saison.
 - Ajout de sources avec les filtres de Prowlarr.
-- Compte protégé par un mot de passe et un code à usage unique, ou par une clé d'accès (empreinte, visage).
+- Compte protégé par un mot de passe (avec, si tu veux, un code du téléphone), ou par une clé d'accès (empreinte, visage).
 - Installation sous Linux par un script, avec Jellyfin en option.
 - Hébergement sur un serveur Linux, ouvert à Internet en HTTPS avec Caddy ou avec ton nginx.
 - Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
@@ -186,10 +186,10 @@ Utile quand une version a des sous-titres incrustés ou une mauvaise image : « 
 
 Séance demande de se connecter partout, y compris sur le PC où elle tourne. Il n'y a qu'un compte. Pour entrer :
 
-- le mot de passe **et** un code à 6 chiffres donné par une application (Google Authenticator, 2FAS, Aegis, un gestionnaire de mots de passe) ;
+- le mot de passe, 12 caractères au moins ;
 - ou une clé d'accès : l'empreinte, le visage ou le code de l'appareil. Elle demande l'adresse HTTPS du serveur ; sur le PC, ouvre `http://localhost:7900` au lieu de `127.0.0.1`.
 
-Dix codes de secours, affichés à la création, remplacent le téléphone une fois chacun. La page **Compte** (réglages, puis Sécurité) change le mot de passe et l'application de codes, ajoute et retire des clés, montre et déconnecte les appareils, et tient le journal des connexions.
+Un code du téléphone (Google Authenticator, 2FAS, Aegis…) peut être demandé en plus du mot de passe. Il est désactivé au départ et s'active dans la page Compte ; c'est conseillé si Séance est ouverte sur Internet. Dix codes de secours, affichés à l'activation, remplacent alors le téléphone une fois chacun. La page **Compte** (réglages, puis Sécurité) change le mot de passe, règle le code du téléphone, ajoute et retire des clés, montre et déconnecte les appareils, et tient le journal des connexions.
 
 **Mot de passe perdu.** Depuis la machine où tourne Séance, cette commande efface le compte pour en créer un nouveau. Les films et les réglages ne bougent pas.
 
@@ -283,7 +283,7 @@ flowchart LR
 Quand tu ajoutes un film :
 
 1. Radarr cherche une version dans les sources de Prowlarr et l'envoie à qBittorrent.
-2. Une fois le téléchargement fini, le film est renommé et rangé dans `C:\Media\films`.
+2. Une fois le téléchargement fini, le film est rangé dans `C:\Media\films`, dans un dossier « Titre (Année) » : Radarr en exige un par film. Séance retire ensuite l'année du nom du fichier, environ deux minutes après.
 3. SRT Merger trouve les sous-titres, les synchronise sur la voix et les intègre au MKV.
 4. Windows affiche une notification.
 

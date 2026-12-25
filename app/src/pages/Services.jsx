@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
+import { Bouton, Roue } from '../composants/Bouton.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
@@ -31,6 +32,7 @@ function useSysteme() {
 }
 
 function texteEtat(s) {
+  if (s.activite) return s.activite
   if (!s.installe) return 'Pas installé'
   const v = s.version ? ` · ${s.version}` : ''
   if (s.enMarche === null) return `Installé${v}`
@@ -56,12 +58,18 @@ function Ligne({ s, occupe, relire, docker }) {
       dire(e.message, true)
     }
   }
-  const classe = !s.installe ? 'absent' : s.enMarche === false ? 'arrete' : 'marche'
+  // Un changement en cours, lancé d'ici ou d'ailleurs : aucun autre en même temps.
+  const bloque = occupe || Boolean(s.activite)
+  const classe = s.activite ? 'change' : !s.installe ? 'absent' : s.enMarche === false ? 'arrete' : 'marche'
   return (
     <li className="source service">
       <div className="service-texte">
         <h3>
-          {s.titre} <span className={`service-etat ${classe}`}>{texteEtat(s)}</span>
+          {s.titre}{' '}
+          <span className={`service-etat ${classe}`} role="status">
+            {s.activite && <Roue />}
+            {texteEtat(s)}
+          </span>
         </h3>
         <p className="texte-second">{s.role}</p>
         {s.disponible && <p className="service-maj">Version {s.disponible} disponible</p>}
@@ -74,31 +82,31 @@ function Ligne({ s, occupe, relire, docker }) {
           </label>
         )}
         {!s.installe ? (
-          <button type="button" className="bouton ambre petit" disabled={occupe} onClick={() => faire('installer')}>
+          <Bouton className="bouton ambre petit" disabled={bloque} onClick={() => faire('installer')}>
             Installer
-          </button>
+          </Bouton>
         ) : (
           <>
             {s.disponible && (
-              <button type="button" className="bouton ambre petit" disabled={occupe} onClick={() => faire('installer')}>
+              <Bouton className="bouton ambre petit" disabled={bloque} onClick={() => faire('installer')}>
                 Mettre à jour
-              </button>
+              </Bouton>
             )}
             {s.enMarche === false && !docker && (
-              <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('demarrer', `${s.titre} est lancé.`)}>
+              <Bouton className="bouton discret petit" disabled={bloque} onClick={() => faire('demarrer', `${s.titre} est lancé.`)}>
                 Démarrer
-              </button>
+              </Bouton>
             )}
             {s.enMarche && (
               <>
                 {!docker && (
                   <>
-                    <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('redemarrer', `${s.titre} a redémarré.`)}>
+                    <Bouton className="bouton discret petit" disabled={bloque} onClick={() => faire('redemarrer', `${s.titre} a redémarré.`)}>
                       Redémarrer
-                    </button>
-                    <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => faire('arreter', `${s.titre} est arrêté.`)}>
+                    </Bouton>
+                    <Bouton className="bouton discret petit" disabled={bloque} onClick={() => faire('arreter', `${s.titre} est arrêté.`)}>
                       Arrêter
-                    </button>
+                    </Bouton>
                   </>
                 )}
                 {s.adresse && !DISTANT && (
@@ -201,7 +209,7 @@ function Identifiants({ ouvert, fermer, docker }) {
 }
 
 function BlocSeance({ x, occupe, relire }) {
-  const { agir, dire } = useSeance()
+  const { agir, dire, redemarrer } = useSeance()
   const [avec, setAvec] = useState(x.avecWindows)
   useEffect(() => setAvec(x.avecWindows), [x.avecWindows])
   const basculer = async () => {
@@ -234,13 +242,13 @@ function BlocSeance({ x, occupe, relire }) {
             <span>Avec Windows</span>
           </label>
           {x.nodeDisponible && (
-            <button type="button" className="bouton ambre petit" disabled={occupe} onClick={() => agir(async () => (await api('POST', 'systeme/seance/installer'), relire()))}>
+            <Bouton className="bouton ambre petit" disabled={occupe} onClick={() => agir(async () => (await api('POST', 'systeme/seance/installer'), relire()))}>
               Mettre à jour le moteur
-            </button>
+            </Bouton>
           )}
-          <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(() => api('POST', 'systeme/seance/redemarrer'), 'Séance redémarre…')}>
+          <Bouton className="bouton discret petit" disabled={occupe} onClick={() => agir(() => redemarrer(() => api('POST', 'systeme/seance/redemarrer')))}>
             Redémarrer
-          </button>
+          </Bouton>
         </div>}
       </li>
     </ul>
@@ -248,11 +256,12 @@ function BlocSeance({ x, occupe, relire }) {
 }
 
 export function Services() {
-  const { agir, actualiser } = useSeance()
+  const { agir, actualiser, redemarre } = useSeance()
   const { l, erreur, relire, setL } = useSysteme()
   const [ids, setIds] = useState(false)
   const fermerIds = useCallback(() => setIds(false), [])
   const occupe = Boolean(l?.tache && !l.tache.fin)
+  const enTout = occupe && l.tache.titre === 'Installation et mises à jour'
   const docker = Boolean(l?.seance.docker)
   const tout = () =>
     agir(async () => {
@@ -269,9 +278,9 @@ export function Services() {
       <div className="ecran-tete">
         <h1>Services</h1>
         {principal && (
-          <button type="button" className="bouton ambre" disabled={occupe} onClick={tout}>
+          <Bouton className="bouton ambre" encours={enTout} disabled={occupe} onClick={tout}>
             {principal}
-          </button>
+          </Bouton>
         )}
       </div>
       <p className="texte-second ecran-intro">
@@ -279,7 +288,7 @@ export function Services() {
         {docker ? 'Docker les lance et les relance ; Séance les relie entre eux.' : 'Elle les installe, les met à jour, les lance avec Windows et les relance s’ils s’arrêtent.'}
       </p>
       {l?.tache && <Operation t={l.tache} masquer={() => setL({ ...l, tache: null })} />}
-      {erreur ? (
+      {erreur && !redemarre ? (
         <p className="souci">{erreur}</p>
       ) : !l ? (
         <p className="texte-second">Chargement…</p>
@@ -292,18 +301,17 @@ export function Services() {
           </ul>
           <div className="services-outils">
             {!docker && (
-              <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(async () => setL(await api('POST', 'systeme/verifier')), 'Versions vérifiées.')}>
-                <Icone nom="relancer" taille={16} />
+              <Bouton className="bouton discret petit" icone={<Icone nom="relancer" taille={16} />} disabled={occupe} onClick={() => agir(async () => setL(await api('POST', 'systeme/verifier')), 'Versions vérifiées.')}>
                 Rechercher les mises à jour
-              </button>
+              </Bouton>
             )}
-            <button type="button" className="bouton discret petit" disabled={occupe} onClick={() => agir(async () => (await api('POST', 'systeme/relier'), relire()))}>
+            <Bouton className="bouton discret petit" encours={occupe && l.tache.titre === 'Liaison des programmes'} disabled={occupe} onClick={() => agir(async () => (await api('POST', 'systeme/relier'), relire()))}>
               Relier et réparer
-            </button>
+            </Bouton>
             {!docker && (
-              <button type="button" className="bouton discret petit" disabled={occupe} onClick={tout}>
+              <Bouton className="bouton discret petit" encours={enTout} disabled={occupe} onClick={tout}>
                 Tout vérifier et mettre à jour
-              </button>
+              </Bouton>
             )}
             {!DISTANT && (
               <button type="button" className="bouton discret petit" onClick={() => setIds(true)}>
@@ -314,7 +322,7 @@ export function Services() {
           {!DISTANT && (
             <>
               <h2 className="sur-titre services-seance">Réseau</h2>
-              <Vpn />
+              <Vpn occupe={l.services.some((s) => s.nom === 'qbittorrent' && s.activite)} />
               <Telephone />
             </>
           )}

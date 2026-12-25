@@ -112,6 +112,27 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   }
   const tourne = async (s, frais = true) => (await enCours(frais)).has(s.image.toLowerCase())
 
+  // ---------- ce qui change en ce moment ----------
+  /** nom → ce que Séance lui fait, du plus général au plus précis. Pendant ce temps, un programme fermé n'est pas une panne. */
+  const changements = new Map()
+  let prevenir = () => {}
+  async function pendant(nom, texte, faire) {
+    const l = changements.get(nom) ?? changements.set(nom, []).get(nom)
+    const c = { texte }
+    l.push(c)
+    try {
+      return await faire()
+    } finally {
+      l.splice(l.indexOf(c), 1)
+      if (!l.length) changements.delete(nom)
+      // Ce qu'on a lu pendant le changement n'est plus vrai.
+      vus.promesse = memoListe.promesse = null
+      prevenir()
+    }
+  }
+  const activite = (nom) => changements.get(nom)?.[0].texte ?? null
+  const activites = () => services.filter((s) => changements.has(s.nom)).map((s) => ({ nom: s.nom, titre: s.titre, texte: activite(s.nom) }))
+
   // ---------- identifiants ----------
   const fichierMdp = join(config.media, 'mots-de-passe.txt')
   const anciens = () => {
@@ -137,19 +158,31 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     const s = service(nom)
     if (!installe(s)) throw new Erreur(`${s.titre} n’est pas installé.`, 400)
     arretes.delete(nom)
-    if (!(await tourne(s))) {
-      journaliser(`démarrage de ${s.titre}`)
-      // qBittorrent s'ouvre réduit ; les autres n'ont pas de fenêtre et n'ouvrent pas le navigateur.
-      if (nom === 'qbittorrent') cmd.detacher(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', `start "" /min "${s.exe}" --no-splash`], { windowsVerbatimArguments: true })
-      else cmd.detacher(s.exe, ['/nobrowser'], { cwd: dirname(s.exe) })
-      vus.promesse = null
-    }
-    if (attendrePort && !(await cmd.attendre(() => cmd.portOuvert(s.port), 90000))) throw new Erreur(`${s.titre} ne répond pas après son démarrage.`)
+    let lance
+    const parti = new Promise((ok) => (lance = ok))
+    const pret = pendant(nom, 'Démarrage…', async () => {
+      if (!(await tourne(s))) {
+        journaliser(`démarrage de ${s.titre}`)
+        // qBittorrent s'ouvre réduit ; les autres n'ont pas de fenêtre et n'ouvrent pas le navigateur.
+        if (nom === 'qbittorrent') cmd.detacher(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', `start "" /min "${s.exe}" --no-splash`], { windowsVerbatimArguments: true })
+        else cmd.detacher(s.exe, ['/nobrowser'], { cwd: dirname(s.exe) })
+        vus.promesse = null
+      }
+      lance()
+      if (!(await cmd.attendre(() => cmd.portOuvert(s.port), 90000))) throw new Erreur(`${s.titre} ne répond pas après son démarrage.`)
+    })
+    if (attendrePort) return pret
+    // Personne n'attend la suite, mais le démarrage reste annoncé jusqu'à ce que le programme réponde.
+    pret.catch((e) => journaliser(e.message))
+    await Promise.race([parti, pret])
   }
 
-  async function arreter(nom, { volontaire = true } = {}) {
+  const arreter = (nom, { volontaire = true } = {}) => {
     const s = service(nom)
     if (volontaire) arretes.add(nom)
+    return pendant(nom, 'Arrêt…', () => fermer(s))
+  }
+  async function fermer(s) {
     if (!(await tourne(s))) return
     journaliser(`arrêt de ${s.titre}`)
     try {
@@ -201,6 +234,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
       installe: present,
       version: present ? versionSousTitres() : null,
       enMarche: null,
+      activite: activite('soustitres'),
       auto: null,
       disponible: present && empreinte(ST.source) !== empreinte(ST.copie) ? versionSousTitres() : null
     }
@@ -213,7 +247,8 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     }
     return p
   }
-  async function installerSousTitres({ pas }) {
+  const installerSousTitres = (t) => pendant('soustitres', 'Installation…', () => poserSousTitres(t))
+  async function poserSousTitres({ pas }) {
     await pas('Dossiers et script des sous-titres', () => {
       for (const d of ['films', 'series', 'downloads', join('outils', 'srtmerger')]) mkdirSync(join(config.media, d), { recursive: true })
       copyFileSync(ST.source[0], ST.copie[0])
@@ -280,20 +315,23 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
       t.note(`${s.titre} ${v} est à jour.`)
       return false
     }
-    const tournait = installe(s) && (await tourne(s))
-    const fichier = await telecharger(s, derniere, t.pas)
-    try {
-      if (s.api) await poserArr(s, fichier, t)
-      else await poserQb(s, fichier, t)
-    } finally {
-      rmSync(fichier, { force: true })
-    }
-    if (tournait) await t.pas(`Redémarrage de ${s.titre}`, () => demarrer(s.nom))
+    await pendant(s.nom, installe(s) ? 'Mise à jour…' : 'Installation…', async () => {
+      const tournait = installe(s) && (await tourne(s))
+      const fichier = await telecharger(s, derniere, t.pas)
+      try {
+        if (s.api) await poserArr(s, fichier, t)
+        else await poserQb(s, fichier, t)
+      } finally {
+        rmSync(fichier, { force: true })
+      }
+      if (tournait) await t.pas(`Redémarrage de ${s.titre}`, () => demarrer(s.nom))
+    })
     return true
   }
 
   // ---------- relier ----------
-  async function preparerQb({ pas, note }) {
+  const preparerQb = (t) => pendant('qbittorrent', 'Réglage…', () => reglerQbittorrent(t))
+  async function reglerQbittorrent({ pas, note }) {
     const s = service('qbittorrent')
     const ini = qbIni
     const lire = () => (existsSync(ini) ? readFileSync(ini, 'utf8') : '')
@@ -382,6 +420,8 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     }
   }
 
+  /** Séance va redémarrer d'elle-même : l'interface ne doit pas y voir une panne. */
+  let relance = false
   /** Le nouveau Node.js est posé à côté (node-suivant) ; lancer.cmd l'échange au redémarrage. */
   async function mettreAJourNode(t) {
     if (!INSTALLEE) throw new Erreur('Séance tourne depuis le projet : Node.js se met à jour à part.', 400)
@@ -399,7 +439,9 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
       rmSync(zip, { force: true })
     })
     t.note('Séance redémarre pour utiliser le nouveau moteur.')
-    setTimeout(relancerSeance, 1500)
+    // Le temps que l'interface l'apprenne : elle relit l'état toutes les 2 secondes.
+    relance = true
+    setTimeout(relancerSeance, 4000)
   }
 
   // ---------- surveillance ----------
@@ -415,7 +457,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   async function veiller() {
     if (taches.occupee()) return
     for (const s of services) {
-      if (!installe(s) || !auto(s.nom) || arretes.has(s.nom) || (await tourne(s))) continue
+      if (!installe(s) || !auto(s.nom) || arretes.has(s.nom) || changements.has(s.nom) || (await tourne(s))) continue
       const recentes = (relances.get(s.nom) ?? []).filter((d) => Date.now() - d < 3600_000)
       if (recentes.length >= 3) continue
       relances.set(s.nom, [...recentes, Date.now()])
@@ -446,6 +488,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
         installe: present,
         version,
         enMarche: present && p.has(s.image.toLowerCase()),
+        activite: activite(s.nom),
         auto: auto(s.nom),
         disponible: present && version && derniere && comparer(version, derniere) < 0 ? derniere : null,
         adresse: s.adresse
@@ -457,15 +500,20 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   let memoListe = { date: 0, promesse: null }
   /** Pour l'état général (relu toutes les 2 secondes) : ce qui manque, ce qui est arrêté, l'opération en cours. */
   async function resume() {
+    const avant = activites()
     if (!memoListe.promesse || Date.now() - memoListe.date > 3000) memoListe = { date: Date.now(), promesse: liste() }
     const l = await memoListe.promesse.catch(() => null)
     if (!l) return null
     const t = taches.etat()
+    // Ce qui vient de finir compte encore : la liste a pu être lue pendant le changement.
+    const apres = activites()
+    const enChangement = [...apres, ...avant.filter((a) => !apres.some((b) => b.nom === a.nom))]
     return {
+      activites: enChangement,
       manquants: l.services.filter((s) => !s.installe).map((s) => s.titre),
-      arretes: l.services.filter((s) => s.installe && s.enMarche === false).map((s) => ({ nom: s.nom, titre: s.titre })),
+      arretes: l.services.filter((s) => s.installe && s.enMarche === false && !enChangement.some((a) => a.nom === s.nom)).map((s) => ({ nom: s.nom, titre: s.titre })),
       misesAJour: l.services.filter((s) => s.disponible).length + (l.seance.nodeDisponible ? 1 : 0),
-      tache: t && { titre: t.titre, fin: t.fin, erreur: t.erreur }
+      tache: t && { titre: t.titre, fin: t.fin, erreur: t.erreur, redemarre: relance }
     }
   }
 
@@ -505,20 +553,15 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
         if (neuf) await relierTout(t)
       })
     },
-    'POST systeme/:nom/demarrer': async ([nom]) => {
-      await demarrer(nom)
-      memoListe.promesse = null
-    },
-    'POST systeme/:nom/arreter': async ([nom]) => {
-      await arreter(nom)
-      memoListe.promesse = null
-    },
+    'POST systeme/:nom/demarrer': async ([nom]) => void (await demarrer(nom)),
+    'POST systeme/:nom/arreter': async ([nom]) => void (await arreter(nom)),
     'POST systeme/:nom/redemarrer': async ([nom]) => {
       if (nom === 'seance') return void setTimeout(relancerSeance, 200)
       if (taches.occupee()) throw new Erreur('Patiente : une opération est en cours.', 409)
-      await arreter(nom, { volontaire: false })
-      await demarrer(nom)
-      memoListe.promesse = null
+      await pendant(service(nom).nom, 'Redémarrage…', async () => {
+        await arreter(nom, { volontaire: false })
+        await demarrer(nom)
+      })
     },
     'PUT systeme/:nom': async ([nom], { auto: oui, avecWindows: auDemarrage }) => {
       if (nom === 'seance') return void (await reglerAvecWindows(auDemarrage === true))
@@ -531,5 +574,8 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     }
   }
 
-  return { routes, liste, resume, surveiller, demarrerAuto, veiller, demarrer, arreter, taches, identifiants }
+  /** `f` est appelée quand un programme vient de changer d'état : ce qu'on savait de lui est à relire. */
+  const surChangement = (f) => (prevenir = f)
+
+  return { surChangement, routes, liste, resume, surveiller, demarrerAuto, veiller, demarrer, arreter, taches, identifiants }
 }

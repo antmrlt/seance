@@ -18,8 +18,10 @@ export function Barre({ page }) {
 
   useEffect(() => {
     if (!reglages) return
-    const dehors = (e) => !zone.current?.contains(e.target) && !panneau.current?.contains(e.target) && setReglages(false)
-    const echap = (e) => e.key === 'Escape' && setReglages(false)
+    // Une fenêtre ouverte depuis le panneau (qBittorrent, une confirmation) se ferme seule : le panneau reste.
+    const fenetre = () => document.querySelector('dialog[open]')
+    const dehors = (e) => !fenetre() && !zone.current?.contains(e.target) && !panneau.current?.contains(e.target) && setReglages(false)
+    const echap = (e) => e.key === 'Escape' && !fenetre() && setReglages(false)
     document.addEventListener('pointerdown', dehors)
     document.addEventListener('keydown', echap)
     return () => {

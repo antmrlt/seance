@@ -12,6 +12,7 @@ import { Message } from './composants/Message.jsx'
 import { useEnregistrement } from './enregistrement.js'
 import { memoriserPrets } from './modele.js'
 import { api, definirConfirmeur } from './outils.js'
+import { AjoutSource } from './pages/AjoutSource.jsx'
 import { Arrivees } from './pages/Arrivees.jsx'
 import { Bibliotheque } from './pages/Bibliotheque.jsx'
 import { Compte } from './pages/Compte.jsx'
@@ -23,7 +24,9 @@ const Contexte = createContext(null)
 export const useSeance = () => useContext(Contexte)
 
 const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'services', '#/compte': 'compte' }
-const pageDe = (hash) => PAGES[hash] ?? 'bibliotheque'
+const pageDe = (hash) => PAGES[hash] ?? (/^#\/sources\/ajouter(\/|$)/.test(hash) ? 'ajout-source' : 'bibliotheque')
+/** L'entrée du menu à souligner : l'ajout fait partie des sources. */
+const menuDe = (page) => (page === 'ajout-source' ? 'sources' : page)
 
 /** L'état de Séance, relu toutes les 2 secondes tant que la fenêtre est visible. */
 function useEtat() {
@@ -70,10 +73,10 @@ export function App() {
   const [message, setMessage] = useState(null)
   const [demande, setDemande] = useState(null)
   const [fiche, setFiche] = useState({ id: 0, type: 'film' })
-  /** L'écran d'entrée reste affiché, même connecté : il montre les codes de secours. */
-  const [retenu, setRetenu] = useState(false)
   const [identite, setIdentite] = useState(null)
   const [avecCompte, setAvecCompte] = useState(false)
+  /** Séance redémarre à notre demande : son silence n'est pas une panne, jusqu'à une minute. */
+  const [redemarre, setRedemarre] = useState(false)
 
   useEffect(() => {
     // Une seule fenêtre pour toutes les demandes en cours.
@@ -89,7 +92,12 @@ export function App() {
 
   useEffect(() => {
     // Changement d'écran en fondu (View Transitions) ; sans, le changement est direct.
+    let affichee = pageDe(location.hash)
     const changer = () => {
+      // Ouvrir ou quitter une source ne change pas de page : la liste reste où elle était.
+      const suivante = pageDe(location.hash)
+      if (suivante === affichee && suivante === 'ajout-source') return
+      affichee = suivante
       const aller = () => {
         // Une fiche ouverte appartient à la page qu'on quitte (Précédent, lien d'une alerte…).
         flushSync(() => {
@@ -126,6 +134,37 @@ export function App() {
     [actualiser, dire]
   )
 
+  const redemarrer = useCallback(
+    async (faire) => {
+      setRedemarre(true)
+      try {
+        await faire?.()
+        const limite = Date.now() + 60_000
+        let partie = false
+        while (Date.now() < limite) {
+          await new Promise((ok) => setTimeout(ok, 500))
+          const la = await fetch('/icone.svg', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(() => true, () => false)
+          if (!la) partie = true
+          else if (partie) {
+            await actualiser()
+            dire('Séance a redémarré.')
+            return true
+          }
+        }
+        throw new Error('Séance n’a pas redémarré. Relance-la depuis son icône.')
+      } finally {
+        setRedemarre(false)
+      }
+    },
+    [actualiser, dire]
+  )
+  // Le nouveau moteur est prêt : Séance va redémarrer d'elle-même.
+  const tache = etat?.systeme?.tache
+  const moteurPret = Boolean(tache?.redemarre)
+  useEffect(() => {
+    if (moteurPret) void agir(() => redemarrer())
+  }, [moteurPret, agir, redemarrer])
+
   const estArrive = useMemo(() => (etat?.films ? memoriserPrets(etat.films) : () => false), [etat?.films])
   const parFilm = useMemo(() => new Map((etat?.telechargements ?? []).filter((t) => t.type !== 'serie').map((t) => [t.filmId, t])), [etat?.telechargements])
   const parSerie = useMemo(() => new Map((etat?.telechargements ?? []).filter((t) => t.type === 'serie').map((t) => [t.serieId, t])), [etat?.telechargements])
@@ -143,20 +182,21 @@ export function App() {
     [agir]
   )
 
-  const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe, avecCompte, quitter }
+  const valeur = { etat, actualiser, dire, confirmer, agir, ouvrirFiche, estArrive, parFilm, telechargementDe, avecCompte, quitter, redemarre, redemarrer }
 
   if (aConnecter === 'code') return <Connexion connecte={actualiser} />
-  if (aConnecter || retenu) return <Entree connecte={actualiser} retenir={setRetenu} />
+  if (aConnecter) return <Entree connecte={actualiser} />
 
   return (
     <Contexte.Provider value={valeur}>
-      <Barre page={page} />
-      <Alertes panne={panne} page={page} />
+      <Barre page={menuDe(page)} />
+      <Alertes panne={panne} page={menuDe(page)} />
       <main className="page" id="contenu">
         {page === 'bibliotheque' && <Bibliotheque />}
         {page === 'decouvrir' && <Decouvrir />}
         {page === 'arrivees' && <Arrivees />}
         {page === 'sources' && <Sources />}
+        {page === 'ajout-source' && <AjoutSource />}
         {page === 'services' && <Services />}
         {page === 'compte' && <Compte />}
       </main>

@@ -79,11 +79,15 @@ async function monde(t, options = {}) {
     temps.date += 30_000
     return codeTotp(m.secret, pasDe(temps.date))
   }
-  m.creer = async (n, plus = {}) => {
-    const p = (await n.appel('POST', 'compte/preparer', plus)).corps
+  /** Crée le compte, puis active le code du téléphone (sauf codes: false). */
+  m.creer = async (n, { codes = true, ...plus } = {}) => {
+    const r = await n.appel('POST', 'compte/creer', { ...plus, motDePasse: MDP })
+    if (!codes) return r
+    const cookies = n.derniersCookies
+    const p = (await n.appel('POST', 'compte/codes/preparer', {})).corps
     m.secret = b32(p.secret)
-    const r = await n.appel('POST', 'compte/creer', { ...plus, ticket: p.ticket, motDePasse: MDP, code: m.code() })
-    m.secours = r.corps.secours
+    m.secours = (await n.appel('PUT', 'compte/codes', { ticket: p.ticket, motDePasse: MDP, code: m.code() })).corps.secours
+    n.derniersCookies = cookies
     return r
   }
   m.entrer = (n, plus = {}) => n.appel('POST', 'session/ouvrir', { motDePasse: MDP, code: m.code(), ...plus })
@@ -160,32 +164,58 @@ test('sans compte rien ne répond ; création, connexion, déconnexion', async (
   assert.equal((await n.appel('GET', '/fichier/films/1')).statut, 401)
   assert.equal((await n.appel('POST', 'session/ouvrir', { motDePasse: MDP, code: '123456' })).statut, 409)
 
-  // Un mot de passe faible ou un code faux : pas de compte.
-  const p = (await n.appel('POST', 'compte/preparer', {})).corps
-  m.secret = b32(p.secret)
-  assert.match(p.uri, /^otpauth:\/\/totp\/S%C3%A9ance\?secret=[A-Z2-7]{32}&issuer=/)
-  for (const motDePasse of ['court', 'aaaaaaaaaaaaaaaa', 'motdepasse1234567', undefined, { a: 1 }]) assert.equal((await n.appel('POST', 'compte/creer', { ticket: p.ticket, motDePasse, code: m.code() })).statut, 400)
-  assert.equal((await n.appel('POST', 'compte/creer', { ticket: p.ticket, motDePasse: MDP, code: '000000' })).statut, 400)
-  assert.equal((await n.appel('POST', 'compte/creer', { ticket: 'autre', motDePasse: MDP, code: m.code() })).statut, 400)
+  for (const motDePasse of ['court', 'aaaaaaaaaaaaaaaa', 'motdepasse1234567', undefined, { a: 1 }]) assert.equal((await n.appel('POST', 'compte/creer', { motDePasse })).statut, 400)
   assert.equal((await n.appel('GET', 'session')).corps.etape, 'creer')
 
-  const cree = await n.appel('POST', 'compte/creer', { ticket: p.ticket, motDePasse: MDP, code: m.code(), rester: true })
-  assert.equal(cree.statut, 200)
-  assert.equal(new Set(cree.corps.secours).size, 10)
+  assert.equal((await m.creer(n, { rester: true })).statut, 200)
+  assert.equal(new Set(m.secours).size, 10)
   assert.equal((await n.appel('GET', 'etat')).statut, 200)
   assert.equal((await n.appel('GET', 'session')).corps.etape, 'ouverte')
-  assert.equal((await n.appel('POST', 'compte/preparer', {})).statut, 409, 'pas de second compte')
-  assert.equal((await n.appel('POST', 'compte/creer', { ticket: p.ticket, motDePasse: MDP, code: m.code() })).statut, 409)
+  assert.equal((await n.appel('POST', 'compte/creer', { motDePasse: MDP })).statut, 409, 'pas de second compte')
 
   // Rien dans les fichiers ne permet d'entrer.
   const fichier = readFileSync(join(m.s.config.media, 'compte', 'compte.json'), 'utf8')
-  for (const x of [MDP, base32(m.secret), m.secret.toString('base64url'), m.secret.toString('hex'), cree.corps.secours[0], cree.corps.secours[0].replaceAll('-', ''), n.biscuits.get('seance-compte'), n.biscuits.get('seance-appareil')]) assert.ok(x && !fichier.includes(x))
+  for (const x of [MDP, base32(m.secret), m.secret.toString('base64url'), m.secret.toString('hex'), m.secours[0], m.secours[0].replaceAll('-', ''), n.biscuits.get('seance-compte'), n.biscuits.get('seance-appareil')]) assert.ok(x && !fichier.includes(x))
 
   const ancien = new Map(n.biscuits)
   assert.equal((await n.appel('POST', 'session/fermer', {})).statut, 200)
   assert.equal(n.biscuits.has('seance-compte'), false)
   for (const [k, v] of ancien) n.biscuits.set(k, v)
   assert.equal((await n.appel('GET', 'etat')).statut, 401, 'le cookie d’avant ne vaut plus rien')
+})
+
+test('mot de passe seul : il suffit, mais il est exigé ; le code du téléphone s’active et se désactive', async (t) => {
+  const m = await monde(t)
+  const n = navigateur(m.s.base)
+  assert.equal((await m.creer(n, { codes: false })).statut, 200)
+  assert.equal((await n.appel('GET', 'compte')).corps.codes, false)
+  assert.equal((await n.appel('POST', 'compte/secours', {})).statut, 409)
+
+  const autre = navigateur(m.s.base)
+  assert.equal((await autre.appel('GET', 'session')).corps.codes, false)
+  for (const corps of [{}, { motDePasse: '' }, { motDePasse: 'pas le bon du tout' }, { code: '000000' }]) assert.equal((await autre.appel('POST', 'session/ouvrir', corps)).statut, 401)
+  assert.equal((await autre.appel('GET', 'etat')).statut, 401)
+  assert.equal((await autre.appel('POST', 'session/ouvrir', { motDePasse: MDP })).statut, 200)
+
+  // Confirmer un réglage sensible, et changer le mot de passe, sans code.
+  m.temps.date += 11 * MINUTE
+  assert.equal((await n.appel('POST', 'session/confirmer', { motDePasse: 'pas le bon du tout' })).statut, 401)
+  assert.equal((await n.appel('POST', 'session/confirmer', { motDePasse: MDP })).statut, 200)
+  const nouveau = 'un autre secret bien long'
+  assert.equal((await n.appel('PUT', 'compte/mot-de-passe', { motDePasse: MDP, nouveau })).statut, 200)
+  assert.equal((await autre.appel('POST', 'session/ouvrir', { motDePasse: MDP })).statut, 401)
+
+  // Activé : le mot de passe ne suffit plus. Désactivé : il suffit de nouveau.
+  const p = (await n.appel('POST', 'compte/codes/preparer', {})).corps
+  assert.match(p.uri, /^otpauth:\/\/totp\/S%C3%A9ance\?secret=[A-Z2-7]{32}&issuer=/)
+  m.secret = b32(p.secret)
+  assert.equal((await n.appel('PUT', 'compte/codes', { ticket: p.ticket, motDePasse: nouveau, code: '000000' })).statut, 400)
+  assert.equal((await n.appel('PUT', 'compte/codes', { ticket: p.ticket, motDePasse: nouveau, code: m.code() })).corps.secours.length, 10)
+  m.temps.date += 16 * MINUTE
+  assert.equal((await autre.appel('POST', 'session/ouvrir', { motDePasse: nouveau })).statut, 401)
+  assert.equal((await m.entrer(autre, { motDePasse: nouveau })).statut, 200)
+  assert.equal((await autre.appel('DELETE', 'compte/codes')).statut, 200)
+  assert.equal((await navigateur(m.s.base).appel('POST', 'session/ouvrir', { motDePasse: nouveau })).statut, 200)
 })
 
 test('connexion : les deux ensemble, un code une seule fois, codes de secours', async (t) => {
@@ -262,7 +292,7 @@ test('réglages sensibles : à confirmer après dix minutes, mot de passe et cod
   await m.creer(n)
   await m.entrer(autre)
   m.temps.date += 11 * MINUTE
-  for (const [methode, chemin] of [['POST', 'compte/secours'], ['PUT', 'compte/mot-de-passe'], ['POST', 'compte/codes/preparer'], ['PUT', 'compte/codes'], ['POST', 'compte/cles/defi'], ['POST', 'compte/cles'], ['DELETE', 'compte/cles/abc'], ['GET', 'systeme/identifiants'], ['PUT', 'acces'], ['POST', 'acces/code']]) {
+  for (const [methode, chemin] of [['POST', 'compte/secours'], ['PUT', 'compte/mot-de-passe'], ['POST', 'compte/codes/preparer'], ['PUT', 'compte/codes'], ['DELETE', 'compte/codes'], ['POST', 'compte/cles/defi'], ['POST', 'compte/cles'], ['DELETE', 'compte/cles/abc'], ['GET', 'systeme/identifiants'], ['PUT', 'acces'], ['POST', 'acces/code']]) {
     const r = await n.appel(methode, chemin, methode === 'GET' ? undefined : {})
     assert.deepEqual([r.statut, r.corps.confirmer], [403, true], chemin)
   }
@@ -367,8 +397,8 @@ test('Internet : le bon nom, en HTTPS, cookies verrouillés, pages du serveur re
 
   // Le premier venu ne crée pas le compte : il faut le code écrit sur le serveur.
   assert.deepEqual((await n.appel('GET', 'session')).corps, { etape: 'creer', code: true })
-  assert.equal((await n.appel('POST', 'compte/preparer', { installation: 'AAAA-AAAA-AAAA-AAAA' })).statut, 401)
-  assert.equal((await n.appel('POST', 'compte/creer', { motDePasse: MDP, code: '000000' })).statut, 401)
+  assert.equal((await n.appel('POST', 'compte/creer', { motDePasse: MDP, installation: 'AAAA-AAAA-AAAA-AAAA' })).statut, 401)
+  assert.equal((await n.appel('POST', 'compte/creer', { motDePasse: MDP })).statut, 401)
   const installation = m.s.compte.codeInstallation()
   assert.match(installation, /^([A-Z2-7]{4}-){3}[A-Z2-7]{4}$/)
   assert.equal((await m.creer(n, { installation: installation.toLowerCase() })).statut, 200)
@@ -401,7 +431,7 @@ test('fichier abîmé : fermé, pas remis à zéro ; commande de secours', async
   writeFileSync(join(dossier, 'compte.json'), '{"vers')
   assert.equal((await n.appel('GET', 'session')).statut, 500)
   assert.equal((await n.appel('GET', 'etat')).statut, 500)
-  assert.equal((await n.appel('POST', 'compte/preparer', {})).statut, 500)
+  assert.equal((await n.appel('POST', 'compte/creer', { motDePasse: MDP })).statut, 500)
   writeFileSync(join(dossier, 'compte.json'), bon)
   assert.equal((await n.appel('GET', 'etat')).statut, 200)
 

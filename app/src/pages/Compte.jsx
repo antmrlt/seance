@@ -15,6 +15,8 @@ const EVENEMENTS = {
   deconnexion: 'Déconnexion',
   'mot-de-passe': 'Mot de passe changé',
   codes: 'Application de codes changée',
+  'codes-actives': 'Code du téléphone activé',
+  'codes-retires': 'Code du téléphone désactivé',
   secours: 'Codes de secours renouvelés',
   'cle-ajoutee': 'Clé d’accès ajoutée',
   'cle-retiree': 'Clé d’accès retirée',
@@ -64,7 +66,8 @@ function ChangerMotDePasse({ ouvert, fermer, relire }) {
   )
 }
 
-function ChangerCodes({ codes, fermer, relire }) {
+/** premier : le code du téléphone n'était pas activé. montrer : reçoit alors les codes de secours. */
+function ChangerCodes({ codes, premier, fermer, relire, montrer }) {
   const [motDePasse, setMotDePasse] = useState('')
   const [code, setCode] = useState('')
   useEffect(() => {
@@ -72,14 +75,19 @@ function ChangerCodes({ codes, fermer, relire }) {
     setCode('')
   }, [codes])
   const envoyer = async () => {
-    await api('PUT', 'compte/codes', { ticket: codes.ticket, motDePasse, code })
+    const { secours } = await api('PUT', 'compte/codes', { ticket: codes.ticket, motDePasse, code })
+    if (secours) montrer(secours)
     await relire()
   }
   return (
-    <Formulaire ouvert={Boolean(codes)} fermer={fermer} titre="Changer d’application de codes" bouton="Changer" envoyer={envoyer} reussite="Application de codes changée." pret={motDePasse && code.replace(/\D/g, '').length === 6}>
-      <p className="texte-second">Scanne ce QR code avec la nouvelle application. L’ancienne ne marchera plus, et tes autres appareils seront déconnectés.</p>
+    <Formulaire ouvert={Boolean(codes)} fermer={fermer} titre={premier ? 'Activer le code du téléphone' : 'Changer d’application de codes'} bouton={premier ? 'Activer' : 'Changer'} envoyer={envoyer} reussite={premier ? 'Code du téléphone activé.' : 'Application de codes changée.'} pret={motDePasse && code.replace(/\D/g, '').length === 6}>
+      <p className="texte-second">
+        {premier
+          ? 'Scanne ce QR code avec une application de codes (Google Authenticator, 2FAS, Aegis…). Elle donnera un code à chaque connexion. Tes autres appareils seront déconnectés.'
+          : 'Scanne ce QR code avec la nouvelle application. L’ancienne ne marchera plus, et tes autres appareils seront déconnectés.'}
+      </p>
       {codes && <QrCodes uri={codes.uri} secret={codes.secret} />}
-      <Code titre="Le code de la nouvelle application" valeur={code} changer={setCode} />
+      <Code titre="Le code qu’elle affiche" valeur={code} changer={setCode} />
       <MotDePasse titre="Mot de passe" valeur={motDePasse} changer={setMotDePasse} />
     </Formulaire>
   )
@@ -123,6 +131,10 @@ export function Compte() {
   const renouveler = async () => {
     if (await confirmer('Créer de nouveaux codes ?', 'Les codes de secours que tu as gardés ne marcheront plus.', 'Créer')) await faire(async () => setSecours((await api('POST', 'compte/secours', {})).secours))
   }
+  const desactiver = async () => {
+    if (await confirmer('Désactiver le code du téléphone ?', 'Le mot de passe suffira pour entrer. Tes codes de secours ne serviront plus.', 'Désactiver')) await faire(() => api('DELETE', 'compte/codes'), 'Code du téléphone désactivé.')
+  }
+  const preparerCodes = () => agir(async () => setCodes(await api('POST', 'compte/codes/preparer', {})))
   const ajouterCle = () => faire(async () => api('POST', 'compte/cles', { reponse: await creerCle() }), 'Clé d’accès ajoutée.')
   const retirerCle = async (k) => {
     if (await confirmer('Retirer cette clé d’accès ?', `« ${k.nom} » n’ouvrira plus Séance. Efface-la aussi dans les mots de passe de l’appareil.`, 'Retirer')) await faire(() => api('DELETE', `compte/cles/${k.id}`), 'Clé d’accès retirée.')
@@ -140,7 +152,7 @@ export function Compte() {
           Se déconnecter
         </button>
       </div>
-      <p className="texte-second ecran-intro">Créé le {jour.format(c.cree)}. Pour entrer : le mot de passe et un code du téléphone, ou une clé d’accès.</p>
+      <p className="texte-second ecran-intro">Créé le {jour.format(c.cree)}. Pour entrer : le mot de passe{c.codes && ' et un code du téléphone'}{c.cles.length > 0 && ', ou une clé d’accès'}.</p>
 
       <ul className="sources">
         <Ligne titre="Mot de passe" texte="Séance n’en garde qu’une empreinte.">
@@ -148,16 +160,21 @@ export function Compte() {
             Changer
           </button>
         </Ligne>
-        <Ligne titre="Application de codes" texte="Un code à 6 chiffres, demandé avec le mot de passe.">
-          <button type="button" className="bouton discret petit" onClick={() => agir(async () => setCodes(await api('POST', 'compte/codes/preparer', {})))}>
-            Changer de téléphone
+        <Ligne titre="Code du téléphone" texte={c.codes ? 'Un code à 6 chiffres, demandé avec le mot de passe.' : 'Facultatif, désactivé. Un code à 6 chiffres en plus du mot de passe, utile si Séance est ouverte sur Internet.'}>
+          <button type="button" className="bouton discret petit" onClick={preparerCodes}>
+            {c.codes ? 'Changer de téléphone' : 'Activer'}
           </button>
+          {c.codes && (
+            <button type="button" className="bouton discret petit" onClick={desactiver}>
+              Désactiver
+            </button>
+          )}
         </Ligne>
-        <Ligne titre="Codes de secours" texte={c.secours ? `${accord(c.secours, 'code restant', 'codes restants')}, pour entrer sans ton téléphone.` : 'Il n’en reste aucun : crées-en de nouveaux.'}>
+        {c.codes && <Ligne titre="Codes de secours" texte={c.secours ? `${accord(c.secours, 'code restant', 'codes restants')}, pour entrer sans ton téléphone.` : 'Il n’en reste aucun : crées-en de nouveaux.'}>
           <button type="button" className={`bouton petit ${c.secours > 2 ? 'discret' : 'ambre'}`} onClick={renouveler}>
             En créer de nouveaux
           </button>
-        </Ligne>
+        </Ligne>}
       </ul>
 
       <h2 className="sur-titre services-seance">Clés d’accès</h2>
@@ -224,7 +241,7 @@ export function Compte() {
       )}
 
       <ChangerMotDePasse ouvert={fenetre === 'mdp'} fermer={fermer} relire={relire} />
-      <ChangerCodes codes={codes} fermer={fermerCodes} relire={relire} />
+      <ChangerCodes codes={codes} premier={!c.codes} fermer={fermerCodes} relire={relire} montrer={setSecours} />
       <Dialogue ouvert={Boolean(secours)} fermer={fermerSecours} titre="Tes codes de secours" classe="dialogue-etroit">
         {secours && <CodesSecours codes={secours} dire={dire} />}
       </Dialogue>
