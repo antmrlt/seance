@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { demarrer } from './faux.js'
 import { comparer, citer, normaliser } from '../serveur/systeme/commandes.js'
 import { cacherQb, clientQb, empreinteQb, identifiantsTexte, iniPret, lireIni, reglerCategories, reglerIni, reglerQb, relierProwlarr, securiser } from '../serveur/systeme/liaison.js'
+import { montrerIcone } from '../serveur/systeme/icone.js'
 import { creerTaches } from '../serveur/systeme/taches.js'
 
 let s
@@ -278,7 +279,7 @@ test('opérations : une à la fois, chaque étape suivie, l’erreur gardée', a
 
 test('scripts Windows : .ps1 en UTF-8 avec BOM (PowerShell 5.1), .cmd en ASCII avec CRLF', () => {
   const dossier = join(import.meta.dirname, '..', 'installation')
-  for (const f of ['installer.ps1', 'desinstaller.ps1']) assert.equal(readFileSync(join(dossier, f)).subarray(0, 3).toString('hex'), 'efbbbf', f)
+  for (const f of ['installer.ps1', 'desinstaller.ps1', 'icone.ps1']) assert.equal(readFileSync(join(dossier, f)).subarray(0, 3).toString('hex'), 'efbbbf', f)
   for (const f of ['installer.cmd', 'lancer.cmd']) {
     const t = readFileSync(join(dossier, f), 'latin1')
     assert.ok(!/[^\x00-\x7f]/.test(t), `${f} : accents`)
@@ -298,4 +299,42 @@ test('qBittorrent 5.3 : les réglages web déplacés dans [WebUI] sont lus et r�
   assert.equal(iniPret(t), true)
   // Jamais migré : rien n'est ajouté dans [WebUI].
   assert.equal(reglerQb('', { identifiant, telechargements: 'C:\\Media\\downloads' }).includes('[WebUI]'), false)
+})
+
+test('icône : fermer arrête tous les programmes et rien ne les relance ; refusé pendant une opération', async (t) => {
+  const f = await demarrer()
+  t.after(() => f.fermer())
+  const { systeme, tournent } = f.programmes
+  let finir
+  systeme.taches.lancer('Essai', () => new Promise((ok) => (finir = ok)))
+  await assert.rejects(systeme.toutArreter(), /en cours/)
+  assert.equal(tournent.size, 4)
+  finir()
+  await systeme.taches.attendre()
+
+  await systeme.toutArreter()
+  assert.equal(tournent.size, 0)
+  await systeme.veiller()
+  await systeme.demarrerAuto()
+  assert.equal(tournent.size, 0, 'rien n’est relancé pendant la fermeture')
+})
+
+test('icône : les choix du menu arrivent, la raison d’un refus repart, et l’icône s’en va avec Séance', async () => {
+  const faux = "console.log('ouvrir');console.log('fermer');process.stdin.on('data',d=>console.log('recu '+d)).on('end',()=>process.exit(0))"
+  const choix = []
+  let recu = ''
+  const p = montrerIcone({
+    commande: [process.execPath, '-e', faux],
+    ouvrir: () => choix.push('ouvrir'),
+    fermer: async () => {
+      choix.push('fermer')
+      throw new Error('occupée')
+    }
+  })
+  await new Promise((ok) => p.stdout.on('data', (d) => (recu += d).includes('recu') && ok()))
+  assert.deepEqual(choix, ['ouvrir', 'fermer'])
+  assert.match(recu, /recu occupée/)
+  const code = new Promise((ok) => p.on('close', ok))
+  p.stdin.end()
+  assert.equal(await code, 0)
 })

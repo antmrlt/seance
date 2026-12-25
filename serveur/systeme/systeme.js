@@ -104,6 +104,8 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   /** Arrêtés depuis l'interface : la surveillance ne les relance pas. */
   const arretes = new Set()
   const relances = new Map()
+  /** Séance se ferme avec ses programmes : plus rien ne doit être lancé. */
+  let fermeture = false
 
   let vus = { date: 0, promesse: null }
   const enCours = (frais = false) => {
@@ -174,6 +176,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     const parti = new Promise((ok) => (lance = ok))
     const pret = pendant(nom, 'Démarrage…', async () => {
       if (!(await tourne(s))) {
+        if (fermeture) throw new Erreur('Séance se ferme.', 409)
         journaliser(`démarrage de ${s.titre}`)
         if (nom === 'qbittorrent') sansFenetre()
         // qBittorrent s'ouvre au pire réduit ; les autres n'ont pas de fenêtre et n'ouvrent pas le navigateur.
@@ -210,6 +213,14 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
       if (!(await cmd.attendre(async () => !(await tourne(s)), 10000))) throw new Erreur(`${s.titre} refuse de s’arrêter.`)
     }
     vus.promesse = null
+  }
+
+  /** Depuis l'icône à côté de l'horloge : tous les programmes s'arrêtent, même ceux que Séance n'a pas lancés. */
+  async function toutArreter() {
+    if (taches.occupee()) throw new Erreur('Une installation ou une mise à jour est en cours : réessaie quand elle sera finie.', 409)
+    fermeture = true
+    const r = await Promise.allSettled(services.map((s) => arreter(s.nom)))
+    for (const x of r) if (x.status === 'rejected') journaliser(`fermeture : ${x.reason.message}`)
   }
 
   /** Une API de Radarr, Sonarr ou Prowlarr prête à répondre (la clé apparaît au premier démarrage). */
@@ -468,7 +479,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
 
   /** Un programme qui doit rester lancé et s'est arrêté seul est relancé, trois fois par heure au plus. */
   async function veiller() {
-    if (taches.occupee()) return
+    if (fermeture || taches.occupee()) return
     for (const s of services) {
       if (!installe(s) || !auto(s.nom) || arretes.has(s.nom) || changements.has(s.nom) || (await tourne(s))) continue
       const recentes = (relances.get(s.nom) ?? []).filter((d) => Date.now() - d < 3600_000)
@@ -531,6 +542,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   }
 
   const lancer = (titre, travail) => {
+    if (fermeture) throw new Erreur('Séance se ferme.', 409)
     memoListe.promesse = null
     return taches.lancer(titre, travail)
   }
@@ -590,5 +602,5 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   /** `f` est appelée quand un programme vient de changer d'état : ce qu'on savait de lui est à relire. */
   const surChangement = (f) => (prevenir = f)
 
-  return { surChangement, routes, liste, resume, surveiller, demarrerAuto, veiller, demarrer, arreter, taches, identifiants }
+  return { surChangement, routes, liste, resume, surveiller, demarrerAuto, veiller, demarrer, arreter, toutArreter, taches, identifiants }
 }

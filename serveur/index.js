@@ -9,6 +9,8 @@ import { surveiller } from './notifications.js'
 import { creerQb } from './qbittorrent.js'
 import { creerNom } from './nom.js'
 import { creerCoffre } from './secret.js'
+import { detacher } from './systeme/commandes.js'
+import { montrerIcone } from './systeme/icone.js'
 import { creerSysteme } from './systeme/systeme.js'
 
 // Séance tourne sans fenêtre : une panne laisse sa trace dans donnees/seance.log.
@@ -50,6 +52,16 @@ serveur.on('listening', () => {
   // Les programmes qui doivent rester lancés démarrent avec Séance, et sont relancés s'ils s'arrêtent.
   systeme.surveiller()
   application.titres.surveiller()
+  if (process.platform === 'win32') {
+    montrerIcone({
+      ouvrir: () => void detacher(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [`http://127.0.0.1:${config.port}/`]),
+      fermer: async () => {
+        await systeme.toutArreter()
+        process.exit(0)
+      },
+      journaliser: (texte) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} ${texte}\n`)
+    })
+  }
   // L'installeur n'a pas de compte : il laisse sa demande dans les données, que seul cet utilisateur Windows peut écrire.
   const demande = join(DONNEES, 'a-installer')
   if (existsSync(demande)) {

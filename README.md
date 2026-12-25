@@ -249,6 +249,7 @@ Pour chaque programme : état, version, mise à jour disponible, et les boutons 
 |---|---|
 | Toujours lancé | Séance démarre le programme avec elle et le relance s'il s'arrête, trois fois par heure au plus |
 | Avec Windows | Séance démarre à l'ouverture de session ; les autres programmes passent par elle |
+| Icône près de l'horloge (Windows) | Un clic ouvre Séance ; clic droit, « Fermer Séance et ses programmes » arrête aussi qBittorrent, Prowlarr, Radarr et Sonarr. L'icône du Bureau relance tout |
 | Relier et réparer | Remet en place la liaison entre les programmes |
 | Identifiants | Affiche les mots de passe que Séance a créés |
 
