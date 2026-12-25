@@ -93,6 +93,9 @@ test('cartes : un site en panne arrête la préparation au lieu d’insister', a
       if (s.d.avis.length) r = { reste: 0 }
     }
     await new Promise((ok) => setTimeout(ok, 100))
+    // La page redemande : tant que le site se repose, rien ne part.
+    assert.equal(avis.notes(['f1002', 'f1003', 's5']).reste, 3)
+    await new Promise((ok) => setTimeout(ok, 50))
     assert.equal(s.d.avis.length, 1)
   } finally {
     s.fermer()
@@ -106,4 +109,25 @@ test('la note des spectateurs prime sur celle des listes, dans le tri comme sur 
   assert.deepEqual(TRIS.find((t) => t[0] === 'notes')[2](l).map((s) => s.tmdbId), [2, 4, 1, 3])
   assert.deepEqual([noteDe(l[1]), noteDe(l[3]), noteDe(film(5, 0))], [{ note: 4.6, origine: '' }, { note: 3.5, origine: 'TMDB' }, null])
   assert.deepEqual(aNoter(l)[0], 'f4')
+  // TMDB d'abord, si on le préfère.
+  assert.deepEqual(TRIS.find((t) => t[0] === 'notes')[2](l, 'tmdb').map((s) => s.tmdbId), [1, 3, 4, 2])
+  assert.deepEqual([noteDe(l[1], 'tmdb'), noteDe(avecNotes([film(6, 0)], { f6: [4, 200] })[0], 'tmdb')], [{ note: 2.5, origine: '' }, { note: 4, origine: 'AlloCiné' }])
+})
+
+test('cartes : ce qu’on regarde maintenant passe devant, sans redemander les numéros', async () => {
+  const s = await demarrer()
+  try {
+    const avis = creerAvis({ ...s.config.avis, pause: 60 })
+    const autres = Array.from({ length: 6 }, (_, i) => `s${i + 1}`)
+    avis.notes(autres)
+    await new Promise((ok) => setTimeout(ok, 30))
+    // s6, dernier de la file, arrive à l'écran.
+    avis.notes(['s6', ...autres])
+    for (let i = 0; i < 100 && !avis.notes(['s6', ...autres]).notes.s6; i++) await new Promise((ok) => setTimeout(ok, 10))
+    const lues = Object.keys(avis.notes(['s6', ...autres]).notes)
+    assert.ok(lues.includes('s6') && lues.length <= 3, lues.join())
+    assert.equal(s.d.avis.filter((c) => c === '/sparql').length, 1)
+  } finally {
+    s.fermer()
+  }
 })

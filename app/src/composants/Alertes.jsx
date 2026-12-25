@@ -13,7 +13,7 @@ const RAISONS = {
 export function Alertes({ panne, page }) {
   const { etat, agir, redemarre } = useSeance()
   const l = []
-  const services = () => (location.hash = '#/services')
+  const services = () => (location.hash = '#/parametres/services')
   if (redemarre) l.push({ texte: 'Séance redémarre…', calme: true })
   else if (panne) l.push({ texte: panne })
   else if (etat) {

@@ -1,5 +1,5 @@
 // Les notes d'AlloCiné : celle des spectateurs est la note de référence de Séance. Lues quand une fiche s'ouvre et, pour
-// les cartes de Découvrir, une à une en arrière-plan, les titres les plus en vue seulement. Gardées une semaine.
+// les cartes de Découvrir, une à une en arrière-plan, celles qu'on a sous les yeux d'abord. Gardées une semaine.
 // AlloCiné n'a pas d'API ouverte et interdit sa recherche aux robots, pas ses fiches : c'est Wikidata qui donne le
 // numéro de la fiche. Letterboxd refuse les programmes (contrôle Cloudflare) : ses notes ne sont pas lues.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -11,9 +11,9 @@ const GARDE = 7 * JOUR
 const GARDE_VIDE = JOUR
 /** Un site qui refuse ou ne répond pas est laissé tranquille un moment. */
 const REPOS = 10 * 60_000
-/** Les notes préparées pour les cartes : pas tout le catalogue, et sans presser le site. */
-const PREPARES = 300
+/** Entre deux pages lues pour les cartes : tout le catalogue y passe, sans presser le site. */
 const PAUSE = 2500
+const ECRITURE = 10_000
 /** Wikidata répond pour plusieurs titres à la fois. */
 const LOT = 100
 
@@ -44,7 +44,18 @@ export function creerAvis({ dossier, allocine = 'https://www.allocine.fr', wikid
   } catch {
     // premier lancement, ou fichier abîmé : tout sera relu
   }
+  let ecrit = 0
+  let prevu = null
+  /** Au plus une écriture toutes les dix secondes, quand les notes s'enchaînent. */
   const enregistrer = () => {
+    const attente = ecrit + ECRITURE - Date.now()
+    if (attente <= 0) ecrire()
+    else prevu ??= setTimeout(ecrire, attente).unref()
+  }
+  const ecrire = () => {
+    clearTimeout(prevu)
+    prevu = null
+    ecrit = Date.now()
     if (!fichier) return
     try {
       mkdirSync(dossier, { recursive: true })
@@ -114,23 +125,29 @@ export function creerAvis({ dossier, allocine = 'https://www.allocine.fr', wikid
 
   let file = []
   let travail = null
+  /** Les numéros déjà demandés à Wikidata : l'ordre de la file change, pas eux. */
+  const trouves = new Map()
   async function preparer() {
     while (file.length) {
-      const { type } = file[0]
-      const lot = file.filter((t) => t.type === type).slice(0, LOT)
-      const trouves = await numeros(type, lot.map((t) => t.id))
-      for (const t of lot.filter((t) => !trouves.has(t.id))) connus.set(cleDe(t), { date: Date.now(), valeur: null })
-      enregistrer()
-      file = file.filter((t) => aLire(t))
-      for (const t of lot.filter((t) => trouves.has(t.id))) {
-        if (aLire(t)) {
-          await garder(cleDe(t), () => surAllocine(type, trouves.get(t.id)))
-          // Le site refuse : on n'insiste pas, la page redemandera à sa prochaine ouverture.
-          if (Date.now() < (repos.get('allocine') ?? 0)) return
-          await new Promise((ok) => setTimeout(ok, pause).unref())
+      const t = file.shift()
+      if (!aLire(t)) continue
+      if (!trouves.has(cleDe(t))) {
+        const lot = [t, ...file.filter((x) => x.type === t.type && !trouves.has(cleDe(x))).slice(0, LOT - 1)]
+        const n = await numeros(t.type, lot.map((x) => x.id))
+        for (const x of lot) {
+          trouves.set(cleDe(x), n.get(x.id) ?? null)
+          if (!n.has(x.id)) connus.set(cleDe(x), { date: Date.now(), valeur: null })
         }
-        file = file.filter((x) => x !== t)
+        enregistrer()
+        file = file.filter(aLire)
       }
+      const numero = trouves.get(cleDe(t))
+      if (!numero) continue
+      await garder(cleDe(t), () => surAllocine(t.type, numero))
+      trouves.delete(cleDe(t))
+      // Le site refuse : on n'insiste pas, la page redemandera à sa prochaine ouverture.
+      if (Date.now() < (repos.get('allocine') ?? 0)) return
+      if (file.length) await new Promise((ok) => setTimeout(ok, pause).unref())
     }
   }
 
@@ -138,23 +155,25 @@ export function creerAvis({ dossier, allocine = 'https://www.allocine.fr', wikid
     async fiche(type, id) {
       return { allocine: await garder(cleDe({ type, id }), async () => surAllocine(type, (await numeros(type, [id])).get(id))) }
     },
-    /** Ce qu'on sait déjà de ces titres, [note des spectateurs, nombre de notes] ; les premiers qui manquent sont préparés. */
+    /** Ce qu'on sait déjà de ces titres, [note des spectateurs, nombre de notes] ; ceux qui manquent sont préparés, dans l'ordre reçu. */
     notes(cles) {
       const titres = cles.map((c) => ({ c, ...lireCle(String(c)) })).filter((t) => t.id)
-      if (!travail) {
-        file = titres.slice(0, PREPARES).filter(aLire)
-        if (file.length)
-          travail = preparer().catch(() => {}).finally(() => {
-            file = []
-            travail = null
-          })
-      }
+      // La dernière demande donne l'ordre : ce qu'on regarde maintenant passe devant.
+      file = titres.filter(aLire)
+      const reste = file.length
+      const repose = [...repos.values()].some((fin) => Date.now() < fin)
+      if (!travail && reste && !repose)
+        travail = preparer().catch(() => repos.set('wikidata', Date.now() + REPOS)).finally(() => {
+          file = []
+          trouves.clear()
+          travail = null
+        })
       const notes = {}
       for (const t of titres) {
         const v = connus.get(cleDe(t))?.valeur
         if (v?.spectateurs) notes[t.c] = [v.spectateurs, v.votes]
       }
-      return { notes, reste: file.length }
+      return { notes, reste }
     }
   }
 }

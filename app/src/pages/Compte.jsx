@@ -140,14 +140,14 @@ export function Compte() {
     if (await confirmer('Retirer cette clé d’accès ?', `« ${k.nom} » n’ouvrira plus Séance. Efface-la aussi dans les mots de passe de l’appareil.`, 'Retirer')) await faire(() => api('DELETE', `compte/cles/${k.id}`), 'Clé d’accès retirée.')
   }
 
-  if (!c) return <div className="ecran">{erreur ? <p className="souci">{erreur}</p> : <p className="texte-second">Chargement…</p>}</div>
+  if (!c) return <div>{erreur ? <p className="souci">{erreur}</p> : <p className="texte-second">Chargement…</p>}</div>
   const autres = c.sessions.length - 1
   const journal = tout ? c.journal : c.journal.slice(0, 8)
   const clePossible = c.clePossible && clesPossibles()
   return (
-    <div className="ecran">
+    <section>
       <div className="ecran-tete">
-        <h1>Compte</h1>
+        <h2>Compte</h2>
         <button type="button" className="bouton discret" onClick={quitter}>
           Se déconnecter
         </button>
@@ -177,7 +177,7 @@ export function Compte() {
         </Ligne>}
       </ul>
 
-      <h2 className="sur-titre services-seance">Clés d’accès</h2>
+      <h3 className="sur-titre services-seance">Clés d’accès</h3>
       <p className="texte-second">
         L’empreinte, le visage ou le code de l’appareil remplacent le mot de passe. Une fausse page de connexion ne peut rien en faire.
         {!clePossible && ' À ajouter depuis l’adresse HTTPS de Séance : cette page n’en permet pas.'}
@@ -199,7 +199,7 @@ export function Compte() {
         </div>
       )}
 
-      <h2 className="sur-titre services-seance">Appareils connectés</h2>
+      <h3 className="sur-titre services-seance">Appareils connectés</h3>
       <ul className="sources">
         {c.sessions.map((s) => (
           <Ligne key={s.id} titre={<>{s.appareil}{s.ici && <span className="service-etat marche">Cet appareil</span>}</>} texte={`${s.ip} · connecté le ${moment.format(s.cree)}${s.ici ? '' : ` · vu le ${moment.format(s.vu)}`}`}>
@@ -219,7 +219,7 @@ export function Compte() {
         </div>
       )}
 
-      <h2 className="sur-titre services-seance">Journal</h2>
+      <h3 className="sur-titre services-seance">Journal</h3>
       <ul className="journal">
         {journal.map((e, i) => (
           <li key={`${e.date}${i}`} className={['refus', 'blocage'].includes(e.type) ? 'souci' : ''}>
@@ -245,6 +245,6 @@ export function Compte() {
       <Dialogue ouvert={Boolean(secours)} fermer={fermerSecours} titre="Tes codes de secours" classe="dialogue-etroit">
         {secours && <CodesSecours codes={secours} dire={dire} />}
       </Dialogue>
-    </div>
+    </section>
   )
 }

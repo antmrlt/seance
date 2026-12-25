@@ -33,6 +33,9 @@ export function changerAdresse(valeurs, { pousser = false, marque } = {}) {
   prevenir()
 }
 
+/** La page, sans ses paramètres. */
+export const useChemin = () => useSyncExternalStore(abonner, () => cheminDe(location.hash))
+
 /** Un paramètre de l'adresse, '' s'il n'y est pas. */
 export const useParametre = (nom) => useSyncExternalStore(abonner, () => lire().get(nom) ?? '')
 

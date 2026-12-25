@@ -7,6 +7,7 @@ export function usePreferences(actif) {
   const [profil, setProfil] = useState('')
   const [leger, setLeger] = useState(() => localStorage.getItem('seance.taille') === 'leger')
   const [langue, setLangue] = useState(() => localStorage.getItem('seance.langue') ?? 'vo')
+  const [notes, setNotes] = useState(() => (localStorage.getItem('seance.notes') === 'tmdb' ? 'tmdb' : 'allocine'))
   useEffect(() => {
     if (!actif) return
     let minuteur
@@ -30,6 +31,11 @@ export function usePreferences(actif) {
     choisirProfil: (v) => {
       setProfil(v)
       localStorage.setItem('seance.profil', v)
+    },
+    notes,
+    choisirNotes: (v) => {
+      setNotes(v)
+      localStorage.setItem('seance.notes', v)
     },
     langue,
     choisirLangue: (v) => {

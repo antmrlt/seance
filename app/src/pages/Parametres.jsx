@@ -1,0 +1,136 @@
+import { useEffect, useRef } from 'react'
+import { useSeance } from '../App.jsx'
+import { useChemin } from '../adresse.js'
+import { Langues } from '../composants/Langues.jsx'
+import { ChoixVitesse, EspaceDisque, Noms, QBittorrent, SurCetAppareil } from '../composants/Reglages.jsx'
+import { Telephone } from '../composants/Telephone.jsx'
+import { Vpn } from '../composants/Vpn.jsx'
+import { DISTANT } from '../outils.js'
+import { Preferences } from '../preferences.jsx'
+import { Compte } from './Compte.jsx'
+import { Services } from './Services.jsx'
+
+/** Un réglage : son nom, ce qu'il change, puis de quoi le changer. */
+function Reglage({ titre, aide, children }) {
+  return (
+    <section className="reglage">
+      <div>
+        <h3>{titre}</h3>
+        {aide && <p className="texte-second">{aide}</p>}
+      </div>
+      <div className="reglage-choix">{children}</div>
+    </section>
+  )
+}
+
+function Telechargements() {
+  const { etat, prefs } = useSeance()
+  if (!etat) return <p className="texte-second">Chargement…</p>
+  return (
+    <>
+      <Reglage titre="Ce que Séance choisit" aide="La version prise quand tu ajoutes un film ou une série. Propre à cet appareil.">
+        <Preferences {...prefs} />
+      </Reglage>
+      <Reglage titre="Vitesse maximale" aide={etat.vitesse ? 'En Mo/s, pour tous les téléchargements.' : ''}>
+        {etat.vitesse ? <ChoixVitesse /> : <p className="texte-second">Connecte qBittorrent pour régler la vitesse.</p>}
+      </Reglage>
+      <Reglage titre="Espace disque" aide="Les téléchargements terminés déjà rangés dans tes films ne servent plus qu’au partage.">
+        <EspaceDisque />
+      </Reglage>
+      {etat.docker && (
+        <Reglage titre="Sur cet appareil">
+          <SurCetAppareil />
+        </Reglage>
+      )}
+      {etat.services.qbittorrent !== 'ok' && (
+        <Reglage titre="qBittorrent" aide="Il ne répond pas : rien ne peut se télécharger.">
+          <QBittorrent />
+        </Reglage>
+      )}
+    </>
+  )
+}
+
+const NOTES = [
+  ['allocine', 'AlloCiné'],
+  ['tmdb', 'TMDB']
+]
+
+function Affichage() {
+  const { prefs } = useSeance()
+  return (
+    <>
+      <Reglage titre="Note affichée en premier" aide="Sur les cartes, sur les fiches et dans « Les mieux notés ». Si elle manque, l’autre la remplace, avec son nom. Propre à cet appareil.">
+        <div className="segment" role="group" aria-label="Note affichée en premier">
+          {NOTES.map(([k, nom]) => (
+            <button key={k} type="button" aria-pressed={prefs.notes === k} onClick={() => prefs.choisirNotes(k)}>
+              {nom}
+            </button>
+          ))}
+        </div>
+        <p className="texte-tertiaire">{prefs.notes === 'tmdb' ? 'Pour les séries, la note vient de TheTVDB.' : 'La note des spectateurs.'}</p>
+      </Reglage>
+      <Reglage titre="Titres et noms des fichiers" aide="Radarr renomme aussi les films déjà là.">
+        <Noms />
+      </Reglage>
+    </>
+  )
+}
+
+function Reseau() {
+  const { etat } = useSeance()
+  if (DISTANT) return <p className="texte-second">Le VPN et l’accès des autres appareils se règlent depuis le PC où tourne Séance.</p>
+  return (
+    <>
+      <Vpn occupe={Boolean(etat?.systeme?.activites?.some((a) => a.nom === 'qbittorrent'))} />
+      <Telephone />
+    </>
+  )
+}
+
+const PARTIES = [
+  ['telechargements', 'Téléchargements', Telechargements],
+  ['affichage', 'Notes et titres', Affichage],
+  ['langues', 'Langues et sous-titres', Langues],
+  ['reseau', 'Réseau et appareils', Reseau],
+  ['services', 'Services', Services],
+  ['compte', 'Compte', Compte]
+]
+/** #/services et #/compte : les adresses d'avant, que l'installeur et des favoris utilisent encore. */
+const partieDe = (chemin) => PARTIES.find(([cle]) => chemin === `#/parametres/${cle}` || chemin === `#/${cle}`) ?? PARTIES[0]
+
+/** Tout ce qui se règle, une partie à la fois. */
+export function Parametres() {
+  const { avecCompte } = useSeance()
+  const [ouverte, titre, Contenu] = partieDe(useChemin())
+  const menu = useRef(null)
+  // Une autre partie commence en haut ; « Précédent », lui, retrouve sa position.
+  useEffect(() => {
+    if (history.state?.y === undefined) scrollTo(0, 0)
+    // Sur un téléphone, le menu défile : la partie ouverte y reste visible, une fois la police chargée.
+    void document.fonts.ready.then(() => menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }))
+  }, [ouverte, avecCompte])
+  return (
+    <div className="ecran ecran-large parametres">
+      <div className="ecran-tete">
+        <h1>Paramètres</h1>
+      </div>
+      <nav ref={menu} className="parametres-menu" aria-label="Paramètres">
+        {PARTIES.filter(([cle]) => cle !== 'compte' || avecCompte).map(([cle, nom]) => (
+          <a key={cle} href={`#/parametres/${cle}`} aria-current={cle === ouverte ? 'page' : undefined}>
+            {nom}
+          </a>
+        ))}
+      </nav>
+      <div className="parametres-contenu">
+        {/* Services et Compte ont leur titre à côté de leur bouton principal. */}
+        {!['services', 'compte'].includes(ouverte) && (
+          <div className="ecran-tete">
+            <h2>{titre}</h2>
+          </div>
+        )}
+        <Contenu />
+      </div>
+    </div>
+  )
+}

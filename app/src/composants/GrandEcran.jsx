@@ -77,7 +77,7 @@ function Titre({ titre }) {
 
 /**
  * La fiche d'un film ou d'une série en pleine page : son image en grand, puis ce que la fiche y ajoute
- * (versions, saisons), puis la distribution. `fin` : la dernière action, après la bande-annonce.
+ * (versions, saisons), puis la distribution. `fin` : la dernière action d'un titre déjà là, à la place de la bande-annonce.
  */
 export function GrandEcran({ film, fermer, infos, actions, fin, children }) {
   const d = useDetails(film)
@@ -103,13 +103,13 @@ export function GrandEcran({ film, fermer, infos, actions, fin, children }) {
             <p className="film-resume">{d.resume || film.resume || 'Pas de résumé.'}</p>
             <div className="boutons">
               {actions}
-              {d.bandeAnnonce && (
-                <a className="bouton discret" href={d.bandeAnnonce} target="_blank" rel="noreferrer">
-                  <Icone nom="lecture" taille={16} />
-                  Bande-annonce
-                </a>
-              )}
-              {fin}
+              {fin ??
+                (d.bandeAnnonce && (
+                  <a className="bouton discret" href={d.bandeAnnonce} target="_blank" rel="noreferrer">
+                    <Icone nom="lecture" taille={16} />
+                    Bande-annonce
+                  </a>
+                ))}
             </div>
           </div>
           <Avis film={film} />

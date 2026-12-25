@@ -10,6 +10,8 @@ import { aNoter, avecNotes, cleDe, composer, definitions, fusionner, genresDe, m
 
 /** Combien de titres la grille montre à la fois. */
 const PAS = 60
+/** Les titres d'une rangée qu'on voit sans la faire défiler, à peu près. */
+const VUS = 8
 const res = (r) => (r >= 2160 ? '2160p' : r ? `${r}p` : 'SD')
 
 /** Ce que tes sources ont pour ce titre, en quelques mots. Pour une série : la saison en cours. */
@@ -20,9 +22,9 @@ function texteDispo(d, s) {
 }
 const classeDispo = (d) => (d.etat === 'ok' ? 'dispo' : d.etat === 'attente' ? 'attente' : 'absent')
 
-function CarteSuggestion({ s, ouvrir, ajouter, ajoute }) {
+function CarteSuggestion({ s, notes, ouvrir, ajouter, ajoute }) {
   const dispo = s.dispo.etat === 'ok'
-  const n = noteDe(s)
+  const n = noteDe(s, notes)
   return (
     <article className={`carte suggestion ${dispo ? 'disponible' : ['absent', 'inconnu'].includes(s.dispo.etat) ? 'indisponible' : ''}`}>
       <div className="carte-cadre">
@@ -108,13 +110,16 @@ function useSources() {
   return etat
 }
 
-/** Les notes d'AlloCiné des cartes. Séance les prépare en arrière-plan : on redemande tant qu'il en manque. */
-function useNotes(titres) {
+/**
+ * Les notes d'AlloCiné des cartes. Séance les prépare en arrière-plan, celles de l'écran d'abord : on redemande tant
+ * qu'il en manque. ecran : ce qui est montré ; vue : ce qui le change.
+ */
+function useNotes(titres, ecran, vue, actif) {
   const [notes, setNotes] = useState({})
   const voulus = useMemo(() => aNoter(titres), [titres])
   const derniers = useRef(voulus)
   derniers.current = voulus
-  const pret = voulus.length > 0
+  const pret = actif && voulus.length > 0
   const nombre = voulus.length
   useEffect(() => {
     if (!pret) return
@@ -122,10 +127,10 @@ function useNotes(titres) {
     let minuteur
     const lire = async () => {
       try {
-        const r = await api('POST', 'avis/notes', { titres: derniers.current })
+        const r = await api('POST', 'avis/notes', { titres: [...new Set([...ecran.current, ...derniers.current])] })
         if (fini) return
         setNotes(r.notes)
-        if (r.reste) minuteur = setTimeout(lire, 15000)
+        if (r.reste) minuteur = setTimeout(lire, 10000)
       } catch {
         // sans elles, les cartes gardent la note des listes
       }
@@ -135,7 +140,7 @@ function useNotes(titres) {
       fini = true
       clearTimeout(minuteur)
     }
-  }, [pret, nombre])
+  }, [pret, nombre, vue, ecran])
   return notes
 }
 
@@ -167,7 +172,8 @@ export function Decouvrir() {
   const verifies = liste?.filter((s) => s.sorti && s.dispo.etat !== 'attente').length ?? 0
   const aVerifier = liste?.filter((s) => s.sorti).length ?? 0
   const reunis = useMemo(() => fusionner(liste ?? [], sources.titres), [liste, sources.titres])
-  const notes = useNotes(reunis)
+  const ecran = useRef([])
+  const notes = useNotes(reunis, ecran, [type, genreVoulu, rangee, tri, maximum].join('|'), prefs.notes === 'allocine')
   const tout = useMemo(() => avecNotes(reunis, notes), [reunis, notes])
   // Seulement ce que tes sources ont vraiment, et en VF si c'est ce que tu veux.
   const disponibles = useMemo(() => tout.filter((s) => s.dispo.etat === 'ok' && (prefs.langue !== 'vf' || s.dispo.francais)), [tout, prefs.langue])
@@ -177,15 +183,16 @@ export function Decouvrir() {
     for (const s of duType) for (const g of genresDe(s)) n.set(g, (n.get(g) ?? 0) + 1)
     return [...n].filter(([g, total]) => total >= 5 || g === genreVoulu).sort((a, b) => b[1] - a[1]).map(([g]) => g)
   }, [duType, genreVoulu])
-  const rangees = useMemo(() => composer(duType), [duType])
+  const rangees = useMemo(() => composer(duType, 24, undefined, prefs.notes), [duType, prefs.notes])
 
   // Un genre ou « Tout voir » : une grille, à la place des rangées.
   const grille = useMemo(() => {
     if (!genreVoulu && !rangee) return null
-    const d = definitions().find((x) => x.cle === rangee)
+    const d = definitions(undefined, prefs.notes).find((x) => x.cle === rangee)
     const l = duType.filter((s) => (!d || d.prend(s)) && (!genreVoulu || genresDe(s).includes(genreVoulu)))
-    return { titre: [d?.titre, genreVoulu && majuscule(genreVoulu)].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l) }
-  }, [duType, genreVoulu, rangee, tri])
+    return { titre: [d?.titre, genreVoulu && majuscule(genreVoulu)].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l, prefs.notes) }
+  }, [duType, genreVoulu, rangee, tri, prefs.notes])
+  ecran.current = (grille ? grille.titres.slice(0, maximum) : [...rangees.flatMap((r) => r.titres.slice(0, VUS)), ...rangees.flatMap((r) => r.titres.slice(VUS))]).map(cleDe)
 
   /** Un autre filtre repart du début, sans laisser la page au milieu de la liste précédente. */
   const filtrer = (valeurs) => {
@@ -194,7 +201,7 @@ export function Decouvrir() {
     if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView()
   }
 
-  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={s} ouvrir={ouvrirTitre} ajouter={ajouter} ajoute={estAjoute(s)} />
+  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={s} notes={prefs.notes} ouvrir={ouvrirTitre} ajouter={ajouter} ajoute={estAjoute(s)} />
   const cherche = enCours || (!sources.fini && sources.avancement)
 
   return (

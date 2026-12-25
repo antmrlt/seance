@@ -19,16 +19,15 @@ import { usePreferences } from './preferences.jsx'
 import { AjoutSource } from './pages/AjoutSource.jsx'
 import { Arrivees } from './pages/Arrivees.jsx'
 import { Bibliotheque } from './pages/Bibliotheque.jsx'
-import { Compte } from './pages/Compte.jsx'
 import { Decouvrir } from './pages/Decouvrir.jsx'
-import { Services } from './pages/Services.jsx'
+import { Parametres } from './pages/Parametres.jsx'
 import { Sources } from './pages/Sources.jsx'
 
 const Contexte = createContext(null)
 export const useSeance = () => useContext(Contexte)
 
-const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'services', '#/compte': 'compte' }
-const pageDe = (hash) => PAGES[cheminDe(hash)] ?? (/^#\/sources\/ajouter(\/|$)/.test(hash) ? 'ajout-source' : 'bibliotheque')
+const PAGES = { '#/decouvrir': 'decouvrir', '#/arrivees': 'arrivees', '#/sources': 'sources', '#/services': 'parametres', '#/compte': 'parametres' }
+const pageDe = (hash) => PAGES[cheminDe(hash)] ?? (/^#\/sources\/ajouter(\/|$)/.test(hash) ? 'ajout-source' : /^#\/parametres(\/|$)/.test(cheminDe(hash)) ? 'parametres' : 'bibliotheque')
 /** L'entrée du menu à souligner : l'ajout fait partie des sources. */
 const menuDe = (page) => (page === 'ajout-source' ? 'sources' : page)
 
@@ -242,8 +241,7 @@ export function App() {
         {page === 'arrivees' && <Arrivees />}
         {page === 'sources' && <Sources />}
         {page === 'ajout-source' && <AjoutSource />}
-        {page === 'services' && <Services />}
-        {page === 'compte' && <Compte />}
+        {page === 'parametres' && <Parametres />}
       </main>
       <Fiche id={connu && fiche.type === 'film' ? connu.id : 0} fermer={quitterFiche} />
       <FicheSerie id={connu && fiche.type === 'serie' ? connu.id : 0} fermer={quitterFiche} />

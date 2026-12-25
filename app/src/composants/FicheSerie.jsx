@@ -125,9 +125,8 @@ export function FicheSerie({ id, fermer }) {
               </>
             }
             fin={
-              <button type="button" className="bouton discret danger" onClick={supprimer}>
-                <Icone nom="corbeille" taille={16} />
-                Supprimer
+              <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer cette série" title="Supprimer">
+                <Icone nom="corbeille" />
               </button>
             }
           >

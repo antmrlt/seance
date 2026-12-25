@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useSeance } from '../App.jsx'
 import { api, surCinq } from '../outils.js'
-import { noteDe } from '../suggestions.js'
 
-/** Les notes, sur 5 : spectateurs d'AlloCiné et presse, qui arrivent après la fiche ; à défaut, celle des listes, avec son origine. */
+/** Les notes, sur 5 : spectateurs d'AlloCiné et presse, qui arrivent après la fiche. Celle de TMDB passe devant si on la préfère, ou prend leur place si elles manquent. */
 export function Avis({ film }) {
+  const { prefs } = useSeance()
   const chemin = film.type === 'serie' ? film.tvdbId && `avis/series/${film.tvdbId}` : film.tmdbId && `avis/films/${film.tmdbId}`
   const [recu, setRecu] = useState(null)
   useEffect(() => {
@@ -19,12 +20,13 @@ export function Avis({ film }) {
   const attente = Boolean(chemin) && recu?.chemin !== chemin
   const allocine = attente ? null : recu?.allocine
   const spectateurs = allocine?.spectateurs ?? film.allocine?.[0]
-  const autre = !attente && !spectateurs && !allocine?.presse && noteDe(film)
+  const autre = film.note > 0 && [film.type === 'serie' ? 'Spectateurs TV' : 'TMDB', film.note / 2]
   const notes = [
     spectateurs && ['Spectateurs AlloCiné', spectateurs],
     allocine?.presse && [spectateurs ? 'Presse' : 'Presse AlloCiné', allocine.presse],
-    autre && [autre.origine === 'TMDB' ? 'TMDB' : 'Spectateurs TV', autre.note]
   ].filter(Boolean)
+  if (autre && prefs.notes === 'tmdb') notes.unshift(autre)
+  else if (autre && !attente && !notes.length) notes.push(autre)
   if (!notes.length) return null
   const liste = (
     <dl>

@@ -28,6 +28,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 
 - Recherche de films et de séries, avec choix de la qualité, de la langue (VF, VO) et de la version la plus légère.
 - Page **Découvrir** : les titres du moment et ceux que tes sources proposent, filtrés par type et par genre.
+- Page **Paramètres** : téléchargements, note affichée en premier (AlloCiné ou TMDB), langues, réseau, services et compte.
 - Fiche en pleine page : image du film, note, résumé, bande-annonce, distribution, et les versions de tes sources avec leur langue, leur résolution et leur taille.
 - L'adresse retient la page, la recherche, les filtres et la fiche ouverte : actualiser ou revenir en arrière ramène au même endroit.
 - Note des spectateurs d'AlloCiné sur les cartes et dans le tri « Les mieux notés », avec celle de la presse sur les fiches.
@@ -41,7 +42,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
 - Avec Docker et sans Jellyfin, ce que tu demandes s'enregistre sur ton ordinateur dès que c'est prêt.
 - Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
-- Installation et mises à jour des programmes depuis la page **Services**.
+- Installation et mises à jour des programmes depuis **Paramètres**, partie **Services**.
 - Notifications Windows, limite de vitesse, espace disque et ménage des téléchargements terminés.
 
 ## Installation
@@ -64,7 +65,7 @@ L'installeur :
 3. reprend les réglages d'une installation précédente ;
 4. la fait démarrer avec Windows et ajoute une icône sur le Bureau et dans le menu Démarrer ;
 5. l'inscrit dans Paramètres > Applications ;
-6. l'ouvre : tu crées ton compte, pendant que la page **Services** installe ou met à jour les programmes puis les relie.
+6. l'ouvre : tu crées ton compte, pendant que la partie **Services** des paramètres installe ou met à jour les programmes puis les relie.
 
 Windows demande une autorisation pour qBittorrent, qui s'installe dans Program Files. Il n'en existe pas de version sans fenêtre pour Windows : Séance le démarre caché, avec son icône près de l'horloge, et on s'en sert par sa page web. Les films et séries vont dans `C:\Media` ; pour un autre dossier : `installer.cmd -Media D:\Media`. Relancer l'installeur d'une version plus récente met Séance à jour sans perdre les réglages.
 
@@ -121,7 +122,7 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.internet.yml
 SEANCE_DOMAINE=films.exemple.fr
 ```
 
-Lance `docker compose up -d`, lis le code d'installation avec `docker compose exec seance node serveur/compte/secours.js`, puis ouvre `https://films.exemple.fr` et crée ton compte. Ajoute ensuite une clé d'accès sur ton téléphone, page **Compte**.
+Lance `docker compose up -d`, lis le code d'installation avec `docker compose exec seance node serveur/compte/secours.js`, puis ouvre `https://films.exemple.fr` et crée ton compte. Ajoute ensuite une clé d'accès sur ton téléphone, dans **Paramètres**, partie **Compte**.
 
 [Caddy](https://caddyserver.com) obtient et renouvelle le certificat.
 
@@ -171,7 +172,7 @@ qBittorrent télécharge sans port entrant ouvert. Pour mieux partager, décomme
 1. Page **Sources** : ajoute au moins une source dont tu as le droit de télécharger le contenu.
 2. Tape un titre dans la barre de recherche, puis choisis la qualité et la langue.
 3. Suis l'arrivée sur la page **Arrivées**. Quand le film est « Prêt », ouvre son dossier ou télécharge-le sur l'appareil que tu utilises.
-4. Dans les réglages, choisis tes langues de sous-titres.
+4. Dans **Paramètres**, partie **Langues et sous-titres**, choisis tes langues de sous-titres.
 
 ## Utilisation
 
@@ -179,7 +180,7 @@ qBittorrent télécharge sans port entrant ouvert. Pour mieux partager, décomme
 
 ### Langues et sous-titres
 
-Les réglages proposent les sous-titres à ajouter (une ou plusieurs langues) et les pistes audio à garder. Par défaut : sous-titres français, toutes les pistes audio. Si tu choisis des langues audio, la version originale est gardée en plus (réglable), et un fichier ne reste jamais sans son. « Retirer les autres sous-titres » enlève du fichier ceux des langues non cochées. Les réglages de l'application de bureau SRT Merger ne sont pas pris en compte.
+Les paramètres proposent les sous-titres à ajouter (une ou plusieurs langues) et les pistes audio à garder. Par défaut : sous-titres français, toutes les pistes audio. Si tu choisis des langues audio, la version originale est gardée en plus (réglable), et un fichier ne reste jamais sans son. « Retirer les autres sous-titres » enlève du fichier ceux des langues non cochées. Les réglages de l'application de bureau SRT Merger ne sont pas pris en compte.
 
 Un changement vaut pour les prochaines arrivées. Pour un film déjà là, sa fiche propose « Chercher des sous-titres » ou « Appliquer mes langues ».
 
@@ -194,7 +195,7 @@ Séance demande de se connecter partout, y compris sur le PC où elle tourne. Il
 - le mot de passe, 12 caractères au moins ;
 - ou une clé d'accès : l'empreinte, le visage ou le code de l'appareil. Elle demande l'adresse HTTPS du serveur ; sur le PC, ouvre `http://localhost:7900` au lieu de `127.0.0.1`.
 
-Un code du téléphone (Google Authenticator, 2FAS, Aegis…) peut être demandé en plus du mot de passe. Il est désactivé au départ et s'active dans la page Compte ; c'est conseillé si Séance est ouverte sur Internet. Dix codes de secours, affichés à l'activation, remplacent alors le téléphone une fois chacun. La page **Compte** (réglages, puis Sécurité) change le mot de passe, règle le code du téléphone, ajoute et retire des clés, montre et déconnecte les appareils, et tient le journal des connexions.
+Un code du téléphone (Google Authenticator, 2FAS, Aegis…) peut être demandé en plus du mot de passe. Il est désactivé au départ et s'active dans **Paramètres**, partie **Compte** ; c'est conseillé si Séance est ouverte sur Internet. Dix codes de secours, affichés à l'activation, remplacent alors le téléphone une fois chacun. La page **Compte** (réglages, puis Sécurité) change le mot de passe, règle le code du téléphone, ajoute et retire des clés, montre et déconnecte les appareils, et tient le journal des connexions.
 
 **Mot de passe perdu.** Depuis la machine où tourne Séance, cette commande efface le compte pour en créer un nouveau. Les films et les réglages ne bougent pas.
 
@@ -208,7 +209,7 @@ docker compose exec seance node serveur/compte/secours.js effacer
 
 ### Depuis un téléphone ou un autre PC
 
-Page **Services**, bloc **Autres appareils** : active « Accès réseau », puis ouvre `http://seance.local` sur l'autre appareil et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme les ports et oublie les appareils.
+**Paramètres**, partie **Réseau et appareils**, bloc **Autres appareils** : active « Accès réseau », puis ouvre `http://seance.local` sur l'autre appareil et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme les ports et oublie les appareils.
 
 Séance annonce elle-même ce nom sur le réseau (mDNS) : rien à régler sur la box ni sur le téléphone. Il faut un iPhone, un Android 12 ou plus récent, un PC Windows ou un Mac ; sinon, l'adresse en chiffres affichée en dessous marche aussi. Si un autre programme occupe le port 80 du PC, l'adresse devient `http://seance.local:7911`. Si l'accès était déjà activé avant que ce nom existe, coupe-le puis réactive-le pour ouvrir le pare-feu. Avec Docker, Séance n'annonce pas ce nom : mets celui de ton serveur dans `SEANCE_ADRESSE`.
 
@@ -218,7 +219,7 @@ Séance annonce elle-même ce nom sur le réseau (mDNS) : rien à régler sur la
 
 Sans Jellyfin, un film ou un épisode demandé depuis un ordinateur s'y enregistre tout seul dès qu'il est prêt, sous-titres compris. Il faut un onglet Séance ouvert ; s'il était fermé, l'envoi part à la réouverture. Seul le navigateur qui a fait la demande le reçoit, et les films déjà dans la bibliothèque ne partent pas. Les fichiers restent sur le serveur.
 
-Dans les réglages, « Enregistrer sur cet appareil dès que c'est prêt » se règle appareil par appareil. Il est éteint par défaut sur un téléphone ou une tablette, et quand Jellyfin est installé.
+Dans **Paramètres**, « Enregistrer sur cet appareil dès que c'est prêt » se règle appareil par appareil. Il est éteint par défaut sur un téléphone ou une tablette, et quand Jellyfin est installé.
 
 Au deuxième fichier, le navigateur peut demander d'autoriser les téléchargements multiples. Un envoi bloqué ou interrompu n'est pas relancé : utilise alors « Télécharger ici ». Dans un onglet en arrière-plan, les envois s'arrêtent quand la session expire (2 heures, ou 7 jours avec « Rester connecté »).
 
@@ -226,7 +227,7 @@ Au deuxième fichier, le navigateur peut demander d'autoriser les téléchargeme
 
 qBittorrent ne télécharge qu'à travers le VPN, et plus du tout s'il se coupe. Il faut un abonnement Proton payant : [l'offre gratuite bloque le torrent](https://protonvpn.com/support/p2p-vpn-redirection).
 
-**Sur Windows**, installe l'application Proton VPN et connecte-toi, puis page **Services**, bloc **VPN** : « Passer par Proton VPN ». Séance ne voit jamais ton compte Proton. qBittorrent garde le réglage, même Séance fermée. Le même bloc accepte la carte réseau d'un autre VPN. Seul qBittorrent est attaché au VPN : pour les recherches et le reste du PC, c'est l'application Proton qui décide.
+**Sur Windows**, installe l'application Proton VPN et connecte-toi, puis **Paramètres**, partie **Réseau et appareils**, bloc **VPN** : « Passer par Proton VPN ». Séance ne voit jamais ton compte Proton. qBittorrent garde le réglage, même Séance fermée. Le même bloc accepte la carte réseau d'un autre VPN. Seul qBittorrent est attaché au VPN : pour les recherches et le reste du PC, c'est l'application Proton qui décide.
 
 **Avec Docker**, un conteneur [gluetun](https://github.com/qdm12/gluetun) se place devant qBittorrent. Sur [account.protonvpn.com](https://account.protonvpn.com), ouvre **Téléchargements** puis **Configuration WireGuard**, crée une configuration et télécharge-la. Le script d'installation demande alors sa ligne `PrivateKey` (saisie invisible), ou le chemin du fichier `.conf` ; `bash installation/installer.sh --vpn-fichier proton.conf` répond sans question, et `--sans-vpn` retire le VPN.
 
@@ -321,7 +322,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 | « Accès refusé » derrière nginx | Attendu en HTTP : lance `certbot` pour passer en HTTPS |
 | Un film prêt ne s'enregistre pas tout seul | Onglet Séance ouvert, réglage « Enregistrer sur cet appareil » allumé, téléchargements multiples autorisés. Sinon « Télécharger ici » |
 | Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
-| Un programme ne démarre pas | Page **Services**, puis les journaux `seance.log` et `services.log` |
+| Un programme ne démarre pas | **Paramètres**, partie **Services**, puis les journaux `seance.log` et `services.log` |
 
 ## Limites connues
 
@@ -332,7 +333,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et la fiche cherche les versions avec le titre français.
 - Ouvrir la fiche d'un film ou d'une série pas encore ajoutés interroge toutes tes sources ; les versions trouvées sont gardées dix minutes.
 - L'image, la distribution et la bande-annonce viennent des services de fiches de Radarr et de Sonarr. Pour les séries, il n'y a ni bande-annonce ni réalisation, et les noms des rôles sont en anglais.
-- AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles des 300 titres les plus en vue de Découvrir, une toutes les 2,5 secondes. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note.
+- AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles de Découvrir, une toutes les 2,5 secondes, en commençant par les titres à l'écran. La première fois, compte plus d'une heure pour 1 800 titres. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 - Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
 - Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 seulement, certificat Let's Encrypt compris.

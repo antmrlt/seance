@@ -4,7 +4,6 @@ import { actif, choisir } from '../livraisons.js'
 import { accord, api, debit, taille } from '../outils.js'
 import { Bouton } from './Bouton.jsx'
 import { ConnexionQb } from './ConnexionQb.jsx'
-import { Langues } from './Langues.jsx'
 
 export const LIMITES = [
   [0, 'Illimitée'],
@@ -32,20 +31,8 @@ export function ChoixVitesse() {
   )
 }
 
-/** Une ligne sur les programmes derrière Séance : le plus important d'abord. */
-function resumeServices(s, docker) {
-  if (!s) return 'qBittorrent, Prowlarr, Radarr, Sonarr et les sous-titres.'
-  if (s.tache && !s.tache.fin) return `${s.tache.titre} en cours…`
-  if (s.activites?.length) return s.activites.map((a) => `${a.titre} : ${a.texte.toLowerCase()}`).join(' ')
-  if (s.manquants.length) return `Pas encore installé : ${s.manquants.join(', ')}.`
-  if (s.arretes.length) return `Arrêté : ${s.arretes.map((a) => a.titre).join(', ')}.`
-  if (docker) return 'Gérés par Docker.'
-  if (s.misesAJour) return accord(s.misesAJour, 'mise à jour disponible', 'mises à jour disponibles') + '.'
-  return 'Tout est installé, à jour et lancé.'
-}
-
 /** Docker seulement : propre à cet appareil, comme la qualité préférée. */
-function SurCetAppareil() {
+export function SurCetAppareil() {
   const { etat } = useSeance()
   const [oui, setOui] = useState(() => actif(etat))
   return (
@@ -68,7 +55,7 @@ function SurCetAppareil() {
 }
 
 /** Les noms des fichiers : le titre seul, et en français si on veut. Radarr renomme tout ce qui existe déjà. */
-function Noms() {
+export function Noms() {
   const { etat, agir, confirmer } = useSeance()
   const [noms, setNoms] = useState(null)
   useEffect(() => {
@@ -108,99 +95,56 @@ function Noms() {
   )
 }
 
-export function Reglages() {
-  const { etat, agir, confirmer, avecCompte, quitter } = useSeance()
-  const [connexion, setConnexion] = useState(false)
-  if (!etat) return <div className="reglages" role="dialog" aria-label="Réglages"><p className="texte-second">Chargement…</p></div>
+/** La place qui reste, et de quoi en regagner. */
+export function EspaceDisque() {
+  const { etat, agir, confirmer } = useSeance()
   const { disque: d, menage: m } = etat
-  const qb = etat.services.qbittorrent
-
   const menage = () =>
     agir(async () => {
       const noms = m.elements.map((e) => `${e.nom} (${taille(e.taille)})`).join(', ')
       if (!(await confirmer(`Supprimer ${accord(m.elements.length, 'téléchargement terminé', 'téléchargements terminés')} ?`, `Déjà rangés dans tes films, ils ne servent plus qu’au partage, qui s’arrêtera. Tes films ne sont pas touchés. Concerne : ${noms}.`, 'Supprimer'))) return false
       await api('POST', 'menage', { hashes: m.elements.map((e) => e.hash) })
     }, 'Téléchargements terminés supprimés.')
-
   return (
-    <div className="reglages" role="dialog" aria-label="Réglages">
-      <div className="reglages-colonne">
-        <section>
-          <h2 className="sur-titre">Vitesse maximale</h2>
-          {etat.vitesse ? <ChoixVitesse /> : <p className="texte-second">Connecte qBittorrent pour régler la vitesse.</p>}
-        </section>
-        <section>
-          <h2 className="sur-titre">Espace disque</h2>
-          {d ? (
-            <>
-              <p className="texte-fort">{taille(d.libre)} libres <span className="texte-second">sur {taille(d.total)}</span></p>
-              <div className="jauge" role="meter" aria-label="Espace disque occupé" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - d.libre / d.total) * 100)}>
-                <span style={{ width: `${(1 - d.libre / d.total) * 100}%` }} className={d.libre / d.total < 0.1 ? 'presque-plein' : ''} />
-              </div>
-            </>
-          ) : (
-            <p className="texte-second">Espace disque inconnu.</p>
-          )}
-          {m.nombre > 0 && (
-            <button type="button" className="bouton discret large" onClick={menage}>
-              Libérer {taille(m.taille)}
-            </button>
-          )}
-        </section>
-        {etat.docker && (
-          <section>
-            <h2 className="sur-titre">Sur cet appareil</h2>
-            <SurCetAppareil />
-          </section>
-        )}
-        <section>
-          <h2 className="sur-titre">Noms des fichiers</h2>
-          <Noms />
-        </section>
-        <section>
-          <h2 className="sur-titre">Services</h2>
-          <p className="texte-second">{resumeServices(etat.systeme, etat.docker)}</p>
-          <a className="bouton discret large" href="#/services">
-            Gérer les services
-          </a>
-        </section>
-        {qb !== 'ok' && (
-          <section>
-            <h2 className="sur-titre">qBittorrent</h2>
-            {qb === 'eteint' && etat.docker ? (
-              <p className="texte-second">qBittorrent ne répond pas. Docker le relance seul ; sinon : docker compose restart qbittorrent.</p>
-            ) : qb === 'eteint' ? (
-              <Bouton className="bouton discret large" encours={Boolean(etat.systeme?.activites?.some((a) => a.nom === 'qbittorrent'))} onClick={() => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent est lancé.')}>
-                Démarrer qBittorrent
-              </Bouton>
-            ) : (
-              <button type="button" className="bouton discret large" onClick={() => setConnexion(true)}>
-                Connecter qBittorrent
-              </button>
-            )}
-          </section>
-        )}
-        {avecCompte && (
-          <section>
-            <h2 className="sur-titre">Compte</h2>
-            <div className="reglages-compte">
-              <a className="bouton discret" href="#/compte">
-                Sécurité
-              </a>
-              <button type="button" className="bouton discret" onClick={quitter}>
-                Se déconnecter
-              </button>
-            </div>
-          </section>
-        )}
-      </div>
-      <div className="reglages-colonne">
-        <section>
-          <h2 className="sur-titre">Langues</h2>
-          <Langues />
-        </section>
-      </div>
+    <>
+      {d ? (
+        <div>
+          <p className="texte-fort">
+            {taille(d.libre)} libres <span className="texte-second">sur {taille(d.total)}</span>
+          </p>
+          <div className="jauge" role="meter" aria-label="Espace disque occupé" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - d.libre / d.total) * 100)}>
+            <span style={{ width: `${(1 - d.libre / d.total) * 100}%` }} className={d.libre / d.total < 0.1 ? 'presque-plein' : ''} />
+          </div>
+        </div>
+      ) : (
+        <p className="texte-second">Espace disque inconnu.</p>
+      )}
+      {m.nombre > 0 && (
+        <button type="button" className="bouton discret" onClick={menage}>
+          Libérer {taille(m.taille)}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** qBittorrent ne répond pas : le démarrer, ou s'y connecter. */
+export function QBittorrent() {
+  const { etat, agir } = useSeance()
+  const [connexion, setConnexion] = useState(false)
+  if (etat.services.qbittorrent === 'eteint' && etat.docker) return <p className="texte-second">Docker le relance seul ; sinon : docker compose restart qbittorrent.</p>
+  if (etat.services.qbittorrent === 'eteint')
+    return (
+      <Bouton className="bouton discret" encours={Boolean(etat.systeme?.activites?.some((a) => a.nom === 'qbittorrent'))} onClick={() => agir(() => api('POST', 'qbittorrent/demarrer'), 'qBittorrent est lancé.')}>
+        Démarrer qBittorrent
+      </Bouton>
+    )
+  return (
+    <>
+      <button type="button" className="bouton discret" onClick={() => setConnexion(true)}>
+        Connecter qBittorrent
+      </button>
       <ConnexionQb ouvert={connexion} fermer={() => setConnexion(false)} />
-    </div>
+    </>
   )
 }

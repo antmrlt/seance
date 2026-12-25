@@ -22,10 +22,11 @@ export const aNoter = (titres) => {
   const enListe = titres.filter((s) => s.listes.length)
   return [...enListe, ...alterner(titres.filter((s) => !s.listes.length))].map(cleDe)
 }
-/** La note à montrer, toujours sur 5, et d'où elle vient si ce n'est pas d'AlloCiné. */
-export function noteDe(s) {
-  if (s.allocine) return { note: s.allocine[0], origine: '' }
-  return s.note > 0 ? { note: s.note / 2, origine: s.type === 'serie' ? 'TV' : 'TMDB' } : null
+/** La note à montrer, toujours sur 5. source : celle qu'on préfère ; l'origine n'est dite que pour une autre. */
+export function noteDe(s, source = 'allocine') {
+  const allocine = s.allocine && { note: s.allocine[0], origine: source === 'allocine' ? '' : 'AlloCiné' }
+  const autre = s.note > 0 && { note: s.note / 2, origine: s.type === 'serie' ? 'TV' : source === 'tmdb' ? '' : 'TMDB' }
+  return (source === 'tmdb' ? autre || allocine : allocine || autre) || null
 }
 
 /** Peu de choix, mais larges : les sources donnent une trentaine de genres. La fiche garde les genres précis. */
@@ -43,13 +44,15 @@ const FAMILLE_DE = new Map(Object.entries(FAMILLES).flatMap(([f, l]) => l.map((g
 export const genresDe = (s) => [...new Set((s.genres ?? []).map((g) => FAMILLE_DE.get(genre(g))).filter(Boolean))]
 
 const connus = (a, b) => (b.votes ?? 0) - (a.votes ?? 0)
-/**
- * Une note ne compte que si assez de monde l'a donnée. Celle des spectateurs d'AlloCiné (sur 5, ramenée sur 10) prime ;
- * celle de TMDB ou de TheTVDB ne sert que si AlloCiné n'en a pas.
- */
-const notee = (s) => s.allocine ? (s.allocine[1] >= 100 ? s.allocine[0] * 2 : 0) : ((s.votes ?? 0) >= (s.type === 'serie' ? 2000 : 500) ? (s.note ?? 0) : 0)
+/** Une note ne compte que si assez de monde l'a donnée. Sur 10, celle qu'on préfère d'abord, l'autre si elle manque. */
+function notee(s, source) {
+  const allocine = s.allocine && (s.allocine[1] >= 100 ? s.allocine[0] * 2 : 0)
+  const autre = s.note > 0 && ((s.votes ?? 0) >= (s.type === 'serie' ? 2000 : 500) ? s.note : 0)
+  const l = source === 'tmdb' ? [autre, allocine] : [allocine, autre]
+  return l.find((n) => typeof n === 'number') ?? 0
+}
 
-const parNote = (l) => [...l].sort((a, b) => notee(b) - notee(a) || connus(a, b))
+const parNote = (l, source) => [...l].sort((a, b) => notee(b, source) - notee(a, source) || connus(a, b))
 
 /** Films et séries un sur deux : leurs nombres de votes ne se comparent pas. */
 function alterner(titres) {
@@ -68,7 +71,7 @@ export const TRIS = [
 export const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Les rangées possibles, dans l'ordre : d'abord les listes du moment, puis ce qu'on tire des sources. */
-export function definitions(annee = new Date().getFullYear()) {
+export function definitions(annee = new Date().getFullYear(), source = 'allocine') {
   const liste = (type, cle, titre) => ({ cle, titre, officielle: true, prend: (s) => (s.type ?? 'film') === type && s.listes[0] === cle })
   const film = (s) => s.type !== 'serie'
   return [
@@ -79,8 +82,8 @@ export function definitions(annee = new Date().getFullYear()) {
     liste('film', 'pourToi', 'D’après ta bibliothèque'),
     { cle: 'recents', titre: 'Sortis récemment', prend: (s) => film(s) && s.annee >= annee - 1, ordre: alterner },
     { cle: 'series-connues', titre: 'Les séries les plus suivies', prend: (s) => s.type === 'serie', ordre: alterner },
-    { cle: 'notes', titre: 'Les films les mieux notés', prend: (s) => film(s) && notee(s) >= 7.3, ordre: parNote },
-    { cle: 'series-notees', titre: 'Les séries les mieux notées', prend: (s) => s.type === 'serie' && notee(s) >= 8, ordre: parNote },
+    { cle: 'notes', titre: 'Les films les mieux notés', prend: (s) => film(s) && notee(s, source) >= 7.3, ordre: (l) => parNote(l, source) },
+    { cle: 'series-notees', titre: 'Les séries les mieux notées', prend: (s) => s.type === 'serie' && notee(s, source) >= 8, ordre: (l) => parNote(l, source) },
     { cle: 'classiques', titre: 'Les classiques', prend: (s) => film(s) && s.annee > 0 && s.annee <= annee - 20, ordre: alterner },
     ...Object.keys(FAMILLES).map((g) => ({ cle: `genre-${g}`, titre: majuscule(g), prend: (s) => genresDe(s).includes(g), ordre: alterner })),
     { cle: 'reste', titre: 'Tout ce que tes sources ont', prend: () => true, ordre: alterner }
@@ -91,10 +94,10 @@ export function definitions(annee = new Date().getFullYear()) {
  * Chaque titre n'apparaît que dans une rangée, et une rangée en montre au plus `maximum`.
  * « total » compte tout ce qui correspond : c'est ce que montre « Tout voir ».
  */
-export function composer(titres, maximum = 24, annee) {
+export function composer(titres, maximum = 24, annee, source) {
   const pris = new Set()
   const rangees = []
-  for (const d of definitions(annee)) {
+  for (const d of definitions(annee, source)) {
     const tous = titres.filter(d.prend)
     const libres = tous.filter((s) => !pris.has(cleDe(s)))
     const montres = (d.ordre ? d.ordre(libres) : libres).slice(0, maximum)

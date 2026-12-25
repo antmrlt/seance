@@ -136,13 +136,6 @@ select { padding-right: 8px; }
 .barre-droite { position: absolute; right: var(--marge); top: 8px; }
 .evitement { position: absolute; left: 8px; top: -60px; padding: 8px 12px; background: var(--ambre); color: var(--sur-ambre); border-radius: var(--rayon); }
 .evitement:focus { top: 8px; }
-.reglages {
-  position: fixed; right: var(--marge); top: 56px; z-index: 40; width: min(680px, calc(100vw - 16px)); max-height: calc(100vh - 72px); overflow: auto;
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px 32px; align-items: start; padding: 16px 20px;
-  background: rgb(19 19 21 / 0.72); backdrop-filter: blur(28px) saturate(1.6); border: 1px solid var(--trait-2); border-radius: var(--rayon);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
-}
-.reglages-colonne { display: grid; gap: 20px; min-width: 0; }
 .vitesses { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .vitesses .pastille { min-width: 40px; }
 .jauge { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
@@ -341,6 +334,26 @@ select { padding-right: 8px; }
 .bascule { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-right: 8px; color: var(--texte-2); font-size: 13px; cursor: pointer; }
 a.bouton { text-decoration: none; }
 
+/* ---------- paramètres : les parties à gauche, une seule à la fois ---------- */
+.parametres { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 8px 56px; align-items: start; }
+.parametres > .ecran-tete { grid-column: 1 / -1; }
+.parametres-menu { position: sticky; top: calc(var(--barre) + 24px); display: grid; gap: 2px; margin-left: -12px; }
+.parametres-menu a { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--rayon); color: var(--texte-2); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.parametres-menu a:hover { color: var(--texte); background: var(--surface); }
+.parametres-menu a[aria-current='page'] { color: var(--texte); background: var(--surface-2); }
+.parametres-contenu { min-width: 0; max-width: 820px; min-height: 60vh; }
+.parametres-contenu .ecran-tete { min-height: 40px; }
+.parametres-contenu h2 { font: 600 24px/32px var(--titre); letter-spacing: -0.02em; }
+.reglage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px 40px; padding: 24px 0; border-top: 1px solid var(--trait); }
+.reglage h3 { font: 500 16px/24px var(--titre); }
+.reglage p { max-width: 44ch; }
+.reglage-choix { display: grid; justify-items: start; align-content: start; gap: 12px; min-width: 0; }
+.reglage-choix > div:has(> .jauge) { width: 100%; }
+.reglage .preferences { display: grid; justify-content: start; gap: 12px; }
+.reglage .preference > span { min-width: 64px; }
+.parametres-contenu > .langues { padding-top: 24px; border-top: 1px solid var(--trait); }
+.barre-droite .bouton-icone[aria-current='page'] { color: var(--texte); background: var(--surface-2); }
+
 /* ---------- services : les programmes derrière Séance ---------- */
 .service-texte { display: grid; gap: 2px; min-width: 0; }
 .service-etat { margin-left: 8px; font: 400 13px/20px 'Inter Variable', system-ui, sans-serif; color: var(--texte-3); letter-spacing: 0; }
@@ -436,7 +449,7 @@ a.bouton { text-decoration: none; }
 .film-fond.la { opacity: 1; }
 .film-retour { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; min-height: 44px; margin: 12px calc(var(--bord) - 12px); padding: 0 14px 0 8px; border: 0; border-radius: var(--rayon); background: none; font-weight: 500; }
 .film-retour:hover { background: rgb(11 11 12 / 0.5); }
-.film-texte { display: flex; flex-direction: column; gap: 20px; max-width: calc(620px + 2 * var(--bord)); padding: 40px var(--bord) 48px; }
+.film-texte { display: flex; flex-direction: column; gap: 20px; flex: 1 1 500px; max-width: calc(760px + 2 * var(--bord)); padding: 40px var(--bord) 48px; }
 .film-bas { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; margin-top: auto; }
 /* Les notes, en bas à droite de l'image ; sous les boutons quand la place manque. */
 .avis { padding: 0 var(--bord) 44px; text-decoration: none; text-shadow: 0 1px 12px rgb(11 11 12 / 0.9); }
@@ -449,13 +462,14 @@ a.avis:hover dt { text-decoration: underline; }
 .film-titre.long { font-size: clamp(34px, 3.6vw, 56px); line-height: 1.06; }
 .film-titre-suite { display: block; padding-top: 8px; font-size: 0.55em; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; }
 .film-infos { display: grid; color: #d6d6d8; }
-.film-resume { color: #e2e2e2; text-wrap: pretty; }
+.film-resume { max-width: 620px; color: #e2e2e2; text-wrap: pretty; }
 .film .boutons { margin-top: 4px; }
 .film-tete .bouton { min-height: 48px; padding: 0 20px; }
 .film-tete a.bouton { text-decoration: none; }
 .film-tete .bouton.discret { background: rgb(11 11 12 / 0.55); color: var(--texte); box-shadow: inset 0 0 0 1px #6b6b73; }
 .film-tete .bouton.discret.danger { color: var(--souci); }
 .film-tete .bouton.discret:hover:not(:disabled) { background: var(--surface-2); }
+.film-tete .boutons > .bouton.seul { flex: none; width: 48px; padding: 0; justify-content: center; }
 .film-ajoute { min-height: 48px; font-size: 15px; }
 
 .film-section { padding: 24px var(--bord) 32px; }
@@ -678,7 +692,6 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .codes-secours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 16px; padding: 16px; border: 1px solid var(--trait-2); border-radius: var(--rayon); background: var(--surface); }
 .codes-secours code { font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: nowrap; }
 .codes-secours + .boutons { margin-top: 16px; }
-.reglages-compte { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .sur-titre + .texte-second + .sources { margin-top: 16px; }
 .journal { font-size: 13px; }
 .journal li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
@@ -705,7 +718,6 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .barre-droite { right: 8px; top: 6px; }
   .codes-secours { grid-template-columns: 1fr; justify-items: center; }
   .journal li { grid-template-columns: 1fr; gap: 0; }
-  .reglages { right: 8px; top: 52px; }
   .accueil-recherche { min-height: calc(100svh - var(--barre) - 160px); }
   .recherche { height: 56px; padding-left: 16px; }
   .recherche input { font-size: 18px; }
@@ -723,6 +735,10 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .grille { gap: 24px 12px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .resultats .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ecran { padding-top: 32px; }
+  .parametres { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .parametres-menu { position: static; display: flex; gap: 4px; margin: 0 calc(-1 * var(--marge)); padding: 0 var(--marge); overflow-x: auto; scrollbar-width: none; }
+  .parametres-menu a { min-height: 44px; }
+  .reglage { grid-template-columns: minmax(0, 1fr); }
   .ecran-tete h1 { font-size: 24px; line-height: 32px; }
   .fiche-infos div { grid-template-columns: 1fr; gap: 0; }
   .dialogue { --haut: calc(100dvh - 16px); }
@@ -783,7 +799,6 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 }
 .message:popover-open { opacity: 1; translate: 0 0; }
 @starting-style { .message:popover-open { opacity: 0; translate: 0 12px; } }
-.reglages { animation: deroule 0.22s var(--doux) both; transform-origin: top right; }
 
 /* Ce qui avance avance en douceur. */
 .carte-progression span, .etape-trait span, .jauge span { transition: width 0.8s var(--doux); }

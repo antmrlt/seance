@@ -3,8 +3,6 @@ import { useSeance } from '../App.jsx'
 import { Bouton, Roue } from '../composants/Bouton.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
-import { Telephone } from '../composants/Telephone.jsx'
-import { Vpn } from '../composants/Vpn.jsx'
 import { api, DISTANT } from '../outils.js'
 
 /** La liste des programmes, relue toutes les 2 secondes (chaque seconde pendant une opération). */
@@ -136,7 +134,7 @@ function Operation({ t, masquer }) {
   return (
     <section className={`operation${t.erreur ? ' en-erreur' : ''}`} aria-live="polite">
       <div className="operation-tete">
-        <h2>{t.titre}</h2>
+        <h3>{t.titre}</h3>
         {encours ? (
           <span className="verification">
             <span className="point-vivant" aria-hidden="true" />
@@ -274,9 +272,9 @@ export function Services() {
   const principal = manquants.length ? 'Terminer l’installation' : misesAJour.length ? 'Tout mettre à jour' : null
 
   return (
-    <div className="ecran">
+    <section>
       <div className="ecran-tete">
-        <h1>Services</h1>
+        <h2>Services</h2>
         {principal && (
           <Bouton className="bouton ambre" encours={enTout} disabled={occupe} onClick={tout}>
             {principal}
@@ -319,18 +317,11 @@ export function Services() {
               </button>
             )}
           </div>
-          {!DISTANT && (
-            <>
-              <h2 className="sur-titre services-seance">Réseau</h2>
-              <Vpn occupe={l.services.some((s) => s.nom === 'qbittorrent' && s.activite)} />
-              <Telephone />
-            </>
-          )}
-          <h2 className="sur-titre services-seance">Séance</h2>
+          <h3 className="sur-titre services-seance">Séance</h3>
           <BlocSeance x={l.seance} occupe={occupe} relire={relire} />
         </>
       )}
       <Identifiants ouvert={ids} fermer={fermerIds} docker={docker} />
-    </div>
+    </section>
   )
 }

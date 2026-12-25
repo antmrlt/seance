@@ -82,9 +82,8 @@ function Contenu({ f, fermer }) {
         </>
       }
       fin={
-        <button type="button" className="bouton discret danger" onClick={supprimer}>
-          <Icone nom="corbeille" taille={16} />
-          Supprimer
+        <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer ce film" title="Supprimer">
+          <Icone nom="corbeille" />
         </button>
       }
     >
