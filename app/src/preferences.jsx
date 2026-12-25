@@ -53,10 +53,15 @@ export const nomProfil = (nom) => (nom === 'Any' ? 'Toutes qualités' : nom)
 /** La résolution qu'un profil vise, d'après son nom (HD-1080p, Ultra-HD…). 0 si on ne sait pas. */
 export const resolutionDe = (nom = '') => (/2160|ultra|4k/i.test(nom) ? 2160 : /1080/.test(nom) ? 1080 : /720/.test(nom) ? 720 : 0)
 const LANGUES = [
-  ['vf', 'VF'],
-  ['vo', 'VO'],
+  ['vf', 'Français (VF)'],
+  ['vo', 'Version originale (VO)'],
+  ['en', 'Anglais'],
+  ['es', 'Espagnol'],
+  ['de', 'Allemand'],
   ['tous', 'Peu importe']
 ]
+/** « en VF », « en anglais ». */
+export const EN_LANGUE = { vf: 'en VF', vo: 'en VO', en: 'en anglais', es: 'en espagnol', de: 'en allemand', tous: 'toutes langues' }
 
 /** La ligne de réglages sous la recherche. */
 export function Preferences({ profils, profil, choisirProfil, leger, choisirLeger, langue, choisirLangue }) {
@@ -74,16 +79,16 @@ export function Preferences({ profils, profil, choisirProfil, leger, choisirLege
           </select>
         </label>
       )}
-      <div className="preference">
-        <span id="pref-langue">Langue</span>
-        <div className="segment" role="group" aria-labelledby="pref-langue">
+      <label className="preference">
+        <span>Langue</span>
+        <select value={langue} onChange={(e) => choisirLangue(e.target.value)}>
           {LANGUES.map(([k, nom]) => (
-            <button key={k} type="button" aria-pressed={langue === k} onClick={() => choisirLangue(k)}>
+            <option key={k} value={k}>
               {nom}
-            </button>
+            </option>
           ))}
-        </div>
-      </div>
+        </select>
+      </label>
       <div className="preference">
         <span id="pref-fichier">Fichier</span>
         <div className="segment" role="group" aria-labelledby="pref-fichier">

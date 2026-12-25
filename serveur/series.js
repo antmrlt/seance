@@ -6,10 +6,15 @@ import { apercu, correspond, couvre, disponibilite, MINIMUM_EPISODE, motif, plus
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const JUMEAU = ' · '
-const FRANCAIS = 2
-const FORMAT_VF = 'Français (Séance)'
-/** Langue voulue → nom du profil jumeau, score du format « français », score minimal exigé. */
-const LANGUES = { vf: ['VF', 1000, 1000], vo: ['VO', -10000, 0] }
+const FRANCAIS = [2, 'Français']
+/** Langue voulue → nom du profil jumeau, langue que son format reconnaît, score de ce format, score minimal exigé. */
+const LANGUES = {
+  vf: ['VF', FRANCAIS, 1000, 1000],
+  vo: ['VO', FRANCAIS, -10000, 0],
+  en: ['anglais', [1, 'Anglais'], 1000, 1000],
+  es: ['espagnol', [3, 'Espagnol'], 1000, 1000],
+  de: ['allemand', [4, 'Allemand'], 1000, 1000]
+}
 const resolution = (nom) => (/2160|ultra|4k/i.test(nom) ? 2160 : /1080/.test(nom) ? 1080 : /720/.test(nom) ? 720 : 0)
 const N = (n) => String(n).padStart(2, '0')
 const portePlus = (r) => ({ portee: r.fullSeason ? `Saison ${r.seasonNumber} complète` : r.episodeNumbers?.length ? textePortee({ saisons: [r.seasonNumber], episodes: r.episodeNumbers.length > 1 ? [r.episodeNumbers[0], r.episodeNumbers.at(-1)] : r.episodeNumbers }) : textePortee(portee(r.title)) })
@@ -43,15 +48,16 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
     }
   }
 
-  /** Le format « français » de Séance, créé une fois. */
-  async function formatFrancais() {
+  /** Le format de Séance qui reconnaît une langue (« Français (Séance) »), créé une fois. */
+  async function formatDe([numero, langue]) {
+    const nom = `${langue} (Séance)`
     const formats = await sonarr('GET', 'customformat')
-    const deja = formats.find((f) => f.name === FORMAT_VF)
+    const deja = formats.find((f) => f.name === nom)
     if (deja) return [deja, formats]
     const modele = (await sonarr('GET', 'customformat/schema')).find((x) => x.implementation === 'LanguageSpecification')
     if (!modele) throw new Erreur('Sonarr ne sait pas filtrer par langue.', 400)
-    const spec = { ...modele, name: 'Français', negate: false, required: true, fields: modele.fields.map((f) => (f.name === 'value' ? { ...f, value: FRANCAIS } : f)) }
-    const cree = await sonarr('POST', 'customformat', { name: FORMAT_VF, includeCustomFormatWhenRenaming: false, specifications: [spec] })
+    const spec = { ...modele, name: langue, negate: false, required: true, fields: modele.fields.map((f) => (f.name === 'value' ? { ...f, value: numero } : f)) }
+    const cree = await sonarr('POST', 'customformat', { name: nom, includeCustomFormatWhenRenaming: false, specifications: [spec] })
     return [cree, [...formats, cree]]
   }
 
@@ -69,16 +75,16 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
     if (!regle) return base.id
     const jumeau = ps.find((p) => p.name === `${base.name}${JUMEAU}${regle[0]}`)
     if (jumeau) return jumeau.id
-    const [vf, formats] = await formatFrancais()
+    const [voulu, formats] = await formatDe(regle[1])
     const { id: _, ...copie } = base
-    const score = (f) => (f.id === vf.id ? regle[1] : (copie.formatItems?.find((i) => i.format === f.id)?.score ?? 0))
+    const score = (f) => (f.id === voulu.id ? regle[2] : (copie.formatItems?.find((i) => i.format === f.id)?.score ?? 0))
     return (
       await sonarr('POST', 'qualityprofile', {
         ...copie,
         name: `${base.name}${JUMEAU}${regle[0]}`,
         formatItems: formats.map((f) => ({ format: f.id, name: f.name, score: score(f) })),
-        minFormatScore: regle[2],
-        cutoffFormatScore: Math.max(copie.cutoffFormatScore ?? 0, regle[2])
+        minFormatScore: regle[3],
+        cutoffFormatScore: Math.max(copie.cutoffFormatScore ?? 0, regle[3])
       })
     ).id
   }
@@ -174,7 +180,7 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
   const controle = (e) => async () => {
     const titre = e.show.name
     const r = await prowlarr('GET', `search?query=${encodeURIComponent(`${titre} S${N(e.saison)}`)}&type=search&categories=5000&limit=100`, undefined, 90000)
-    return disponibilite(r.filter((x) => correspond(x.title, [titre], 0) && couvre(portee(x.title), e.saison)), MINIMUM_EPISODE[1080])
+    return disponibilite(r.filter((x) => correspond(x.title, [titre], 0) && couvre(portee(x.title), e.saison)), MINIMUM_EPISODE[1080], e.show.language ?? '')
   }
 
   const routes = {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { api, entier, taille } from '../outils.js'
+import { api, entier, langue as enFrancais, taille } from '../outils.js'
 import { resolutionDe } from '../preferences.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 
@@ -17,31 +17,39 @@ const RESOLUTIONS = [
 const LANGUES = [
   ['toutes', 'Toutes'],
   ['vf', 'VF'],
-  ['vo', 'VO']
+  ['vo', 'VO'],
+  ['en', 'Anglais'],
+  ['es', 'Espagnol'],
+  ['de', 'Allemand']
 ]
+const AUTRES = { en: 'English', es: 'Spanish', de: 'German' }
 const classeDe = (r) => (r >= 2160 ? 2160 : r >= 1080 ? 1080 : r >= 720 ? 720 : 0)
 const francais = (v) => v.langues.includes('French')
-const enVo = (v) => !v.langues.length || v.langues.some((l) => l !== 'French')
-const langueOk = (v, l) => l === 'toutes' || (l === 'vf' ? francais(v) : enVo(v))
+const multi = (v) => /\bmulti\b/i.test(v.titre)
+/** o : la langue du film. Une version qui n'en annonce pas est dans celle-là ; « MULTi », c'est le français et celle du film. */
+const enVo = (v, o) => !v.langues.length || (francais(v) && v.langues.length > 1) || (o ? v.langues.includes(o) : v.langues.some((l) => l !== 'French'))
+const parle = (v, nom, o) => (o === nom && (!v.langues.length || multi(v))) || (v.langues.includes(nom) && !(multi(v) && nom === 'English' && o))
+const langueOk = (v, l, o) => l === 'toutes' || (l === 'vf' ? francais(v) : l === 'vo' ? enVo(v, o) : parle(v, AUTRES[l], o))
 
 /** Repère de langue court : ce qui compte pour choisir, pas la liste complète. */
-export function repere(v) {
+export function repere(v, o) {
   if (francais(v)) return v.langues.length > 1 ? 'VF + VO' : 'VF'
-  return v.langues.length ? 'VO' : ''
+  if (!v.langues.length) return ''
+  return !o || v.langues.includes(o) ? 'VO' : v.langues.map((l) => enFrancais(l)).join(' + ')
 }
 /** Le nom de version, sans les points ni le bruit technique de fin. */
 const lisible = (t) => t.replace(/\[[^\]]*\]$/, '').replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim()
 const solide = (v) => (v.pairs ?? 99) >= 3 && v.taille >= ((/^Épisode/.test(v.portee ?? '') ? MINIMUM_EPISODE : MINIMUM)[classeDe(v.resolution)] ?? 0)
 
 /** La version que Séance prendrait : celle de Radarr, ou à défaut la meilleure selon tes préférences. */
-function conseillee(liste, { leger, langue, resolution, verifie }) {
+function conseillee(liste, { leger, langue, originale, resolution, verifie }) {
   if (verifie) {
     const ok = liste.filter((v) => !v.refus && v.verifiee && !v.actuelle && !v.incrustes)
     if (!ok.length) return null
     if (!leger) return ok.reduce((a, b) => (b.rang < a.rang ? b : a))
     return ok.filter(solide).sort((a, b) => a.taille - b.taille)[0] ?? null
   }
-  let ok = liste.filter((v) => solide(v) && !v.actuelle && !v.incrustes && v.qualite !== 'Filmé en salle' && langueOk(v, langue === 'tous' ? 'toutes' : langue) && (!resolution || classeDe(v.resolution) === resolution))
+  let ok = liste.filter((v) => solide(v) && !v.actuelle && !v.incrustes && v.qualite !== 'Filmé en salle' && langueOk(v, langue === 'tous' ? 'toutes' : langue, originale) && (!resolution || classeDe(v.resolution) === resolution))
   // Pour une saison : un pack complet plutôt qu'un épisode isolé.
   if (ok.some(estPack)) ok = ok.filter(estPack)
   return ok.sort(leger ? (a, b) => a.taille - b.taille : (a, b) => (b.pairs ?? 0) - (a.pairs ?? 0))[0] ?? null
@@ -99,7 +107,7 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
     setRadarr(deja ? 'attente' : 'sans')
     setErreur('')
     setResolution('toutes')
-    setFiltreLangue(langue === 'vf' ? 'vf' : langue === 'vo' ? 'vo' : 'toutes')
+    setFiltreLangue(langue === 'tous' ? 'toutes' : langue)
     setTri(leger ? 'leger' : 'conseil')
     const fusionner = (liste, deRadarr) =>
       !fini() &&
@@ -165,8 +173,8 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
 
   const liste = useMemo(() => [...parGuid.values()], [parGuid])
   const sourcesFinies = sources.pret && sources.repondu >= sources.total
-  const conseil = radarr === 'ok' || (radarr === 'sans' && sourcesFinies) ? conseillee(liste, { leger, langue, resolution: resolutionDe(profils.find((p) => String(p.id) === String(profil))?.nom), verifie: radarr === 'ok' }) : null
-  const filtrees = liste.filter((v) => langueOk(v, filtreLangue))
+  const conseil = radarr === 'ok' || (radarr === 'sans' && sourcesFinies) ? conseillee(liste, { leger, langue, originale: cible?.langue, resolution: resolutionDe(profils.find((p) => String(p.id) === String(profil))?.nom), verifie: radarr === 'ok' }) : null
+  const filtrees = liste.filter((v) => langueOk(v, filtreLangue, cible?.langue))
   const nombres = Object.fromEntries(RESOLUTIONS.map(([r]) => [r, filtrees.filter((v) => !v.refus && classeDe(v.resolution) === r).length]))
   const visibles = filtrees.filter((v) => resolution === 'toutes' || classeDe(v.resolution) === resolution)
   const acceptees = visibles.filter((v) => !v.refus).sort(TRIS[tri][1])
@@ -215,7 +223,7 @@ export function PanneauVersions({ versions, page = null }) {
         <span className="version-qualite">
           <strong>{v.qualite || 'Qualité inconnue'}</strong>
           {v.portee && <span className={`version-portee ${estPack(v) ? 'pack' : ''}`}>{v.portee}</span>}
-          {repere(v) && <span className={`version-langue ${francais(v) ? 'vf' : ''}`}>{repere(v)}</span>}
+          {repere(v, vue?.langue) && <span className={`version-langue ${francais(v) ? 'vf' : ''}`}>{repere(v, vue?.langue)}</span>}
           {v.actuelle && <span className="version-portee">Celle que tu as</span>}
           {v.incrustes && <span className="version-incrustes" title="Le nom de la version annonce des sous-titres écrits dans l’image : ils ne s’enlèvent pas.">Sous-titres incrustés</span>}
           {v === conseil && <span className="version-conseil">{leger ? 'La plus légère' : 'Conseillée'}</span>}
@@ -264,7 +272,8 @@ export function PanneauVersions({ versions, page = null }) {
         <div className="filtre-groupe">
           <span className="filtre-nom" id="vf-langue">Langue</span>
         <div className="filtres" role="group" aria-labelledby="vf-langue">
-          {LANGUES.map(([k, nom]) => (
+          {/* Une autre langue n'est proposée que si une version la parle, ou si c'est celle que tu veux. */}
+          {LANGUES.filter(([k]) => !AUTRES[k] || k === filtreLangue || liste.some((v) => parle(v, AUTRES[k], vue?.langue))).map(([k, nom]) => (
             <button key={k} type="button" className="pastille" aria-pressed={filtreLangue === k} onClick={() => setFiltreLangue(k)}>
               {nom}
             </button>

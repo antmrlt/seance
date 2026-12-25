@@ -3,17 +3,19 @@
 // trouvée dit à la fois que le titre existe et qu'il est disponible.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { disponibilite, dispoSerie, ficheFilm, ficheSerie, identite, cleNom, reconnaitre } from './modele.js'
+import { CHOIX, disponibilite, dispoSerie, ficheFilm, ficheSerie, identite, cleNom, reconnaitre } from './modele.js'
 
 const HEURE = 3600_000
 const JOUR = 24 * HEURE
 
 /** Les recherches faites sur les sources. Les nouveautés sont relues deux fois par jour, le reste chaque semaine. */
-export function recherches(annee = new Date().getFullYear()) {
+export function recherches(annee = new Date().getFullYear(), langues = []) {
   const film = (q, age) => ({ cle: `film:${q}`, type: 'film', q, age })
   const serie = (q, age) => ({ cle: `serie:${q}`, type: 'serie', q, age })
   const recent = 12 * HEURE
   const ancien = 7 * JOUR
+  /** Les sources françaises répondent surtout en français : une autre langue se demande. */
+  const mots = { en: ['ENGLISH', '1080p WEB'], es: ['SPANISH', 'CASTELLANO'], de: ['GERMAN', `GERMAN ${annee}`] }
   return [
     ...['', 'MULTi', 'FRENCH'].flatMap((q) => [film(q, recent), serie(q, recent)]),
     ...['TRUEFRENCH', `MULTi ${annee}`, `MULTi ${annee - 1}`, `FRENCH ${annee - 1}`].map((q) => film(q, recent)),
@@ -21,7 +23,8 @@ export function recherches(annee = new Date().getFullYear()) {
     ...['VFF', 'VF2', 'MULTi 1080p', 'FRENCH 1080p', '2160p'].map((q) => film(q, ancien)),
     ...['MULTi S01', 'FRENCH S01', 'S01 COMPLETE', 'MULTi S02'].map((q) => serie(q, ancien)),
     // Les années passées, pour les films qu'on connaît déjà.
-    ...[annee - 2, annee - 3, annee - 4, 2019, 2016, 2013, 2010, 2005, 2001, 1999, 1994, 1985].filter((a, i, l) => l.indexOf(a) === i).map((a) => film(`MULTi ${a}`, ancien))
+    ...[annee - 2, annee - 3, annee - 4, 2019, 2016, 2013, 2010, 2005, 2001, 1999, 1994, 1985].filter((a, i, l) => l.indexOf(a) === i).map((a) => film(`MULTi ${a}`, ancien)),
+    ...langues.flatMap((l) => mots[l]).flatMap((q) => [film(q, recent), serie(q, recent)])
   ]
 }
 
@@ -44,6 +47,8 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
   let travail = null
   let avancement = null
   const rates = new Map()
+  /** Les langues demandées depuis le lancement, en plus des recherches habituelles. */
+  const demandees = new Set()
 
   let enregistre = 0
   const enregistrer = (tout = false) => {
@@ -59,14 +64,14 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
   }
 
   const aChercher = () =>
-    recherches().filter((r) => !(Date.now() - (garde.recherches[r.cle]?.date ?? 0) < r.age) && !recent(r.cle))
+    recherches(undefined, [...demandees]).filter((r) => !(Date.now() - (garde.recherches[r.cle]?.date ?? 0) < r.age) && !recent(r.cle))
 
   /** Les versions trouvées, rangées par titre annoncé. Recalculé seulement quand une recherche arrive. */
   function agreger() {
     if (brut) return brut
     brut = new Map()
     const vues = new Set()
-    for (const r of recherches()) {
+    for (const r of recherches(undefined, Object.keys(CHOIX))) {
       for (const [title, size, seeders] of garde.recherches[r.cle]?.versions ?? []) {
         const id = identite(title, r.type)
         if (!id || vues.has(`${title}|${size}`)) continue
@@ -173,7 +178,12 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
   }
 
   /** Démarre l'exploration s'il y a du neuf à lire ; sans attendre la fin. */
-  function explorer() {
+  let encore = false
+  function explorer(langue) {
+    if (langue in CHOIX && !demandees.has(langue)) {
+      demandees.add(langue)
+      encore = Boolean(travail)
+    }
     if (travail) return
     const liste = aChercher()
     if (!liste.length && !aReconnaitre('film').length && !aReconnaitre('serie').length) return
@@ -187,6 +197,10 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
         travail = null
         avancement = null
         version++
+        if (encore) {
+          encore = false
+          explorer()
+        }
       })
   }
 
@@ -205,10 +219,10 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
     const l = []
     for (const { fiche, versions } of par.values()) {
       if (fiche.type === 'serie') {
-        const s = dispoSerie(versions)
+        const s = dispoSerie(versions, fiche.langue)
         if (s) l.push({ ...fiche, listes: [], saison: s.saison, dispo: s.dispo })
       } else {
-        const dispo = disponibilite(versions)
+        const dispo = disponibilite(versions, undefined, fiche.langue)
         if (dispo.etat === 'ok') l.push({ ...fiche, listes: [], dispo })
       }
     }
@@ -219,10 +233,10 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
 
   return {
     routes: {
-      /** v : la version déjà reçue par l'interface ; rien n'est renvoyé tant qu'elle n'a pas changé. */
+      /** v : la version déjà reçue par l'interface ; rien n'est renvoyé tant qu'elle n'a pas changé. langue : en, es ou de, à chercher aussi. */
       'GET decouverte/sources': async (_, __, params) => {
         const [f, s] = await Promise.all([films().catch(() => null), series().catch(() => null)])
-        explorer()
+        explorer(params?.get('langue'))
         const ids = new Set([...(f ?? []).map((m) => `f${m.tmdbId}`), ...(s ?? []).map((x) => `s${x.tvdbId}`)])
         const v = `${version}.${ids.size}`
         const reponse = { version: v, avancement: avancement && { ...avancement } }

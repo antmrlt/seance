@@ -915,6 +915,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 /* Une seule ligne de genres, qui défile au doigt. */
 .decouvrir-genres { display: flex; flex: 1; min-width: 0; gap: 8px; overflow-x: auto; padding: 2px; }
 .decouvrir-genres .pastille { flex: none; white-space: nowrap; }
+.decouvrir.revenue :is(.rangees, .piste, .grille, .decouvrir-tete) > * { animation: none; }
 .decouvrir .rangee-tete .tout-voir { flex: none; align-self: center; }
 .decouvrir-grille { padding: 0 var(--marge); }
 .decouvrir-grille-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; font-size: 13px; }

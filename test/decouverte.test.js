@@ -1,7 +1,8 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { demarrer } from './faux.js'
-import { dispoSerie, identite, reconnaitre } from '../serveur/modele.js'
+import { recherches } from '../serveur/decouverte.js'
+import { analyser, disponibilite, dispoSerie, identite, reconnaitre } from '../serveur/modele.js'
 import { composer, definitions, fusionner, genresDe } from '../app/src/suggestions.js'
 
 let s
@@ -75,4 +76,14 @@ test('page : un titre des deux côtés garde sa rangée avec la meilleure dispon
   assert.equal(new Set(vus).size, vus.length)
   assert.equal(rangees[1].titres.length, 24)
   assert.equal(rangees[1].total, 81, '« Tout voir » reprend tout ce qui correspond')
+})
+
+test('langues : ce que dit le nom d’une version, et la langue du film quand il ne dit rien', () => {
+  const l = (t) => analyser(t).langues
+  assert.deepEqual([l('Film.2020.GERMAN.1080p.WEB'), l('Film 2020 Castellano 1080p'), l('Film.2020.ITA.ENG.1080p')], [['German'], ['Spanish'], ['English', 'Italian']])
+  assert.deepEqual([l('The.Good.German.2006.1080p'), l('Film.2020.1080p.WEB.ESP.SUB'), l('Film.2020.1080p.Subs.Eng.Esp')], [[], [], []])
+  const d = (titre, originale) => disponibilite([{ title: titre, size: 4 * 1024 ** 3, seeders: 9 }], undefined, originale).langues
+  assert.deepEqual([d('Film.2020.1080p', 'English'), d('Film.2020.1080p', 'Korean'), d('Film.2020.MULTi.1080p', 'Spanish'), d('Film.2020.GERMAN.1080p', 'English')], [['en'], [], ['es'], ['de']])
+  const q = (langues) => recherches(2026, langues).map((r) => r.q)
+  assert.ok(!q([]).includes('GERMAN') && q(['de']).includes('GERMAN') && !q(['de']).includes('SPANISH'))
 })

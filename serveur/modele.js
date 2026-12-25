@@ -259,12 +259,24 @@ const ORIGINES = [[/\bremux\b/i, 'Remux'], [/\b(blu-?ray|bdrip|brrip|bdr)\b/i, '
 /** Tailles en dessous desquelles une version est sûrement fausse ou très dégradée. */
 const MINIMUM = { 2160: 2000 * Mo, 1080: 800 * Mo, 720: 400 * Mo }
 
+/** Les autres langues qu'un nom de version annonce. */
+const AUTRES = [[/\b(english|eng)\b/i, 'English'], [/\b(spanish|castellano|espa[nñ]ol|esp|latino)\b/i, 'Spanish'], [/\b(german|deutsch)\b/i, 'German'], [/\b(italian|ita)\b/i, 'Italian']]
+/** Seulement après l'année, la saison ou la résolution : « The Good German » n'est pas en allemand. Les sous-titres ne comptent pas. */
+function autresLangues(t) {
+  const debut = [...t.matchAll(/(?<![a-z0-9])((19|20)\d\d|S\d{1,2}( ?E\d+)?|\d{3,4}p)(?![a-z0-9])/gi)].find((m) => m.index > 0)?.index
+  if (debut === undefined) return []
+  const l = '(english|eng|spanish|castellano|espa[nñ]ol|esp|german|deutsch|italian|ita)'
+  const fin = t.slice(debut).replace(new RegExp(`\\b(${l}[ ,+-]*subs?|subs?( ${l})+)\\b`, 'gi'), ' ')
+  return AUTRES.filter(([r]) => r.test(fin)).map(([, nom]) => nom)
+}
+
 /** Ce qu'un nom de version dit de lui-même : résolution, origine, langues. */
 export function analyser(titre) {
   const t = String(titre ?? '').replace(/[._[\]()]/g, ' ')
   const resolution = RESOLUTIONS.find(([r]) => r.test(t))?.[1] ?? 0
   const origine = ORIGINES.find(([r]) => r.test(t))?.[1] ?? ''
   const langues = /\bmulti\b/i.test(t) ? ['French', 'English'] : /\b(truefrench|french|vff|vfq|vfi|vf2?)\b/i.test(t) ? ['French'] : []
+  for (const l of autresLangues(t)) if (!langues.includes(l)) langues.push(l)
   const qualite = origine === 'Cam' ? 'Filmé en salle' : [resolution ? (resolution === 480 ? 'SD' : `${resolution}p`) : '', origine].filter(Boolean).join(' ')
   return { resolution, origine, langues, qualite, vostfr: /\bvostfr\b/i.test(t) }
 }
@@ -360,9 +372,14 @@ export function plusLegere(releases, minimum = (r) => MINIMUM[resolutionDe(r)] ?
     .sort((a, b) => a.size - b.size)[0] ?? null
 }
 
+/** Les langues qu'on peut vouloir, en plus de la VF et de la VO. */
+export const CHOIX = { en: 'English', es: 'Spanish', de: 'German' }
+/** Une version sans langue annoncée est dans celle du film ; « MULTi », c'est le français et celle du film. */
+const parle = (v, nom, originale) => (originale === nom && (!v.langues.length || v.multi)) || (v.langues.includes(nom) && !(v.multi && nom === 'English' && originale))
+
 /** Ce que les sources ont pour un film : de quoi dire en une ligne s'il est téléchargeable. */
-export function disponibilite(resultats, minimum1080 = MINIMUM[1080]) {
-  const v = resultats.map((r) => ({ ...analyser(r.title), taille: r.size ?? 0, pairs: r.seeders ?? 0 })).filter((x) => x.pairs >= 2 && x.origine !== 'Cam')
+export function disponibilite(resultats, minimum1080 = MINIMUM[1080], originale = '') {
+  const v = resultats.map((r) => ({ ...analyser(r.title), multi: /\bmulti\b/i.test(r.title ?? ''), taille: r.size ?? 0, pairs: r.seeders ?? 0 })).filter((x) => x.pairs >= 2 && x.origine !== 'Cam')
   if (!v.length) return { etat: 'absent' }
   const hd = v.filter((x) => x.resolution === 1080 && x.taille >= minimum1080)
   return {
@@ -370,7 +387,8 @@ export function disponibilite(resultats, minimum1080 = MINIMUM[1080]) {
     nombre: v.length,
     resolution: Math.max(...v.map((x) => x.resolution)),
     leger1080: hd.length ? Math.min(...hd.map((x) => x.taille)) : null,
-    francais: v.some((x) => x.langues.includes('French'))
+    francais: v.some((x) => x.langues.includes('French')),
+    langues: Object.keys(CHOIX).filter((l) => v.some((x) => parle(x, CHOIX[l], originale)))
   }
 }
 
@@ -459,10 +477,10 @@ export function ficheSerie(s) {
 }
 
 /** La saison d'une série à proposer : la plus récente en français s'il y en a une, sinon la plus récente. */
-export function dispoSerie(resultats) {
+export function dispoSerie(resultats, originale) {
   const parSaison = new Map()
   for (const r of resultats) for (const n of portee(r.title)?.saisons ?? []) if (n > 0 && n < 100) parSaison.set(n, [...(parSaison.get(n) ?? []), r])
-  const saisons = [...parSaison].sort((a, b) => b[0] - a[0]).map(([saison, l]) => ({ saison, dispo: disponibilite(l, MINIMUM_EPISODE[1080]) })).filter((s) => s.dispo.etat === 'ok')
+  const saisons = [...parSaison].sort((a, b) => b[0] - a[0]).map(([saison, l]) => ({ saison, dispo: disponibilite(l, MINIMUM_EPISODE[1080], originale) })).filter((s) => s.dispo.etat === 'ok')
   return saisons.find((s) => s.dispo.francais) ?? saisons[0] ?? null
 }
 
