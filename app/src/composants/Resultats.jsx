@@ -1,6 +1,7 @@
 import { useSeance } from '../App.jsx'
+import { minuscule } from '../langue.js'
 import { texteEtat } from '../modele.js'
-import { ligneInfos, repereLangue } from '../outils.js'
+import { ligneInfos, repereLangue, saisons } from '../outils.js'
 import { Affiche } from './Affiche.jsx'
 import { Icone } from './Icone.jsx'
 
@@ -25,7 +26,7 @@ function Fantomes() {
 function Resultat({ r, connu, ajoute, ajouter }) {
   const { telechargementDe, ouvrirFiche, ouvrirTitre } = useSeance()
   const serie = r.type === 'serie'
-  const repere = serie ? [r.saisons.length ? `${r.saisons.length} saison${r.saisons.length > 1 ? 's' : ''}` : '', STATUTS[r.statut]].filter(Boolean).join(' · ') : repereLangue(r.langue)
+  const repere = serie ? [r.saisons.length ? saisons(r.saisons.length) : '', STATUTS[r.statut]].filter(Boolean).join(' · ') : repereLangue(r.langue)
   return (
     <article className={`resultat ${connu?.etat === 'pret' ? 'pret' : ''}`}>
       <button type="button" className="resultat-affiche" title={r.resume || undefined} aria-label={`${r.titre}. Ouvrir la fiche`} onClick={() => (connu ? ouvrirFiche(connu) : ouvrirTitre(r))}>
@@ -36,7 +37,7 @@ function Resultat({ r, connu, ajoute, ajouter }) {
       {connu ? (
         <>
           <p className={`etat ${connu.etat === 'pret' ? 'pret' : 'route'}`}>
-            {serie ? 'Dans tes séries' : 'Dans tes films'} · {texteEtat(connu, telechargementDe(connu)).toLowerCase()}
+            {serie ? 'Dans tes séries' : 'Dans tes films'} · {minuscule(texteEtat(connu, telechargementDe(connu)))}
           </p>
           <div className="resultat-actions">
             <button type="button" className="bouton discret petit" onClick={() => ouvrirFiche(connu)}>

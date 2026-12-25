@@ -929,3 +929,26 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .decouvrir-filtres .segment { align-self: flex-start; }
   .decouvrir-grille .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ---------- schéma des programmes ---------- */
+.schema { position: relative; margin-top: 24px; }
+.schema svg { position: absolute; inset: 0; overflow: visible; }
+.schema polyline { fill: none; stroke: var(--trait-3); stroke-width: 2; stroke-linejoin: round; transition: stroke 0.18s; }
+.schema polyline.actif { stroke: var(--ambre); }
+.schema polyline.lie { stroke: var(--texte); }
+.schema polyline.coupe { stroke: var(--souci); stroke-dasharray: 5 6; }
+.schema marker path { fill: var(--texte-3); fill: context-stroke; }
+.schema-boite { position: absolute; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 12px; text-align: left; border: 1px solid var(--trait-2); border-radius: var(--rayon); background: var(--surface); color: var(--texte); transition: background-color 0.18s, border-color 0.18s, color 0.18s; }
+.schema-boite strong { font: 600 15px/22px var(--titre); }
+.schema-boite span { font-size: 12px; line-height: 16px; color: var(--texte-3); }
+.schema-boite:hover { background: var(--surface-2); }
+.schema-boite.liee { border-color: var(--texte-3); }
+.schema-boite.mal { border-color: var(--souci); }
+.schema-boite.mal span { color: var(--souci); }
+.schema-boite[aria-pressed='true'] { background: var(--texte); border-color: var(--texte); color: var(--fond); }
+.schema-boite[aria-pressed='true'] span { color: var(--trait-3); }
+.schema-detail { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 32px; min-height: 120px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--trait); }
+.schema-detail h3 { font: 600 20px/28px var(--titre); }
+.schema-detail h3 span { margin-left: 6px; font: 400 14px/20px 'Inter Variable', system-ui, sans-serif; letter-spacing: 0; }
+.schema-detail p { max-width: 56ch; margin-top: 4px; }
+@media (max-width: 720px) { .schema-detail { flex-direction: column; } }

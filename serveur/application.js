@@ -19,7 +19,7 @@ import { creerTitres } from './titres.js'
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
 /** Langue voulue → langue du profil de Radarr, et le nom du profil jumeau qui la porte. */
-const LANGUES = { vo: [{ id: -2, name: 'Original' }, 'VO'], vf: [{ id: 2, name: 'French' }, 'VF'], en: [{ id: 1, name: 'English' }, 'anglais'], es: [{ id: 3, name: 'Spanish' }, 'espagnol'], de: [{ id: 4, name: 'German' }, 'allemand'], tous: [{ id: -1, name: 'Any' }, 'toutes langues'] }
+const LANGUES = { vo: [{ id: -2, name: 'Original' }, 'VO'], vf: [{ id: 2, name: 'French' }, 'VF'], tous: [{ id: -1, name: 'Any' }, 'toutes langues'] }
 const JUMEAU = ' · '
 const FRANCAIS = 2
 const ANGLAIS = 1
@@ -154,7 +154,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   const dispos = new Map(
     (() => {
       try {
-        return fichierDispos ? Object.entries(JSON.parse(readFileSync(fichierDispos, 'utf8'))).map(([k, v]) => [/^\d+$/.test(k) ? `f:${k}` : k, v]).filter(([, v]) => v.etat !== 'ok' || v.langues) : []
+        return fichierDispos ? Object.entries(JSON.parse(readFileSync(fichierDispos, 'utf8'))).map(([k, v]) => [/^\d+$/.test(k) ? `f:${k}` : k, v]) : []
       } catch {
         return []
       }
@@ -189,7 +189,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   const dispoDe = (cle) => (aVerifier.has(cle) && !dispos.has(cle) ? null : dispos.get(cle))
   const controleFilm = (m) => async () => {
     const r = await prowlarr('GET', `search?query=${encodeURIComponent(`${m.title} ${m.year}`)}&type=movie&categories=2000&limit=100`, undefined, 90000)
-    return disponibilite(r.filter((x) => correspond(x.title, [m.title], m.year)), undefined, m.originalLanguage?.name)
+    return disponibilite(r.filter((x) => correspond(x.title, [m.title], m.year)))
   }
   // Trois films à la fois : assez pour finir en une ou deux minutes, sans assaillir les sources.
   const verifier = () =>
@@ -365,7 +365,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     /** Un titre seul, pour une fiche ouverte par son adresse. */
     'GET films/lookup/:id': async ([id]) => filmTrouve(await radarr('GET', `movie/lookup/tmdb?tmdbId=${id}`, undefined, 30000)),
     'GET profils': async () => (await radarr('GET', 'qualityprofile')).filter((p) => !p.name.includes(JUMEAU)).map((p) => ({ id: p.id, nom: p.name })),
-    /** recherche: false ajoute le film sans lancer la recherche. taille: 'leger' prend la plus petite. langue: vo, vf, en, es, de ou tous. */
+    /** recherche: false ajoute le film sans lancer la recherche. taille: 'leger' prend la plus petite. langue: vo, vf ou tous. */
     'POST films': async (_, { tmdbId, profil, recherche, taille, langue }) => {
       const r = await ajouter({ tmdbId, profil, langue, recherche: recherche !== false && taille !== 'leger' })
       if (recherche !== false && taille === 'leger') void chercher(r.id, true).catch(() => {})
@@ -432,7 +432,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     /** Numéro TMDB pour un film, TheTVDB pour une série : la fiche peut être celle d'un titre pas encore ajouté. */
     'GET avis/films/:id': ([id]) => avis.fiche('film', id),
     'GET avis/series/:id': ([id]) => avis.fiche('serie', id),
-    'GET details/films/:id': ([id]) => details('film', id),
+    'GET details/films/:id': ([id], _, params) => details('film', id, params.get('langue')),
     'GET details/series/:id': ([id]) => details('serie', id),
     /** Les cartes de Découvrir. titres : « f » + numéro TMDB ou « s » + numéro TheTVDB, les plus en vue d'abord. */
     'POST avis/notes': async (_, { titres }) => avis.notes(Array.isArray(titres) ? titres.slice(0, 5000) : []),

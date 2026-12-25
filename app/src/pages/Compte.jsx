@@ -3,10 +3,11 @@ import { useSeance } from '../App.jsx'
 import { clesPossibles, creerCle } from '../cles-acces.js'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Code, CodesSecours, Identifiant, MotDePasse, QrCodes } from '../composants/Identite.jsx'
+import { LOCALE } from '../langue.js'
 import { accord, api } from '../outils.js'
 
-const jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-const moment = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const jour = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
+const moment = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const EVENEMENTS = {
   creation: 'Compte créé',
   connexion: 'Connexion',

@@ -1,4 +1,5 @@
 import { useSeance } from '../App.jsx'
+import { S } from '../langue.js'
 import { api } from '../outils.js'
 import { Affiche } from './Affiche.jsx'
 import { Etapes } from './Etapes.jsx'
@@ -10,7 +11,7 @@ export function CarteArrivee({ arrivee, detaillee = false }) {
   const { film, telechargement: t, etapes, texte, bloque } = arrivee
   const courante = etapes.find((e) => e.etat === 'encours' || e.etat === 'bloque')
   const serie = film.type === 'serie'
-  const nom = serie && t?.episode ? `${film.titre} · ${t.episode}` : film.titre
+  const nom = serie && t?.episode ? `${film.titre} · ${S(t.episode)}` : film.titre
   const annuler = () =>
     agir(
       async () => {
@@ -30,7 +31,7 @@ export function CarteArrivee({ arrivee, detaillee = false }) {
       <div className="arrivee-corps">
         <div className="arrivee-tete">
           <h3>
-            {film.titre} {serie ? t?.episode && <span className="arrivee-episode">{t.episode}</span> : film.annee > 0 && <span className="texte-second">{film.annee}</span>}
+            {film.titre} {serie ? t?.episode && <span className="arrivee-episode">{S(t.episode)}</span> : film.annee > 0 && <span className="texte-second">{film.annee}</span>}
           </h3>
           <div className="arrivee-actions">
             {t?.hash && t.etape === 'telechargement' && (

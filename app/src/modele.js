@@ -1,5 +1,6 @@
 // Ce que l'interface déduit de l'état renvoyé par le serveur : arrivées, étapes, rangées.
-import { debit, duree, pct } from './outils.js'
+import { S } from './langue.js'
+import { accord, debit, duree, pct } from './outils.js'
 
 export const ETAPES = ['Recherche', 'Téléchargement', 'Rangement', 'Sous-titres']
 /** Un film ajouté depuis moins de 15 minutes sans version : Séance est sans doute encore en train de chercher. */
@@ -47,7 +48,7 @@ export function arrivees(etat) {
 
 export function texteTelechargement(t) {
   if (t.etape === 'rangement') return t.type === 'serie' ? 'Rangement dans tes séries' : 'Rangement dans tes films'
-  if (t.etape === 'bloque') return t.message || 'Rangement bloqué'
+  if (t.etape === 'bloque') return S(t.message) || 'Rangement bloqué'
   if (t.enPause) return `${pct(t.progression)} · en pause`
   const parts = [pct(t.progression)]
   if (t.vitesse) parts.push(debit(t.vitesse))
@@ -59,13 +60,13 @@ export function texteTelechargement(t) {
 /** L'état d'une série : ce qui manque compte plus que ce qui est là. */
 function texteSerie(f, t) {
   if (t?.etape === 'bloque') return 'Rangement bloqué'
-  if (f.etat === 'telechargement') return t ? `En route · ${t.episode ? `${t.episode} · ` : ''}${pct(t.progression)}` : 'En route'
+  if (f.etat === 'telechargement') return t ? `En route · ${t.episode ? `${S(t.episode)} · ` : ''}${pct(t.progression)}` : 'En route'
   if (f.etat === 'arrete') return 'Arrêtée'
   if (f.etat === 'attente') return f.fichiers ? 'À jour' : 'Pas encore diffusée'
   if (f.etat === 'pret') return f.statut === 'ended' ? 'Complète' : 'À jour'
   if (enRecherche(f)) return 'Recherche des épisodes'
   const manque = f.voulus - f.fichiers
-  return manque > 0 ? `${manque} épisode${manque > 1 ? 's' : ''} manquant${manque > 1 ? 's' : ''}` : 'Aucun épisode trouvé'
+  return manque > 0 ? accord(manque, 'épisode manquant', 'épisodes manquants') : 'Aucun épisode trouvé'
 }
 
 /** L'état d'un film (ou d'une série) en quelques mots, toujours écrit (jamais la couleur seule). */

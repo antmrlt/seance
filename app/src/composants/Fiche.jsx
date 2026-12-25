@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSeance } from '../App.jsx'
+import { minuscule } from '../langue.js'
 import { arrivees, texteEtat } from '../modele.js'
 import { NOMS_LANGUES } from './Langues.jsx'
 import { api, DISTANT, dureeFilm, genre, langue, pct, taille } from '../outils.js'
@@ -42,7 +43,7 @@ function Contenu({ f, fermer }) {
   if (st) {
     infos.push(['Fichier', `${f.fichier} · ${taille(f.taille)}${f.qualite ? ` · ${f.qualite}` : ''}`])
     const details = `${st.source ? `, ${st.source}` : ''}${st.synchro ? `, calés à ${pct(st.synchro)} sur la voix` : ''}`
-    infos.push(['Sous-titres', st.etat === 'ok' ? `${liste(st.langues)}${details}${st.manquantes.length ? ` · manquant : ${liste(st.manquantes).toLowerCase()}` : ''}` : SOUS_TITRES[st.etat]])
+    infos.push(['Sous-titres', st.etat === 'ok' ? `${liste(st.langues)}${details}${st.manquantes.length ? ` · manquant : ${minuscule(liste(st.manquantes))}` : ''}` : SOUS_TITRES[st.etat]])
   }
   const avecVersions = ['introuvable', 'arrete'].includes(f.etat) || (f.etat === 'pret' && changer)
 

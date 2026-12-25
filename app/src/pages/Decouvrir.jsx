@@ -5,7 +5,8 @@ import { Affiche } from '../composants/Affiche.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Rangee } from '../composants/Rangee.jsx'
 import { api, ligneInfos, surCinq, taille } from '../outils.js'
-import { EN_LANGUE, Preferences } from '../preferences.jsx'
+import { Preferences } from '../preferences.jsx'
+import { S } from '../langue.js'
 import { aNoter, avecNotes, cleDe, composer, definitions, fusionner, genresDe, majuscule, noteDe, TRIS } from '../suggestions.js'
 
 /** Ce que la page avait en la quittant : elle le remontre tout de suite en revenant. */
@@ -19,21 +20,20 @@ const VUS = 8
 const res = (r) => (r >= 2160 ? '2160p' : r ? `${r}p` : 'SD')
 
 /** Ce que tes sources ont pour ce titre, en quelques mots. Pour une série : la saison en cours. */
-function texteDispo(d, s, voulue) {
-  const parlee = d.langues?.includes(voulue) ? EN_LANGUE[voulue].slice(3) : d.francais && 'VF'
-  if (d.etat === 'ok' && s?.type === 'serie') return [`Saison ${s.saison} en ${res(d.resolution)}`, parlee].filter(Boolean).join(' · ')
-  if (d.etat === 'ok') return [d.leger1080 ? `1080p dès ${taille(d.leger1080)}` : `Jusqu’en ${res(d.resolution)}`, parlee].filter(Boolean).join(' · ')
+function texteDispo(d, s) {
+  if (d.etat === 'ok' && s?.type === 'serie') return [`Saison ${s.saison} en ${res(d.resolution)}`, d.francais && 'VF'].filter(Boolean).join(' · ')
+  if (d.etat === 'ok') return [d.leger1080 ? `1080p dès ${taille(d.leger1080)}` : `Jusqu’en ${res(d.resolution)}`, d.francais && 'VF'].filter(Boolean).join(' · ')
   return { attente: 'Vérification…', absent: 'Pas sur tes sources', inconnu: 'Vérification impossible', cinema: 'Au cinéma', avenir: 'Pas encore sorti' }[d.etat] ?? ''
 }
 const classeDispo = (d) => (d.etat === 'ok' ? 'dispo' : d.etat === 'attente' ? 'attente' : 'absent')
 
-function CarteSuggestion({ s, notes, voulue, ouvrir, ajouter, ajoute }) {
+function CarteSuggestion({ s, notes, ouvrir, ajouter, ajoute }) {
   const dispo = s.dispo.etat === 'ok'
   const n = noteDe(s, notes)
   return (
     <article className={`carte suggestion ${dispo ? 'disponible' : ['absent', 'inconnu'].includes(s.dispo.etat) ? 'indisponible' : ''}`}>
       <div className="carte-cadre">
-        <button type="button" className="carte-affiche" onClick={() => ouvrir(s)} aria-label={`${s.titre}${s.type === 'serie' ? ', série' : ''}, ${texteDispo(s.dispo, s, voulue)}. Ouvrir la fiche`}>
+        <button type="button" className="carte-affiche" onClick={() => ouvrir(s)} aria-label={`${s.titre}${s.type === 'serie' ? ', série' : ''}, ${texteDispo(s.dispo, s)}. Ouvrir la fiche`}>
           {s.type === 'serie' && <span className="type-serie" aria-hidden="true">Série</span>}
           <Affiche film={s} />
           {n && (
@@ -57,7 +57,7 @@ function CarteSuggestion({ s, notes, voulue, ouvrir, ajouter, ajoute }) {
       </div>
       <div className="carte-texte">
         <h3>{s.titre}</h3>
-        <p className={`etat ${classeDispo(s.dispo)}`}>{ajoute ? (s.type === 'serie' ? 'Ajoutée' : 'Ajouté') : texteDispo(s.dispo, s, voulue)}</p>
+        <p className={`etat ${classeDispo(s.dispo)}`}>{ajoute ? (s.type === 'serie' ? 'Ajoutée' : 'Ajouté') : texteDispo(s.dispo, s)}</p>
       </div>
     </article>
   )
@@ -92,16 +92,15 @@ function useListes() {
 }
 
 /** Tout ce que les sources ont. Séance l'explore en arrière-plan : on redemande jusqu'à ce qu'elle ait fini. */
-function useSources(langue) {
+function useSources() {
   const [etat, setEtat] = useState(() => gardes.sources ?? { titres: [], avancement: null, fini: false, recu: false })
   useEffect(() => {
     let fini = false
     let minuteur
     let version = gardes.sources?.version ?? ''
-    const autre = ['en', 'es', 'de'].includes(langue) ? `&langue=${langue}` : ''
     const lire = async () => {
       try {
-        const r = await api('GET', `decouverte/sources?v=${version}${autre}`)
+        const r = await api('GET', `decouverte/sources?v=${version}`)
         if (fini) return
         version = r.version
         setEtat((e) => (gardes.sources = { titres: r.titres ?? e.titres, avancement: r.avancement, fini: !r.avancement, recu: true, version }))
@@ -117,7 +116,7 @@ function useSources(langue) {
       fini = true
       clearTimeout(minuteur)
     }
-  }, [langue])
+  }, [])
   return etat
 }
 
@@ -170,7 +169,7 @@ const TYPES = [
 export function Decouvrir() {
   const { prefs, ajouter, estAjoute, ouvrirTitre } = useSeance()
   const { liste, erreur, enCours } = useListes()
-  const sources = useSources(prefs.langue)
+  const sources = useSources()
   const typeVoulu = useParametre('type')
   const type = TYPES.some(([k]) => k === typeVoulu) ? typeVoulu : ''
   const genreVoulu = useParametre('genre')
@@ -204,9 +203,9 @@ export function Decouvrir() {
   if (prete && ordre.current?.vue !== vue) ordre.current = { vue, notes: notes ?? {} }
   const rangement = ordre.current?.notes
   const tout = useMemo(() => avecNotes(reunis, rangement ?? {}), [reunis, rangement])
-  // Seulement ce que tes sources ont vraiment, et dans la langue que tu veux.
-  const disponibles = useMemo(() => (prete ? tout.filter((s) => s.dispo.etat === 'ok' && (prefs.langue === 'vf' ? s.dispo.francais : ['vo', 'tous'].includes(prefs.langue) || s.dispo.langues?.includes(prefs.langue))) : []), [tout, prefs.langue, prete])
-  const precision = ['vo', 'tous'].includes(prefs.langue) ? '' : ` ${EN_LANGUE[prefs.langue]}`
+  // Seulement ce que tes sources ont vraiment, et en VF si c'est ce que tu veux.
+  const disponibles = useMemo(() => (prete ? tout.filter((s) => s.dispo.etat === 'ok' && (prefs.langue !== 'vf' || s.dispo.francais)) : []), [tout, prefs.langue, prete])
+  const precision = prefs.langue === 'vf' ? ' en VF' : ''
   const duType = useMemo(() => disponibles.filter((s) => !type || (s.type ?? 'film') === type), [disponibles, type])
   const genres = useMemo(() => {
     const n = new Map()
@@ -220,7 +219,7 @@ export function Decouvrir() {
     if (!genreVoulu && !rangee) return null
     const d = definitions(undefined, prefs.notes).find((x) => x.cle === rangee)
     const l = duType.filter((s) => (!d || d.prend(s)) && (!genreVoulu || genresDe(s).includes(genreVoulu)))
-    return { titre: [d?.titre, genreVoulu && majuscule(genreVoulu)].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l, prefs.notes) }
+    return { titre: [d?.titre, genreVoulu && majuscule(S(genreVoulu))].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l, prefs.notes) }
   }, [duType, genreVoulu, rangee, tri, prefs.notes])
   ecran.current = (grille ? grille.titres.slice(0, maximum) : [...rangees.flatMap((r) => r.titres.slice(0, VUS)), ...rangees.flatMap((r) => r.titres.slice(VUS))]).map(cleDe)
 
@@ -231,7 +230,7 @@ export function Decouvrir() {
     if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView()
   }
 
-  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={notes?.[cleDe(s)] ? { ...s, allocine: notes[cleDe(s)] } : s} notes={prefs.notes} voulue={prefs.langue} ouvrir={ouvrirTitre} ajouter={ajouter} ajoute={estAjoute(s)} />
+  const carte = (s) => <CarteSuggestion key={cleDe(s)} s={notes?.[cleDe(s)] ? { ...s, allocine: notes[cleDe(s)] } : s} notes={prefs.notes} ouvrir={ouvrirTitre} ajouter={ajouter} ajoute={estAjoute(s)} />
   const cherche = enCours || (!sources.fini && sources.avancement)
 
   return (
@@ -270,7 +269,7 @@ export function Decouvrir() {
             </button>
             {genres.map((g) => (
               <button key={g} type="button" className="pastille" aria-pressed={genreVoulu === g} onClick={() => filtrer({ genre: genreVoulu === g ? '' : g })}>
-                {majuscule(g)}
+                {majuscule(S(g))}
               </button>
             ))}
           </div>

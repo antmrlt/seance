@@ -4,8 +4,10 @@ import { useChemin } from '../adresse.js'
 import { Langues } from '../composants/Langues.jsx'
 import { Reglage } from '../composants/Reglage.jsx'
 import { ChoixVitesse, EspaceDisque, Noms, QBittorrent, SurCetAppareil } from '../composants/Reglages.jsx'
+import { Schema } from '../composants/Schema.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
 import { Vpn } from '../composants/Vpn.jsx'
+import { changerInterface, CODE, INTERFACES } from '../langue.js'
 import { DISTANT } from '../outils.js'
 import { Preferences } from '../preferences.jsx'
 import { Compte } from './Compte.jsx'
@@ -48,6 +50,15 @@ function Affichage() {
   const { prefs } = useSeance()
   return (
     <>
+      <Reglage titre="Langue de Séance" aide="Les menus, les boutons et les messages. Propre à cet appareil.">
+        <div className="segment" role="group" aria-label="Langue de Séance">
+          {INTERFACES.map(([k, nom]) => (
+            <button key={k} type="button" lang={k} aria-pressed={CODE === k} onClick={() => k !== CODE && changerInterface(k)}>
+              {nom}
+            </button>
+          ))}
+        </div>
+      </Reglage>
       <Reglage titre="Note affichée en premier" aide="Sur les cartes, sur les fiches et dans « Les mieux notés ». Si elle manque, l’autre la remplace, avec son nom. Propre à cet appareil.">
         <div className="segment" role="group" aria-label="Note affichée en premier">
           {NOTES.map(([k, nom]) => (
@@ -78,9 +89,10 @@ function Reseau() {
 
 const PARTIES = [
   ['telechargements', 'Téléchargements', Telechargements],
-  ['affichage', 'Notes et titres', Affichage],
+  ['affichage', 'Affichage', Affichage],
   ['langues', 'Langues et sous-titres', Langues],
   ['reseau', 'Réseau et appareils', Reseau],
+  ['schema', 'Schéma', Schema],
   ['services', 'Services', Services],
   ['compte', 'Compte', Compte]
 ]

@@ -10,4 +10,4 @@ try {
 } catch {
   // jamais activé
 }
-console.log(acces.actif ? `Code : ${acces.code.slice(0, 4)} ${acces.code.slice(4)}` : 'L’accès des autres appareils est coupé. Active-le dans Services, ou avec SEANCE_ACCES_RESEAU=1 dans .env.')
+console.log(acces.actif ? `Code : ${acces.code.slice(0, 4)} ${acces.code.slice(4)}` : 'L’accès des autres appareils est coupé. Active-le dans Paramètres, partie Réseau et appareils, ou avec SEANCE_ACCES_RESEAU=1 dans .env.')

@@ -1,11 +1,12 @@
 // L'interface se compile depuis app/ vers interface/, que le serveur sert tel quel.
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { traductions } from './app/langues/greffon.js'
 
 export default defineConfig({
   root: 'app',
   base: './',
-  plugins: [react()],
+  plugins: [traductions(), react()],
   build: {
     outDir: '../interface',
     emptyOutDir: true,

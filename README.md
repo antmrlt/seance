@@ -26,9 +26,10 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 
 ## Fonctionnalités
 
-- Recherche de films et de séries, avec choix de la qualité, de la langue (VF, VO, anglais, espagnol, allemand) et de la version la plus légère.
+- Recherche de films et de séries, avec choix de la qualité, de la langue (VF, VO) et de la version la plus légère.
 - Page **Découvrir** : les titres du moment et ceux que tes sources proposent, filtrés par type et par genre.
-- Page **Paramètres** : téléchargements, note affichée en premier (AlloCiné ou TMDB), langues, réseau, services et compte.
+- Page **Paramètres** : téléchargements, affichage, langues, réseau, schéma des programmes, services et compte.
+- Interface en français, anglais, espagnol ou allemand (**Paramètres**, partie **Affichage**), appareil par appareil. Les textes sont dans `app/langues/textes.txt`, et un test refuse une phrase oubliée. Les notifications Windows et l'installeur restent en français.
 - Fiche en pleine page : image du film, note, résumé, bande-annonce, distribution, et les versions de tes sources avec leur langue, leur résolution et leur taille.
 - L'adresse retient la page, la recherche, les filtres et la fiche ouverte : actualiser ou revenir en arrière ramène au même endroit.
 - Note des spectateurs d'AlloCiné sur les cartes et dans le tri « Les mieux notés », avec celle de la presse sur les fiches.
@@ -330,7 +331,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - `http://seance.local` a été vérifié depuis le PC sous Windows, pas encore depuis un téléphone. Deux PC avec Séance sur le même réseau se disputeraient ce nom.
 - L'ouverture à Internet a été essayée avec un certificat local, pas encore avec un vrai nom de domaine. Les clés d'accès ont été essayées avec un appareil simulé dans Edge. Le code de connexion n'a pas été audité par quelqu'un d'extérieur.
 - Le VPN n'a pas été essayé avec un compte Proton réel. Sous Windows, la liaison est testée avec un faux qBittorrent ; sous Docker, la coupure est vérifiée avec un serveur VPN injoignable.
-- Sur la page Découvrir, la langue est déduite des noms de fichiers et de la langue du film. En espagnol ou en allemand, il faut des sources qui en ont. La fiche cherche les versions avec le titre français.
+- Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et la fiche cherche les versions avec le titre français.
 - Ouvrir la fiche d'un film ou d'une série pas encore ajoutés interroge toutes tes sources ; les versions trouvées sont gardées dix minutes.
 - L'image, la distribution et la bande-annonce viennent des services de fiches de Radarr et de Sonarr. Pour les séries, il n'y a ni bande-annonce ni réalisation, et les noms des rôles sont en anglais.
 - AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles de Découvrir, une toutes les 2,5 secondes, en commençant par les titres à l'écran. La première fois, compte plus d'une heure pour 1 800 titres. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note.

@@ -7,6 +7,7 @@ import { Icone } from '../composants/Icone.jsx'
 import { Rangee } from '../composants/Rangee.jsx'
 import { Resultats } from '../composants/Resultats.jsx'
 import { arrivees, categorie, cle } from '../modele.js'
+import { CODE } from '../langue.js'
 import { api } from '../outils.js'
 import { Preferences } from '../preferences.jsx'
 import { Affiche } from '../composants/Affiche.jsx'
@@ -20,7 +21,7 @@ const FILTRES = [
 ]
 const TRIS = {
   ajout: ['Ajout récent', (a, b) => b.ajoute.localeCompare(a.ajoute)],
-  titre: ['Titre', (a, b) => a.titre.localeCompare(b.titre, 'fr', { sensitivity: 'base' })],
+  titre: ['Titre', (a, b) => a.titre.localeCompare(b.titre, CODE, { sensitivity: 'base' })],
   annee: ['Année', (a, b) => (b.annee || 0) - (a.annee || 0)]
 }
 const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

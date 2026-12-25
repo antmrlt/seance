@@ -7,16 +7,16 @@ import { Icone } from './Icone.jsx'
 import { PanneauVersions, repere, useVersions } from './Versions.jsx'
 
 /** « 1080p VF + VO · 9,8 Go » */
-const libelle = (v, o) => `${[v.resolution ? `${v.resolution}p` : v.qualite, repere(v, o)].filter(Boolean).join(' ')} · ${taille(v.taille)}`
+const libelle = (v) => `${[v.resolution ? `${v.resolution}p` : v.qualite, repere(v)].filter(Boolean).join(' ')} · ${taille(v.taille)}`
 
 /** Ce que cherchent les sources : le film, ou une saison à la fois. null si rien n'existe encore. */
 function cibleDe(s) {
   if (s.sorti === false) return null
-  if (s.type !== 'serie') return { tmdbId: s.tmdbId, titre: s.titre, titreOriginal: s.titreOriginal, annee: s.annee, langue: s.langue }
+  if (s.type !== 'serie') return { tmdbId: s.tmdbId, titre: s.titre, titreOriginal: s.titreOriginal, annee: s.annee }
   // La recherche donne les saisons ; une suggestion, la plus récente seulement.
   const saisons = Array.isArray(s.saisons) ? s.saisons.map((x) => x.numero) : Array.from({ length: s.saison ?? 0 }, (_, i) => i + 1)
   if (!saisons.length) return null
-  return { type: 'serie', tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, langue: s.langue, saison: s.saison ?? saisons[0], saisons }
+  return { type: 'serie', tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison: s.saison ?? saisons[0], saisons }
 }
 
 function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
@@ -44,7 +44,7 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
         ) : (
           <button type="button" className="bouton ambre" onClick={() => (choisie ? versions.choisir(choisie) : ajouter(s))} disabled={bloque || Boolean(versions.envoi)}>
             <Icone nom="plus" taille={16} />
-            {versions.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : choisie ? `Ajouter ${serie ? `la saison ${versions.saison} ` : ''}en ${libelle(choisie, s.langue)}` : serie ? 'Ajouter la série' : 'Ajouter'}
+            {versions.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : choisie ? `Ajouter ${serie ? `la saison ${versions.saison} ` : ''}en ${libelle(choisie)}` : serie ? 'Ajouter la série' : 'Ajouter'}
           </button>
         )
       }

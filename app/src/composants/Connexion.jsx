@@ -24,7 +24,7 @@ export function Connexion({ connecte }) {
       <Logo />
       <form onSubmit={envoyer}>
         <label htmlFor="code">Code affiché sur le PC</label>
-        <p className="texte-second">Sur le PC, dans Séance : page Services, bloc Autres appareils.</p>
+        <p className="texte-second">Sur le PC, dans Séance : Paramètres, partie Réseau et appareils.</p>
         <input id="code" inputMode="numeric" autoComplete="off" autoFocus maxLength={11} placeholder="0000 0000" value={code} onChange={(e) => setCode(e.target.value)} />
         {erreur && <p className="souci" role="alert">{erreur}</p>}
         <button type="submit" className="bouton ambre" disabled={envoi || code.replace(/\D/g, '').length < 8}>

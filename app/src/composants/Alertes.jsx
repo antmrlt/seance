@@ -1,4 +1,5 @@
 import { useSeance } from '../App.jsx'
+import { minuscule, S } from '../langue.js'
 import { api } from '../outils.js'
 import { Bouton, Roue } from './Bouton.jsx'
 import { Icone } from './Icone.jsx'
@@ -24,10 +25,10 @@ export function Alertes({ panne, page }) {
     const enTache = sys?.tache && !sys.tache.fin
     const arrete = (nom) => sys?.arretes.find((a) => a.nom === nom)
     const demarrer = (a) => ({ bouton: `Démarrer ${a.titre}`, action: () => agir(() => api('POST', `systeme/${a.nom}/demarrer`), `${a.titre} est lancé.`) })
-    if (enTache && page !== 'services') l.push({ texte: `${sys.tache.titre} en cours…`, bouton: 'Suivre', action: services, calme: true })
-    if (sys?.manquants.length && page !== 'services') l.push({ texte: `Pas encore installé : ${sys.manquants.join(', ')}.`, bouton: 'Terminer l’installation', action: services })
+    if (enTache && page !== 'services') l.push({ texte: `${S(sys.tache.titre)} en cours…`, bouton: 'Suivre', action: services, calme: true })
+    if (sys?.manquants.length && page !== 'services') l.push({ texte: `Pas encore installé : ${sys.manquants.map(S).join(', ')}.`, bouton: 'Terminer l’installation', action: services })
     // Pendant une opération, son titre suffit ; sur la page Services, chaque programme montre déjà ce qu'il fait.
-    if (!enTache && page !== 'services') for (const a of sys?.activites ?? []) l.push({ texte: `${a.titre} : ${a.texte.toLowerCase()}`, calme: true })
+    if (!enTache && page !== 'services') for (const a of sys?.activites ?? []) l.push({ texte: `${a.titre} : ${minuscule(S(a.texte))}`, calme: true })
     for (const nom of ['radarr', 'prowlarr']) {
       if (s[nom] || change(nom)) continue
       const a = arrete(nom)

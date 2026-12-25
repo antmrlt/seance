@@ -1,6 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { api, entier } from '../outils.js'
+import { CODE, S } from '../langue.js'
+import { accord, api, entier } from '../outils.js'
 import { Bouton, Roue } from './Bouton.jsx'
 import { Icone } from './Icone.jsx'
 
@@ -37,7 +38,7 @@ const CATEGORIES = {
   8000: 'Divers', 8010: 'Autres fichiers', 8020: 'Fichiers sans nom'
 }
 
-const langues = new Intl.DisplayNames(['fr'], { type: 'language' })
+const langues = new Intl.DisplayNames([CODE], { type: 'language' })
 /** « fr-FR » → « Français ». Les variantes régionales d'une même langue sont réunies. */
 function nomLangue(code) {
   let nom = code
@@ -50,11 +51,11 @@ function nomLangue(code) {
 }
 
 const simple = (t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-const parNom = (a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' })
+const parNom = (a, b) => a.nom.localeCompare(b.nom, CODE, { sensitivity: 'base' })
 const TRIS = {
   nom: ['Nom', () => 0],
   acces: ['Sans compte d’abord', (a, b) => (RANG_ACCES[a.acces] ?? 9) - (RANG_ACCES[b.acces] ?? 9)],
-  langue: ['Langue', (a, b) => a.nomLangue.localeCompare(b.nomLangue, 'fr')],
+  langue: ['Langue', (a, b) => a.nomLangue.localeCompare(b.nomLangue, CODE)],
   test: ['Celles qui fonctionnent d’abord', (a, b, etat) => RANG_TEST[etat(a)] - RANG_TEST[etat(b)]]
 }
 
@@ -70,7 +71,7 @@ function preparer({ sources, categories, usenet }) {
     liste,
     noms,
     usenet: usenet.map((nom) => ({ nom, nomSimple: simple(nom) })),
-    langues: [...new Map(liste.map((s) => [s.code, s.nomLangue]))].sort((a, b) => a[1].localeCompare(b[1], 'fr'))
+    langues: [...new Map(liste.map((s) => [s.code, s.nomLangue]))].sort((a, b) => a[1].localeCompare(b[1], CODE))
   }
 }
 
@@ -134,7 +135,7 @@ const Ligne = memo(function Ligne({ s, essai, ajoutee, choisir }) {
               Déjà ajoutée
             </span>
           ) : (
-            essai && <span className={`cat-test ${essai.ok ? 'ok' : 'ko'}`}>{essai.ok ? 'Fonctionne' : essai.raison}</span>
+            essai && <span className={`cat-test ${essai.ok ? 'ok' : 'ko'}`}>{essai.ok ? 'Fonctionne' : S(essai.raison)}</span>
           )}
         </span>
         <span className="cat-infos">{[NOM_ACCES[s.acces] ?? s.acces, s.nomLangue, s.genres.join(', ')].filter(Boolean).join(' · ')}</span>
@@ -234,7 +235,7 @@ export function Catalogue({ choisir, ouverte, ajoutees, nommer }) {
   const languesEnTete = donnees ? donnees.langues.filter(([c]) => ['fr', 'en'].includes(c) || codes.includes(c)) : []
   const categoriesEnTete = donnees ? [...new Set([...PRINCIPALES, ...cats])].filter((c) => donnees.noms.has(c)).map((id) => [id, nomCategorie(id)]) : []
   const enTete = new Set([...languesEnTete, ...categoriesEnTete].map(([v]) => v))
-  const resume = vue && `${entier(vue.resultats.length)} ${vue.resultats.length > 1 ? 'sources' : 'source'}`
+  const resume = vue && accord(vue.resultats.length, 'source', 'sources', entier(vue.resultats.length))
 
   if (erreur) return <p className="souci">{erreur}</p>
   return (
@@ -325,9 +326,9 @@ export function Catalogue({ choisir, ouverte, ajoutees, nommer }) {
               <div className="cat-passe" role="status">
                 {encours && <Roue />}
                 <span>
-                  {encours ? `Test des sources : ${entier(passe.faits)} sur ${entier(passe.total)}` : passe.erreur ? `Test interrompu : ${passe.erreur}` : `${entier(passe.faits)} ${passe.faits > 1 ? 'sources testées' : 'source testée'}`}
+                  {encours ? `Test des sources : ${entier(passe.faits)} sur ${entier(passe.total)}` : passe.erreur ? `Test interrompu : ${S(passe.erreur)}` : `${entier(passe.faits)} ${passe.faits > 1 ? 'sources testées' : 'source testée'}`}
                   {', '}
-                  {entier(passe.marchent)} {passe.marchent > 1 ? 'fonctionnent' : 'fonctionne'}
+                  {accord(passe.marchent, 'fonctionne', 'fonctionnent', entier(passe.marchent))}
                 </span>
                 {encours && (
                   <button type="button" className="lien-bouton" onClick={arreter}>

@@ -1,4 +1,5 @@
 // Appels au serveur local et mise en forme des valeurs.
+import { CODE, LOCALE, S } from './langue.js'
 import { noter } from './livraisons.js'
 
 /** Ouverte ailleurs que sur le PC (le téléphone) : ce qui n'agit que sur le PC est masqué. */
@@ -34,16 +35,16 @@ export async function api(methode, chemin, corps) {
     if (await confirmeur()) return api(methode, chemin, corps)
     throw Object.assign(new Error('Annulé : rien n’a changé.'), { annule: true })
   }
-  throw Object.assign(new Error(j.erreur ?? 'Erreur inattendue.'), { statut: r.status, mode: j.mode })
+  throw Object.assign(new Error(S(j.erreur) ?? 'Erreur inattendue.'), { statut: r.status, mode: j.mode })
 }
 
-const nombre = (n, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d })
+const nombre = (n, d = 1) => n.toLocaleString(LOCALE, { maximumFractionDigits: d })
 export const taille = (o) => (o >= 1024 ** 3 ? `${nombre(o / 1024 ** 3)} Go` : `${nombre(o / 1024 ** 2, 0)} Mo`)
 export const debit = (o) => (o >= 1024 ** 2 ? `${nombre(o / 1024 ** 2)} Mo/s` : `${nombre(o / 1024, 0)} Ko/s`)
 /** Une note sur 5 : « 4,4 ». */
-export const surCinq = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+export const surCinq = (n) => n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export const pct = (v) => `${Math.floor(v * 100)} %`
-export const accord = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
+export const accord = (n, un, plusieurs, ecrit = n) => `${ecrit} ${n > 1 || (n === 0 && CODE !== 'fr') ? plusieurs : un}`
 export const entier = (n) => nombre(n, 0)
 
 export function duree(s) {
@@ -61,7 +62,7 @@ const LANGUES = {
   Arabic: 'arabe', Greek: 'grec', Czech: 'tchèque', Hungarian: 'hongrois', Finnish: 'finnois', Romanian: 'roumain', Hebrew: 'hébreu',
   Thai: 'thaï', Cantonese: 'cantonais', Mandarin: 'mandarin', 'Portuguese (Brazil)': 'portugais', 'Spanish (Latino)': 'espagnol'
 }
-export const langue = (nom) => LANGUES[nom] ?? (nom ? nom.toLowerCase() : '')
+export const langue = (nom) => S(LANGUES[nom]) ?? (nom ? nom.toLowerCase() : '')
 
 /** Ce qui fait hésiter avant d'ajouter : la langue du film. */
 export function repereLangue(nom) {
@@ -77,7 +78,9 @@ const GENRES = {
   Anime: 'anime', Supernatural: 'surnaturel', Legal: 'judiciaire', Medical: 'médical', Espionage: 'espionnage', Suspense: 'suspense',
   'Mini-Series': 'mini-série', Children: 'jeunesse', Reality: 'téléréalité', Food: 'cuisine', Sport: 'sport', Sports: 'sport'
 }
-export const genre = (g) => GENRES[g] ?? g?.toLowerCase() ?? ''
+/** Le genre en français : c'est lui que les filtres comparent. */
+export const genreBrut = (g) => GENRES[g] ?? g?.toLowerCase() ?? ''
+export const genre = (g) => S(genreBrut(g))
 
 /** Les routes du serveur pour ce titre : films/… ou series/… */
 export const chemin = (f) => (f.type === 'serie' ? 'series' : 'films')

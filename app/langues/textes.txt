@@ -1,0 +1,1048 @@
+# français | anglais | espagnol | allemand. « ␣ » : une espace au bord du texte. {0}, {1}… : ce que le code y met.
+# Le français est la clé : il doit être écrit exactement comme dans le code.
+
+# --- général
+Séance a redémarré. | Séance has restarted. | Séance se ha reiniciado. | Séance wurde neu gestartet.
+Séance n’a pas redémarré. Relance-la depuis son icône. | Séance did not restart. Start it again from its icon. | Séance no se ha reiniciado. Ábrela de nuevo desde su icono. | Séance wurde nicht neu gestartet. Starte es über sein Symbol.
+{0} ajouté. Séance prendra la version la plus légère. | {0} added. Séance will pick the smallest version. | {0} añadida. Séance elegirá la versión más ligera. | {0} hinzugefügt. Séance nimmt die kleinste Version.
+{0} ajouté. | {0} added. | {0} añadida. | {0} hinzugefügt.
+Séance ne répond pas. Vérifie ta connexion. | Séance is not responding. Check your connection. | Séance no responde. Comprueba tu conexión. | Séance antwortet nicht. Prüfe deine Verbindung.
+Séance ne tourne plus. Relance-la depuis son icône. | Séance is no longer running. Start it again from its icon. | Séance ya no está en marcha. Ábrela de nuevo desde su icono. | Séance läuft nicht mehr. Starte es über sein Symbol.
+Annulé : rien n’a changé. | Cancelled: nothing has changed. | Cancelado: no ha cambiado nada. | Abgebrochen: Es hat sich nichts geändert.
+Erreur inattendue. | Unexpected error. | Error inesperado. | Unerwarteter Fehler.
+Chargement… | Loading… | Cargando… | Wird geladen…
+Chargement | Loading | Cargando | Wird geladen
+Fermer | Close | Cerrar | Schließen
+Annuler | Cancel | Cancelar | Abbrechen
+Retour | Back | Volver | Zurück
+Réessayer | Try again | Reintentar | Erneut versuchen
+Vérification… | Checking… | Comprobando… | Wird geprüft…
+{0} Go | {0} GB | {0} GB | {0} GB
+{0} Mo | {0} MB | {0} MB | {0} MB
+{0} Ko/s | {0} KB/s | {0} KB/s | {0} KB/s
+{0} Mo/s | {0} MB/s | {0} MB/s | {0} MB/s
+moins d’une minute | less than a minute | menos de un minuto | weniger als eine Minute
+{0} min | {0} min | {0} min | {0} Min.
+{0} h {1} | {0} h {1} | {0} h {1} | {0} Std. {1}
+
+# --- menu, alertes
+Aller au contenu | Skip to content | Ir al contenido | Zum Inhalt
+Menu principal | Main menu | Menú principal | Hauptmenü
+Séance, accueil | Séance, home | Séance, inicio | Séance, Startseite
+Bibliothèque | Library | Biblioteca | Bibliothek
+Découvrir | Discover | Descubrir | Entdecken
+Arrivées | Arrivals | Llegadas | Unterwegs
+Sources | Sources | Fuentes | Quellen
+Paramètres | Settings | Ajustes | Einstellungen
+la recherche et le rangement des films sont arrêtés | searching for and filing films has stopped | la búsqueda y la organización de películas están paradas | Suche und Ablage der Filme sind angehalten
+les sources sont indisponibles | your sources are unavailable | las fuentes no están disponibles | deine Quellen sind nicht verfügbar
+les séries sont arrêtées | series have stopped | las series están paradas | Serien sind angehalten
+Séance redémarre… | Séance is restarting… | Séance se está reiniciando… | Séance wird neu gestartet…
+Démarrer {0} | Start {0} | Iniciar {0} | {0} starten
+{0} est lancé. | {0} is running. | {0} está en marcha. | {0} läuft.
+{0} en cours… | {0} in progress… | {0} en curso… | {0} läuft…
+fonctionne | works | funciona | funktioniert
+fonctionnent | work | funcionan | funktionieren
+Suivre | Follow | Seguir | Verfolgen
+Pas encore installé : {0}. | Not installed yet: {0}. | Sin instalar todavía: {0}. | Noch nicht installiert: {0}.
+Terminer l’installation | Finish setup | Terminar la instalación | Installation abschließen
+{0} est arrêté : {1}. | {0} is stopped: {1}. | {0} está parado: {1}. | {0} ist gestoppt: {1}.
+{0} ne répond pas : {1}. | {0} is not responding: {1}. | {0} no responde: {1}. | {0} antwortet nicht: {1}.
+Services | Services | Servicios | Dienste
+Sonarr est arrêté : {0}. | Sonarr is stopped: {0}. | Sonarr está parado: {0}. | Sonarr ist gestoppt: {0}.
+qBittorrent ne répond pas : aucun téléchargement ne peut avancer. | qBittorrent is not responding: no download can move forward. | qBittorrent no responde: ninguna descarga puede avanzar. | qBittorrent antwortet nicht: Kein Download kommt voran.
+qBittorrent est fermé : aucun téléchargement ne peut avancer. | qBittorrent is closed: no download can move forward. | qBittorrent está cerrado: ninguna descarga puede avanzar. | qBittorrent ist geschlossen: Kein Download kommt voran.
+Démarrer qBittorrent | Start qBittorrent | Iniciar qBittorrent | qBittorrent starten
+qBittorrent est lancé. | qBittorrent is running. | qBittorrent está en marcha. | qBittorrent läuft.
+Ton VPN est coupé : rien ne se télécharge tant qu’il n’est pas reconnecté. | Your VPN is down: nothing downloads until it reconnects. | Tu VPN está desconectada: no se descarga nada hasta que se reconecte. | Dein VPN ist getrennt: Bis es wieder verbunden ist, wird nichts geladen.
+Aucune source : les films ajoutés ne pourront pas être trouvés. | No sources: added films cannot be found. | Sin fuentes: no se podrán encontrar las películas añadidas. | Keine Quellen: Hinzugefügte Filme können nicht gefunden werden.
+Ajouter une source | Add a source | Añadir una fuente | Quelle hinzufügen
+
+# --- notes
+Spectateurs TV | TV audience | Público de TV | TV-Zuschauer
+Spectateurs AlloCiné | AlloCiné audience | Público de AlloCiné | AlloCiné-Zuschauer
+Presse | Press | Prensa | Presse
+Presse AlloCiné | AlloCiné press | Prensa de AlloCiné | AlloCiné-Presse
+␣sur 5 | ␣out of 5 | ␣de 5 | ␣von 5
+Voir sur AlloCiné | View on AlloCiné | Ver en AlloCiné | Auf AlloCiné ansehen
+
+# --- cartes et arrivées
+Télécharger ici | Download here | Descargar aquí | Hier herunterladen
+Ouvrir le dossier | Open folder | Abrir la carpeta | Ordner öffnen
+Reprendre | Resume | Reanudar | Fortsetzen
+Mettre en pause | Pause | Pausar | Pausieren
+Recherche relancée. | Search restarted. | Búsqueda reiniciada. | Suche neu gestartet.
+Relancer | Search again | Buscar de nuevo | Neu suchen
+Relancer la recherche | Search again | Buscar de nuevo | Suche neu starten
+{0}{1}, {2}. Ouvrir la fiche | {0}{1}, {2}. Open details | {0}{1}, {2}. Abrir la ficha | {0}{1}, {2}. Details öffnen
+, série | , series | , serie | , Serie
+Série | Series | Serie | Serie
+Arrivé aujourd’hui | Arrived today | Ha llegado hoy | Heute angekommen
+Le téléchargement s’arrête et les données déjà reçues sont supprimées. Ces épisodes sont arrêtés : Séance ne les cherche plus. Le reste de la série continue. | The download stops and the data already received is deleted. These episodes are stopped: Séance no longer looks for them. The rest of the series continues. | La descarga se detiene y se borran los datos ya recibidos. Estos episodios quedan parados: Séance deja de buscarlos. El resto de la serie continúa. | Der Download wird beendet, bereits geladene Daten werden gelöscht. Diese Folgen sind angehalten: Séance sucht sie nicht mehr. Der Rest der Serie läuft weiter.
+Le téléchargement s’arrête et les données déjà reçues sont supprimées. Le film reste dans ta liste, arrêté : Séance ne le cherche plus. Tu pourras le relancer ou le retirer. | The download stops and the data already received is deleted. The film stays in your list, stopped: Séance no longer looks for it. You can restart or remove it later. | La descarga se detiene y se borran los datos ya recibidos. La película sigue en tu lista, parada: Séance deja de buscarla. Podrás reanudarla o quitarla. | Der Download wird beendet, bereits geladene Daten werden gelöscht. Der Film bleibt angehalten in deiner Liste: Séance sucht ihn nicht mehr. Du kannst ihn später neu starten oder entfernen.
+Annuler {0} ? | Cancel {0}? | ¿Cancelar {0}? | {0} abbrechen?
+Annuler le téléchargement | Cancel download | Cancelar la descarga | Download abbrechen
+{0} : arrêté. | {0}: stopped. | {0}: parado. | {0}: angehalten.
+{0} est arrêté. | {0} is stopped. | {0} está parada. | {0} ist angehalten.
+Ouvrir la fiche de {0} | Open details for {0} | Abrir la ficha de {0} | Details zu {0} öffnen
+Reprendre {0} | Resume {0} | Reanudar {0} | {0} fortsetzen
+Mettre {0} en pause | Pause {0} | Pausar {0} | {0} pausieren
+Annuler {0} | Cancel {0} | Cancelar {0} | {0} abbrechen
+␣bloqué | ␣blocked | ␣bloqueado | ␣blockiert
+terminée | done | terminada | fertig
+en cours | in progress | en curso | läuft
+bloquée | blocked | bloqueada | blockiert
+à venir | upcoming | pendiente | steht aus
+Étape {0} sur {1} : {2}, {3} | Step {0} of {1}: {2}, {3} | Paso {0} de {1}: {2}, {3} | Schritt {0} von {1}: {2}, {3}
+Étapes | Steps | Pasos | Schritte
+Recherche | Search | Búsqueda | Suche
+Téléchargement | Download | Descarga | Download
+Rangement | Filing | Organización | Ablage
+Sous-titres | Subtitles | Subtítulos | Untertitel
+Recherche des sous-titres | Looking for subtitles | Buscando subtítulos | Untertitel werden gesucht
+Recherche des épisodes | Looking for episodes | Buscando episodios | Folgen werden gesucht
+Recherche d’une version | Looking for a version | Buscando una versión | Version wird gesucht
+Rangement dans tes séries | Filing into your series | Guardando en tus series | Wird bei deinen Serien abgelegt
+Rangement dans tes films | Filing into your films | Guardando en tus películas | Wird bei deinen Filmen abgelegt
+Rangement bloqué | Filing blocked | Organización bloqueada | Ablage blockiert
+{0} · en pause | {0} · paused | {0} · en pausa | {0} · pausiert
+{0} restantes | {0} left | faltan {0} | noch {0}
+en attente de sources | waiting for peers | esperando fuentes | wartet auf Quellen
+En route · {0}{1} | On its way · {0}{1} | En camino · {0}{1} | Unterwegs · {0}{1}
+En route · {0} | On its way · {0} | En camino · {0} | Unterwegs · {0}
+Arrêtée | Stopped | Parada | Angehalten
+Arrêté | Stopped | Parada | Angehalten
+À jour | Up to date | Al día | Aktuell
+Complète | Complete | Completa | Vollständig
+épisode manquant | missing episode | episodio pendiente | fehlende Folge
+épisodes manquants | missing episodes | episodios pendientes | fehlende Folgen
+Aucun épisode trouvé | No episode found | Ningún episodio encontrado | Keine Folge gefunden
+Aucune version trouvée | No version found | Ninguna versión encontrada | Keine Version gefunden
+Prêt · sous-titré | Ready · subtitled | Lista · con subtítulos | Bereit · mit Untertiteln
+Prêt · sans sous-titres | Ready · no subtitles | Lista · sin subtítulos | Bereit · ohne Untertitel
+Vitesse maximale (Mo/s) | Top speed (MB/s) | Velocidad máxima (MB/s) | Höchstgeschwindigkeit (MB/s)
+Connecte qBittorrent pour voir la vitesse, mettre en pause et faire le ménage. | Connect qBittorrent to see the speed, pause and clean up. | Conecta qBittorrent para ver la velocidad, pausar y hacer limpieza. | Verbinde qBittorrent, um Geschwindigkeit zu sehen, zu pausieren und aufzuräumen.
+Rien en route. Un film ou un épisode ajouté apparaîtra ici, étape par étape. | Nothing on its way. An added film or episode will appear here, step by step. | Nada en camino. Una película o un episodio añadido aparecerá aquí, paso a paso. | Nichts unterwegs. Ein hinzugefügter Film oder eine Folge erscheint hier Schritt für Schritt.
+Si le navigateur le demande, autorise les téléchargements multiples pour Séance. | If the browser asks, allow multiple downloads for Séance. | Si el navegador lo pide, permite las descargas múltiples para Séance. | Falls der Browser fragt, erlaube mehrere Downloads für Séance.
+{0} téléchargements commencent sur cet appareil.{1} | {0} downloads are starting on this device.{1} | {0} descargas empiezan en este dispositivo.{1} | {0} Downloads starten auf diesem Gerät.{1}
+Téléchargement de « {0} » commencé sur cet appareil.{1} | Download of “{0}” started on this device.{1} | Descarga de «{0}» iniciada en este dispositivo.{1} | Download von „{0}“ auf diesem Gerät gestartet.{1}
+
+# --- catalogue des sources
+Public | Public | Pública | Öffentlich
+Sans compte | No account | Sin cuenta | Ohne Konto
+Semi-privé | Semi-private | Semiprivada | Halbprivat
+Inscription ouverte | Open sign-up | Registro abierto | Offene Anmeldung
+Privé | Private | Privada | Privat
+Compte, souvent sur invitation | Account, often by invitation | Cuenta, a menudo con invitación | Konto, oft auf Einladung
+Accès libre | Free access | Acceso libre | Freier Zugang
+Compte nécessaire | Account required | Cuenta necesaria | Konto erforderlich
+Inscription nécessaire | Sign-up required | Registro necesario | Anmeldung erforderlich
+Fonctionne | Works | Funciona | Funktioniert
+Pas testée | Not tested | Sin probar | Nicht getestet
+Ne fonctionne pas | Does not work | No funciona | Funktioniert nicht
+Jeux sur console | Console games | Juegos de consola | Konsolenspiele
+Autres consoles | Other consoles | Otras consolas | Andere Konsolen
+Films | Films | Películas | Filme
+Films étrangers | Foreign films | Películas extranjeras | Ausländische Filme
+Autres films | Other films | Otras películas | Andere Filme
+Films SD | SD films | Películas SD | SD-Filme
+Films HD | HD films | Películas HD | HD-Filme
+Films 4K | 4K films | Películas 4K | 4K-Filme
+Films Blu-ray | Blu-ray films | Películas Blu-ray | Blu-ray-Filme
+Films 3D | 3D films | Películas 3D | 3D-Filme
+Films DVD | DVD films | Películas DVD | DVD-Filme
+Films WEB-DL | WEB-DL films | Películas WEB-DL | WEB-DL-Filme
+Musique et audio | Music and audio | Música y audio | Musik und Audio
+Clips | Music videos | Videoclips | Musikvideos
+Livres audio | Audiobooks | Audiolibros | Hörbücher
+Audio sans perte | Lossless audio | Audio sin pérdida | Verlustfreies Audio
+Autre audio | Other audio | Otro audio | Anderes Audio
+Audio étranger | Foreign audio | Audio extranjero | Ausländisches Audio
+Logiciels | Software | Programas | Software
+Images ISO | ISO images | Imágenes ISO | ISO-Abbilder
+Mobile (autre) | Mobile (other) | Móvil (otros) | Mobil (andere)
+Jeux PC | PC games | Juegos de PC | PC-Spiele
+Séries | Series | Series | Serien
+Séries WEB-DL | WEB-DL series | Series WEB-DL | WEB-DL-Serien
+Séries étrangères | Foreign series | Series extranjeras | Ausländische Serien
+Séries SD | SD series | Series SD | SD-Serien
+Séries HD | HD series | Series HD | HD-Serien
+Séries 4K | 4K series | Series 4K | 4K-Serien
+Autres séries | Other series | Otras series | Andere Serien
+Sport | Sport | Deportes | Sport
+Anime | Anime | Anime | Anime
+Packs | Packs | Packs | Pakete
+Documentaires | Documentaries | Documentales | Dokumentationen
+Séries x265 | x265 series | Series x265 | x265-Serien
+Adultes | Adult | Adultos | Erwachsene
+Adultes DVD | Adult DVD | Adultos DVD | Erwachsene DVD
+Adultes WMV | Adult WMV | Adultos WMV | Erwachsene WMV
+Adultes XviD | Adult XviD | Adultos XviD | Erwachsene XviD
+Adultes x264 | Adult x264 | Adultos x264 | Erwachsene x264
+Adultes 4K | Adult 4K | Adultos 4K | Erwachsene 4K
+Images | Pictures | Imágenes | Bilder
+Autres (adultes) | Other (adult) | Otros (adultos) | Andere (Erwachsene)
+Adultes SD | Adult SD | Adultos SD | Erwachsene SD
+Adultes WEB-DL | Adult WEB-DL | Adultos WEB-DL | Erwachsene WEB-DL
+Livres | Books | Libros | Bücher
+Magazines | Magazines | Revistas | Zeitschriften
+Livres numériques | E-books | Libros digitales | E-Books
+Bandes dessinées | Comics | Cómics | Comics
+Livres techniques | Technical books | Libros técnicos | Fachbücher
+Autres livres | Other books | Otros libros | Andere Bücher
+Livres étrangers | Foreign books | Libros extranjeros | Ausländische Bücher
+Divers | Miscellaneous | Varios | Verschiedenes
+Autres fichiers | Other files | Otros archivos | Andere Dateien
+Fichiers sans nom | Unnamed files | Archivos sin nombre | Dateien ohne Namen
+Nom | Name | Nombre | Name
+Sans compte d’abord | No account first | Sin cuenta primero | Ohne Konto zuerst
+Langue | Language | Idioma | Sprache
+Celles qui fonctionnent d’abord | Working ones first | Las que funcionan primero | Funktionierende zuerst
+Réduire | Show less | Mostrar menos | Weniger anzeigen
+Déjà ajoutée | Already added | Ya añadida | Bereits hinzugefügt
+Chercher un site par nom ou description | Search for a site by name or description | Buscar un sitio por nombre o descripción | Seite nach Name oder Beschreibung suchen
+Nom du site ou description | Site name or description | Nombre del sitio o descripción | Name oder Beschreibung der Seite
+Filtres | Filters | Filtros | Filter
+Trier par | Sort by | Ordenar por | Sortieren nach
+Chargement du catalogue… | Loading the catalogue… | Cargando el catálogo… | Katalog wird geladen…
+Accès | Access | Acceso | Zugang
+Test | Test | Prueba | Test
+Seules les sources publiques se testent sans compte. | Only public sources can be tested without an account. | Solo las fuentes públicas se prueban sin cuenta. | Nur öffentliche Quellen lassen sich ohne Konto testen.
+Autres langues | Other languages | Otros idiomas | Andere Sprachen
+Contenu | Content | Contenido | Inhalt
+Plus de catégories | More categories | Más categorías | Mehr Kategorien
+Une source doit avoir toutes les catégories choisies. | A source must have every chosen category. | Una fuente debe tener todas las categorías elegidas. | Eine Quelle muss alle gewählten Kategorien haben.
+Torrent seulement : les sites Usenet ne sont pas listés, qBittorrent ne les lit pas. | Torrents only: Usenet sites are not listed, qBittorrent cannot read them. | Solo torrent: los sitios Usenet no aparecen, qBittorrent no los lee. | Nur Torrents: Usenet-Seiten sind nicht gelistet, qBittorrent kann sie nicht lesen.
+Voir␣ | Show␣ | Ver␣ | Anzeigen:␣
+␣sur␣ | ␣of␣ | ␣de␣ | ␣von␣
+Effacer les filtres | Clear filters | Borrar los filtros | Filter löschen
+Tester | Test | Probar | Testen
+Retester | Test again | Probar de nuevo | Erneut testen
+ces {0} sources publiques | these {0} public sources | estas {0} fuentes públicas | diese {0} öffentlichen Quellen
+cette source publique | this public source | esta fuente pública | diese öffentliche Quelle
+Test des sources : {0} sur {1} | Testing sources: {0} of {1} | Prueba de fuentes: {0} de {1} | Quellentest: {0} von {1}
+Test interrompu : {0} | Test interrupted: {0} | Prueba interrumpida: {0} | Test abgebrochen: {0}
+sources testées | sources tested | fuentes probadas | Quellen getestet
+source testée | source tested | fuente probada | Quelle getestet
+Arrêter | Stop | Parar | Stoppen
+Les mettre en premier | Put them first | Ponerlas primero | Nach oben stellen
+{0} est un site Usenet : Séance télécharge avec qBittorrent, qui ne lit que les torrents. | {0} is a Usenet site: Séance downloads with qBittorrent, which only reads torrents. | {0} es un sitio Usenet: Séance descarga con qBittorrent, que solo lee torrents. | {0} ist eine Usenet-Seite: Séance lädt mit qBittorrent, das nur Torrents liest.
+Aucune source ne correspond. Essaie avec moins de filtres. | No source matches. Try fewer filters. | Ninguna fuente coincide. Prueba con menos filtros. | Keine Quelle passt. Versuche es mit weniger Filtern.
+Adresse e-mail | Email address | Correo electrónico | E-Mail-Adresse
+Clé API | API key | Clave API | API-Schlüssel
+Adresse du site | Site address | Dirección del sitio | Adresse der Seite
+Code à deux facteurs | Two-factor code | Código de dos factores | Zwei-Faktor-Code
+Seulement les téléchargements « freeleech » | Freeleech downloads only | Solo descargas «freeleech» | Nur „Freeleech“-Downloads
+Tri demandé au site | Sort order requested from the site | Orden pedido al sitio | Von der Seite verlangte Sortierung
+Ordre demandé au site | Direction requested from the site | Sentido pedido al sitio | Von der Seite verlangte Reihenfolge
+{0} est ajoutée. | {0} has been added. | {0} se ha añadido. | {0} wurde hinzugefügt.
+Rien à remplir : elle est prête à être ajoutée. | Nothing to fill in: it is ready to add. | Nada que rellenar: está lista para añadir. | Nichts auszufüllen: Sie kann hinzugefügt werden.
+Options␣ | Options␣ | Opciones␣ | Optionen␣
+Test en cours… | Testing… | Probando… | Wird getestet…
+Tester et ajouter | Test and add | Probar y añadir | Testen und hinzufügen
+Retour à la liste | Back to the list | Volver a la lista | Zurück zur Liste
+Mes sources | My sources | Mis fuentes | Meine Quellen
+Source | Source | Fuente | Quelle
+En panne, nouvel essai automatique plus tard | Down, will retry automatically later | Con fallos, se reintentará más tarde | Gestört, wird später automatisch erneut versucht
+Active | On | Activa | Aktiv
+Inactive | Off | Inactiva | Inaktiv
+{0} répond. | {0} is responding. | {0} responde. | {0} antwortet.
+Retirer {0} ? | Remove {0}? | ¿Quitar {0}? | {0} entfernen?
+Les films n’y seront plus cherchés. Tes films et téléchargements ne changent pas. | Films will no longer be searched for there. Your films and downloads do not change. | Ya no se buscarán películas ahí. Tus películas y descargas no cambian. | Dort wird nicht mehr nach Filmen gesucht. Deine Filme und Downloads bleiben unverändert.
+Source retirée. | Source removed. | Fuente quitada. | Quelle entfernt.
+Les sites où les films sont cherchés. N’ajoute que des sites dont tu as le droit de télécharger le contenu. | The sites where films are searched for. Only add sites whose content you are allowed to download. | Los sitios donde se buscan las películas. Añade solo sitios cuyo contenido tengas derecho a descargar. | Die Seiten, auf denen nach Filmen gesucht wird. Füge nur Seiten hinzu, deren Inhalte du herunterladen darfst.
+Aucune source pour l’instant. | No sources yet. | Ninguna fuente por ahora. | Noch keine Quellen.
+Retirer | Remove | Quitar | Entfernen
+
+# --- saisons et versions
+en VF | in French | en francés | auf Französisch
+en VO | in the original language | en versión original | in Originalsprache
+toutes langues | any language | cualquier idioma | alle Sprachen
+{0} ajoutée : {1} en route. | {0} added: {1} on the way. | {0} añadida: {1} en camino. | {0} hinzugefügt: {1} unterwegs.
+Ajouter {0} | Add {0} | Añadir {0} | {0} hinzufügen
+Coche les saisons à télécharger. Les nouveaux épisodes arriveront ensuite tout seuls. | Tick the seasons to download. New episodes will then arrive on their own. | Marca las temporadas que quieres descargar. Los nuevos episodios llegarán solos. | Wähle die Staffeln zum Herunterladen. Neue Folgen kommen dann von selbst.
+Chargement des saisons… | Loading seasons… | Cargando las temporadas… | Staffeln werden geladen…
+Sélection rapide | Quick selection | Selección rápida | Schnellauswahl
+Toutes | All | Todas | Alle
+La dernière | The latest | La última | Die neueste
+Aucune | None | Ninguna | Keine
+Aucune saison annoncée pour l’instant : les épisodes arriveront à leur sortie. | No season announced yet: episodes will arrive when they are released. | Ninguna temporada anunciada por ahora: los episodios llegarán cuando salgan. | Noch keine Staffel angekündigt: Folgen kommen, sobald sie erscheinen.
+Saison␣ | Season␣ | Temporada␣ | Staffel␣
+Saison | Season | Temporada | Staffel
+Saisons | Seasons | Temporadas | Staffeln
+saison | season | temporada | Staffel
+saisons | seasons | temporadas | Staffeln
+épisode | episode | episodio | Folge
+épisodes | episodes | episodios | Folgen
+film | film | película | Film
+films | films | películas | Filme
+le plus léger | smallest | la más ligera | kleinste
+meilleure qualité | best quality | mejor calidad | beste Qualität
+Ajout… | Adding… | Añadiendo… | Wird hinzugefügt…
+Ajouter la série | Add the series | Añadir la serie | Serie hinzufügen
+Autres | Other | Otras | Andere
+VF | French | Francés | Französisch
+VO | Original | VO | Original
+VF + VO | French + original | Francés + VO | Französisch + Original
+Conseillé | Recommended | Recomendada | Empfohlen
+Le plus léger | Smallest | La más ligera | Kleinste
+Le plus partagé | Most shared | La más compartida | Meistgeteilte
+Remplacer ta version ? | Replace your version? | ¿Reemplazar tu versión? | Deine Version ersetzen?
+Séance télécharge celle-ci, puis remplace {0}. L’ancien sera supprimé quand le nouveau sera prêt. | Séance downloads this one, then replaces {0}. The old one is deleted once the new one is ready. | Séance descarga esta y luego reemplaza {0}. Lo anterior se borrará cuando lo nuevo esté listo. | Séance lädt diese herunter und ersetzt dann {0}. Das Alte wird gelöscht, sobald das Neue bereit ist.
+les épisodes que tu as | the episodes you have | los episodios que tienes | deine vorhandenen Folgen
+ton fichier actuel | your current file | tu archivo actual | deine jetzige Datei
+Remplacer | Replace | Reemplazar | Ersetzen
+Version choisie. | Version chosen. | Versión elegida. | Version gewählt.
+{0} {1} avec cette version. | {0} {1} with this version. | {0} {1} con esta versión. | {0} mit dieser Version {1}.
+ajoutée | added | añadida | hinzugefügt
+ajouté | added | añadida | hinzugefügt
+Qualité inconnue | Unknown quality | Calidad desconocida | Unbekannte Qualität
+Celle que tu as | The one you have | La que tienes | Deine jetzige
+Le nom de la version annonce des sous-titres écrits dans l’image : ils ne s’enlèvent pas. | The version’s name says subtitles are burned into the picture: they cannot be removed. | El nombre de la versión anuncia subtítulos incrustados en la imagen: no se pueden quitar. | Laut Namen sind Untertitel fest im Bild: Sie lassen sich nicht entfernen.
+Sous-titres incrustés | Burned-in subtitles | Subtítulos incrustados | Eingebrannte Untertitel
+La plus légère | Smallest | La más ligera | Kleinste
+Conseillée | Recommended | Recomendada | Empfohlen
+Trouvée par une source mais absente de la recherche de {0} : il la jugera à l’envoi. | Found by a source but missing from {0}’s search: it will be checked when sent. | Encontrada por una fuente pero ausente de la búsqueda de {0}: la juzgará al enviarla. | Von einer Quelle gefunden, aber nicht in der Suche von {0}: Sie wird beim Senden geprüft.
+Non vérifiée | Not checked | Sin verificar | Nicht geprüft
+Envoi… | Sending… | Enviando… | Wird gesendet…
+Choisir | Choose | Elegir | Wählen
+␣· {0} vérifie chaque version selon tes réglages… | ␣· {0} is checking each version against your settings… | ␣· {0} comprueba cada versión según tus ajustes… | ␣· {0} prüft jede Version nach deinen Einstellungen…
+␣· vérifiées selon tes réglages | ␣· checked against your settings | ␣· verificadas según tus ajustes | ␣· nach deinen Einstellungen geprüft
+␣· {0} vérifiera celle que tu choisis | ␣· {0} will check the one you choose | ␣· {0} comprobará la que elijas | ␣· {0} prüft die, die du wählst
+{0} prépare le téléchargement de cette version. Ça peut prendre une demi-minute. | {0} is preparing the download of this version. It can take half a minute. | {0} prepara la descarga de esta versión. Puede tardar medio minuto. | {0} bereitet den Download dieser Version vor. Das kann eine halbe Minute dauern.
+{0} sur {1} ont répondu | {0} of {1} have answered | {0} de {1} han respondido | {0} von {1} haben geantwortet
+source | source | fuente | Quelle
+sources | sources | fuentes | Quellen
+version | version | versión | Version
+versions | versions | versiones | Versionen
+Trier | Sort | Ordenar | Sortieren
+Résolution | Resolution | Resolución | Auflösung
+Aucune version trouvée pour l’instant sur tes sources. | No version found on your sources yet. | Ninguna versión encontrada por ahora en tus fuentes. | Bisher keine Version auf deinen Quellen gefunden.
+Aucune version avec ces filtres. | No version with these filters. | Ninguna versión con estos filtros. | Keine Version mit diesen Filtern.
+Voir les␣ | Show all␣ | Ver las␣ | Alle␣
+␣versions | ␣versions | ␣versiones | ␣Versionen anzeigen
+Refusées par tes réglages␣ | Rejected by your settings␣ | Rechazadas por tus ajustes␣ | Von deinen Einstellungen abgelehnt␣
+Fermer ne change rien. | Closing changes nothing. | Cerrar no cambia nada. | Schließen ändert nichts.
+Rien n’est ajouté ni téléchargé tant que tu ne choisis pas une version. | Nothing is added or downloaded until you choose a version. | No se añade ni se descarga nada hasta que elijas una versión. | Nichts wird hinzugefügt oder geladen, bis du eine Version wählst.
+Versions de {0} | Versions of {0} | Versiones de {0} | Versionen von {0}
+Versions de {0}{1} | Versions of {0}{1} | Versiones de {0}{1} | Versionen von {0}{1}
+Filmé en salle | Filmed in a cinema | Grabada en el cine | Im Kino abgefilmt
+Saisons {0} à {1} | Seasons {0} to {1} | Temporadas {0} a {1} | Staffeln {0} bis {1}
+Saison {0} | Season {0} | Temporada {0} | Staffel {0}
+Épisodes {0} à {1} | Episodes {0} to {1} | Episodios {0} a {1} | Folgen {0} bis {1}
+Épisode {0} | Episode {0} | Episodio {0} | Folge {0}
+Saison {0} complète | Full season {0} | Temporada {0} completa | Staffel {0} komplett
+Qualité exclue par ton profil | Quality excluded by your profile | Calidad excluida por tu perfil | Qualität von deinem Profil ausgeschlossen
+Pas mieux que ton fichier actuel | No better than your current file | No mejora tu archivo actual | Nicht besser als deine jetzige Datei
+Ton profil veut la langue originale ({0}), celle-ci est en {1} | Your profile wants the original language ({0}), this one is in {1} | Tu perfil quiere el idioma original ({0}), esta está en {1} | Dein Profil will die Originalsprache ({0}), diese ist auf {1}
+Trop volumineuse pour ton profil | Too large for your profile | Demasiado grande para tu perfil | Zu groß für dein Profil
+Trop petite pour être fiable | Too small to be reliable | Demasiado pequeña para ser fiable | Zu klein, um verlässlich zu sein
+Pas assez partagée | Not shared enough | Poco compartida | Zu wenig geteilt
+Ne correspond pas à ce film | Does not match this film | No corresponde a esta película | Passt nicht zu diesem Film
+Déjà écartée après un échec | Already ruled out after a failure | Ya descartada tras un fallo | Nach einem Fehler bereits aussortiert
+Refusée par les réglages de qualité. | Rejected by the quality settings. | Rechazada por los ajustes de calidad. | Von den Qualitätseinstellungen abgelehnt.
+
+# --- fiches
+Recherche en cours | Searching | Buscando | Suche läuft
+Aucun | None | Ninguno | Keine
+Aucun assez bien synchronisé | None synchronised well enough | Ninguno bien sincronizado | Keine ausreichend synchron
+Échec de l’ajout | Could not be added | No se han podido añadir | Hinzufügen fehlgeschlagen
+Ajoutés, Radarr relit le fichier | Added, Radarr is rereading the file | Añadidos, Radarr relee el archivo | Hinzugefügt, Radarr liest die Datei neu ein
+État | Status | Estado | Status
+Fichier | File | Archivo | Datei
+, calés à {0} sur la voix | , {0} aligned with the voices | , ajustados a la voz al {0} | , zu {0} an die Stimmen angepasst
+␣· manquant : {0} | ␣· missing: {0} | ␣· falta: {0} | ␣· fehlt: {0}
+Appliquer tes langues ? | Apply your languages? | ¿Aplicar tus idiomas? | Deine Sprachen anwenden?
+Les pistes des langues que tu n’as pas choisies seront retirées de ce fichier. | Tracks in languages you have not chosen will be removed from this file. | Se quitarán de este archivo las pistas de los idiomas que no has elegido. | Spuren in nicht gewählten Sprachen werden aus dieser Datei entfernt.
+Appliquer | Apply | Aplicar | Anwenden
+Recherche de sous-titres lancée. | Subtitle search started. | Búsqueda de subtítulos iniciada. | Untertitelsuche gestartet.
+Tes langues sont appliquées en arrière-plan. | Your languages are being applied in the background. | Tus idiomas se están aplicando en segundo plano. | Deine Sprachen werden im Hintergrund angewendet.
+Le film et son fichier ({0}) seront supprimés définitivement de ton PC. | The film and its file ({0}) will be permanently deleted from your PC. | La película y su archivo ({0}) se borrarán definitivamente de tu PC. | Der Film und seine Datei ({0}) werden endgültig von deinem PC gelöscht.
+Le film sera retiré de ta liste. | The film will be removed from your list. | La película se quitará de tu lista. | Der Film wird aus deiner Liste entfernt.
+Supprimer {0} ? | Delete {0}? | ¿Borrar {0}? | {0} löschen?
+Supprimer | Delete | Borrar | Löschen
+Film supprimé. | Film deleted. | Película borrada. | Film gelöscht.
+VO {0} | Original: {0} | VO en {0} | Original: {0}
+Changer de version | Change version | Cambiar de versión | Version wechseln
+Chercher des sous-titres | Find subtitles | Buscar subtítulos | Untertitel suchen
+Appliquer mes langues | Apply my languages | Aplicar mis idiomas | Meine Sprachen anwenden
+Supprimer ce film | Delete this film | Borrar esta película | Diesen Film löschen
+Où en est ce film | Where this film is at | Cómo va esta película | Stand dieses Films
+Pour choisir le dossier : clic droit sur « Télécharger ici », puis « Enregistrer le lien sous… ». | To choose the folder: right-click “Download here”, then “Save link as…”. | Para elegir la carpeta: clic derecho en «Descargar aquí» y luego «Guardar enlace como…». | Ordner wählen: Rechtsklick auf „Hier herunterladen“, dann „Link speichern unter…“.
+Versions sur tes sources | Versions on your sources | Versiones en tus fuentes | Versionen auf deinen Quellen
+Ajoutée | Added | Añadida | Hinzugefügt
+Ajouté | Added | Añadida | Hinzugefügt
+Pas encore sorti | Not released yet | Aún sin estrenar | Noch nicht erschienen
+Ajouter {0}en {1} | Add {0}in {1} | Añadir {0}en {1} | {0}in {1} hinzufügen
+la saison {0}␣ | season {0}␣ | la temporada {0}␣ | Staffel {0}␣
+Ajouter | Add | Añadir | Hinzufügen
+Là | Here | Lista | Da
+En route | On its way | En camino | Unterwegs
+Manquant | Missing | Falta | Fehlt
+Pas demandé | Not requested | No pedido | Nicht angefragt
+En cours | Ongoing | En emisión | Laufend
+Terminée | Ended | Terminada | Beendet
+Annoncée | Announced | Anunciada | Angekündigt
+{0} sur {1} épisodes | {0} of {1} episodes | {0} de {1} episodios | {0} von {1} Folgen
+À venir | Upcoming | Próximamente | Demnächst
+Chercher | Search | Buscar | Suchen
+Versions | Versions | Versiones | Versionen
+Suivie | Followed | Seguida | Verfolgt
+Aucun épisode annoncé. | No episode announced. | Ningún episodio anunciado. | Keine Folge angekündigt.
+Télécharger l’épisode {0} sur cet appareil | Download episode {0} to this device | Descargar el episodio {0} en este dispositivo | Folge {0} auf dieses Gerät laden
+Télécharger | Download | Descargar | Herunterladen
+Le {0} | On {0} | El {0} | Am {0}
+La série et ses {0} ({1}) seront supprimés définitivement de ton PC. | The series and its {0} ({1}) will be permanently deleted from your PC. | La serie y sus {0} ({1}) se borrarán definitivamente de tu PC. | Die Serie und ihre {0} ({1}) werden endgültig von deinem PC gelöscht.
+La série sera retirée de ta liste. | The series will be removed from your list. | La serie se quitará de tu lista. | Die Serie wird aus deiner Liste entfernt.
+Série supprimée. | Series deleted. | Serie borrada. | Serie gelöscht.
+Épisodes | Episodes | Episodios | Folgen
+{0} sur {1} demandés{2} | {0} of {1} requested{2} | {0} de {1} pedidos{2} | {0} von {1} angefragt{2}
+Prochain épisode | Next episode | Próximo episodio | Nächste Folge
+Supprimer cette série | Delete this series | Borrar esta serie | Diese Serie löschen
+Où en est cette série | Where this series is at | Cómo va esta serie | Stand dieser Serie
+Saison {0} suivie : Sonarr la cherche. | Season {0} followed: Sonarr is looking for it. | Temporada {0} seguida: Sonarr la está buscando. | Staffel {0} verfolgt: Sonarr sucht sie.
+Saison {0} arrêtée. | Season {0} stopped. | Temporada {0} parada. | Staffel {0} angehalten.
+Recherche de la saison {0} lancée. | Search for season {0} started. | Búsqueda de la temporada {0} iniciada. | Suche nach Staffel {0} gestartet.
+Distribution | Cast | Reparto | Besetzung
+Tout voir | See all | Ver todo | Alle ansehen
+Un film de␣ | A film by␣ | Una película de␣ | Ein Film von␣
+Pas de résumé. | No summary. | Sin sinopsis. | Keine Beschreibung.
+Bande-annonce | Trailer | Tráiler | Trailer
+{0} : films précédents | {0}: previous films | {0}: películas anteriores | {0}: vorherige Filme
+{0} : films suivants | {0}: next films | {0}: películas siguientes | {0}: weitere Filme
+
+# --- recherche et bibliothèque
+{0}. Ouvrir la fiche | {0}. Open details | {0}. Abrir la ficha | {0}. Details öffnen
+Dans tes séries | In your series | En tus series | In deinen Serien
+Dans tes films | In your films | En tus películas | In deinen Filmen
+Voir la fiche | View details | Ver la ficha | Details ansehen
+Pas encore diffusée | Not aired yet | Aún sin emitir | Noch nicht ausgestrahlt
+Voir la fiche de {0} | View details for {0} | Ver la ficha de {0} | Details zu {0} ansehen
+Fiche | Details | Ficha | Details
+Rien trouvé. Essaie le titre original, ou ajoute l’année. | Nothing found. Try the original title, or add the year. | No se ha encontrado nada. Prueba con el título original o añade el año. | Nichts gefunden. Versuche den Originaltitel oder ergänze das Jahr.
+Films␣ | Films␣ | Películas␣ | Filme␣
+Séries␣ | Series␣ | Series␣ | Serien␣
+Séries indisponibles pour l’instant :␣ | Series unavailable right now:␣ | Series no disponibles por ahora:␣ | Serien derzeit nicht verfügbar:␣
+Tous | All | Todos | Alle
+Prêts | Ready | Listas | Bereit
+À régler | Needs attention | Por resolver | Zu klären
+Ajout récent | Recently added | Añadidas recientemente | Zuletzt hinzugefügt
+Titre | Title | Título | Titel
+Année | Year | Año | Jahr
+Chercher un film ou une série à ajouter | Search for a film or series to add | Buscar una película o serie para añadir | Film oder Serie zum Hinzufügen suchen
+Chercher un film ou une série | Search for a film or series | Buscar una película o serie | Film oder Serie suchen
+Effacer la recherche | Clear search | Borrar la búsqueda | Suche löschen
+Toute la bibliothèque␣ | The whole library␣ | Toda la biblioteca␣ | Die ganze Bibliothek␣
+Films ou séries | Films or series | Películas o series | Filme oder Serien
+Filtrer par état | Filter by status | Filtrar por estado | Nach Status filtern
+Filtrer mes séries | Filter my series | Filtrar mis series | Meine Serien filtern
+Filtrer mes films | Filter my films | Filtrar mis películas | Meine Filme filtern
+Aucune série ne correspond. | No series matches. | Ninguna serie coincide. | Keine Serie passt.
+Aucun film ne correspond. | No film matches. | Ninguna película coincide. | Kein Film passt.
+On regarde quoi ce soir ? | What are we watching tonight? | ¿Qué vemos esta noche? | Was schauen wir heute Abend?
+Un film ou une série : tape un titre. Séance trouve une version, la télécharge et ajoute les sous-titres dans tes langues. | A film or a series: type a title. Séance finds a version, downloads it and adds subtitles in your languages. | Una película o una serie: escribe un título. Séance encuentra una versión, la descarga y añade los subtítulos en tus idiomas. | Ein Film oder eine Serie: Gib einen Titel ein. Séance findet eine Version, lädt sie und fügt Untertitel in deinen Sprachen hinzu.
+Encore une lettre. | One more letter. | Una letra más. | Noch ein Buchstabe.
+Résultats | Results | Resultados | Ergebnisse
+La liste reviendra dès que Radarr répondra. | The list will come back as soon as Radarr responds. | La lista volverá en cuanto Radarr responda. | Die Liste kommt zurück, sobald Radarr antwortet.
+Ta bibliothèque est vide. Cherche un film ou une série juste au-dessus pour l’ajouter. | Your library is empty. Search for a film or series just above to add it. | Tu biblioteca está vacía. Busca una película o serie aquí arriba para añadirla. | Deine Bibliothek ist leer. Suche oben nach einem Film oder einer Serie.
+Prêts à regarder | Ready to watch | Listas para ver | Bereit zum Ansehen
+Films ajoutés récemment | Recently added films | Películas añadidas recientemente | Zuletzt hinzugefügte Filme
+Tes séries | Your series | Tus series | Deine Serien
+
+# --- découvrir
+Saison {0} en {1} | Season {0} in {1} | Temporada {0} en {1} | Staffel {0} in {1}
+1080p dès {0} | 1080p from {0} | 1080p desde {0} | 1080p ab {0}
+Jusqu’en {0} | Up to {0} | Hasta {0} | Bis {0}
+Pas sur tes sources | Not on your sources | No está en tus fuentes | Nicht auf deinen Quellen
+Vérification impossible | Could not be checked | No se ha podido comprobar | Prüfung nicht möglich
+Au cinéma | In cinemas | En cines | Im Kino
+Exploration de tes sources : {0} sur {1} | Exploring your sources: {0} of {1} | Explorando tus fuentes: {0} de {1} | Quellen werden erkundet: {0} von {1}
+Reconnaissance des titres : encore {0} | Recognising titles: {0} left | Reconociendo títulos: quedan {0} | Titel werden erkannt: noch {0}
+Exploration de tes sources… | Exploring your sources… | Explorando tus fuentes… | Quellen werden erkundet…
+Tout | All | Todo | Alles
+␣en VF | ␣in French | ␣en francés | ␣auf Französisch
+Les films et les séries dont on parle, et tout ce que tes sources ont | The films and series people are talking about, and everything your sources have | Las películas y series de las que se habla, y todo lo que tienen tus fuentes | Filme und Serien, über die man spricht, und alles, was deine Quellen haben
+Vérification sur tes sources : {0} sur {1} | Checking your sources: {0} of {1} | Comprobando tus fuentes: {0} de {1} | Quellen werden geprüft: {0} von {1}
+Genre | Genre | Género | Genre
+Tous les genres | All genres | Todos los géneros | Alle Genres
+Rien ici pour l’instant. | Nothing here yet. | Nada por aquí de momento. | Hier ist noch nichts.
+Voir plus ( | Show more ( | Ver más ( | Mehr anzeigen (
+␣restants) | ␣left) | ␣restantes) | ␣weitere)
+Tout voir : {0} | See all: {0} | Ver todo: {0} | Alle ansehen: {0}
+Aucun de ces titres n’est sur tes sources | None of these titles are on your sources | Ninguno de estos títulos está en tus fuentes | Keiner dieser Titel ist auf deinen Quellen
+␣pour l’instant. | ␣right now. | ␣por ahora. | ␣verfügbar.
+TV | TV | TV | TV
+Les plus connus | Best known | Los más conocidos | Die bekanntesten
+Les mieux notés | Top rated | Los mejor valorados | Die bestbewerteten
+Les plus récents | Most recent | Los más recientes | Die neuesten
+Films tendance de la semaine | Trending films this week | Películas del momento | Filme im Trend diese Woche
+Séries du moment | Series of the moment | Series del momento | Serien der Stunde
+Films populaires en ce moment | Popular films right now | Películas populares ahora mismo | Derzeit beliebte Filme
+Nouvelles séries | New series | Series nuevas | Neue Serien
+D’après ta bibliothèque | Based on your library | Según tu biblioteca | Passend zu deiner Bibliothek
+Sortis récemment | Recently released | Estrenos recientes | Kürzlich erschienen
+Les séries les plus suivies | Most followed series | Las series más seguidas | Meistgesehene Serien
+Les films les mieux notés | Top-rated films | Las películas mejor valoradas | Bestbewertete Filme
+Les séries les mieux notées | Top-rated series | Las series mejor valoradas | Bestbewertete Serien
+Les classiques | Classics | Los clásicos | Klassiker
+Tout ce que tes sources ont | Everything your sources have | Todo lo que tienen tus fuentes | Alles, was deine Quellen haben
+
+# --- langues et genres
+Français | French | Francés | Französisch
+Anglais | English | Inglés | Englisch
+Espagnol | Spanish | Español | Spanisch
+Allemand | German | Alemán | Deutsch
+Italien | Italian | Italiano | Italienisch
+Portugais | Portuguese | Portugués | Portugiesisch
+Néerlandais | Dutch | Neerlandés | Niederländisch
+Arabe | Arabic | Árabe | Arabisch
+Japonais | Japanese | Japonés | Japanisch
+Coréen | Korean | Coreano | Koreanisch
+anglais | English | inglés | Englisch
+français | French | francés | Französisch
+allemand | German | alemán | Deutsch
+italien | Italian | italiano | Italienisch
+espagnol | Spanish | español | Spanisch
+japonais | Japanese | japonés | Japanisch
+coréen | Korean | coreano | Koreanisch
+chinois | Chinese | chino | Chinesisch
+russe | Russian | ruso | Russisch
+portugais | Portuguese | portugués | Portugiesisch
+suédois | Swedish | sueco | Schwedisch
+danois | Danish | danés | Dänisch
+norvégien | Norwegian | noruego | Norwegisch
+néerlandais | Dutch | neerlandés | Niederländisch
+polonais | Polish | polaco | Polnisch
+hindi | Hindi | hindi | Hindi
+persan | Persian | persa | Persisch
+turc | Turkish | turco | Türkisch
+arabe | Arabic | árabe | Arabisch
+grec | Greek | griego | Griechisch
+tchèque | Czech | checo | Tschechisch
+hongrois | Hungarian | húngaro | Ungarisch
+finnois | Finnish | finés | Finnisch
+roumain | Romanian | rumano | Rumänisch
+hébreu | Hebrew | hebreo | Hebräisch
+thaï | Thai | tailandés | Thailändisch
+cantonais | Cantonese | cantonés | Kantonesisch
+mandarin | Mandarin | mandarín | Mandarin
+Film français | French film | Película francesa | Französischer Film
+action | action | acción | Action
+aventure | adventure | aventuras | Abenteuer
+animation | animation | animación | Animation
+comédie | comedy | comedia | Komödie
+policier | crime | policíaco | Krimi
+documentaire | documentary | documental | Dokumentation
+drame | drama | drama | Drama
+famille | family | familiar | Familie
+fantastique | fantasy | fantasía | Fantasy
+histoire | history | historia | Historie
+horreur | horror | terror | Horror
+musique | music | música | Musik
+mystère | mystery | misterio | Mystery
+romance | romance | romance | Romanze
+science-fiction | science fiction | ciencia ficción | Science-Fiction
+thriller | thriller | thriller | Thriller
+guerre | war | bélico | Krieg
+western | western | wéstern | Western
+téléfilm | TV film | telefilme | Fernsehfilm
+anime | anime | anime | Anime
+surnaturel | supernatural | sobrenatural | Übernatürliches
+judiciaire | legal | judicial | Justiz
+médical | medical | médico | Medizin
+espionnage | espionage | espionaje | Spionage
+suspense | suspense | suspense | Spannung
+mini-série | miniseries | miniserie | Miniserie
+jeunesse | children | infantil | Kinder
+téléréalité | reality TV | telerrealidad | Reality-TV
+cuisine | food | cocina | Kochen
+sport | sport | deportes | Sport
+policier et thriller | crime and thriller | policíaco y thriller | Krimi und Thriller
+science-fiction et fantastique | science fiction and fantasy | ciencia ficción y fantasía | Science-Fiction und Fantasy
+
+# --- entrée, compte, sécurité
+Cet appareil a déjà une clé d’accès pour Séance. | This device already has a passkey for Séance. | Este dispositivo ya tiene una clave de acceso para Séance. | Dieses Gerät hat bereits einen Passkey für Séance.
+Clé d’accès non utilisée : demande annulée, ou aucune clé sur cet appareil. | Passkey not used: request cancelled, or no passkey on this device. | Clave de acceso no usada: petición cancelada o ninguna clave en este dispositivo. | Passkey nicht verwendet: Anfrage abgebrochen oder kein Passkey auf diesem Gerät.
+Cet appareil n’a pas pu utiliser de clé d’accès. | This device could not use a passkey. | Este dispositivo no ha podido usar una clave de acceso. | Dieses Gerät konnte keinen Passkey verwenden.
+Confirme que c’est toi | Confirm it’s you | Confirma que eres tú | Bestätige, dass du es bist
+Ce réglage touche à la sécurité de ton compte. Séance ne te le redemandera pas pendant dix minutes. | This setting affects your account’s security. Séance won’t ask again for ten minutes. | Este ajuste afecta a la seguridad de tu cuenta. Séance no volverá a pedírtelo durante diez minutos. | Diese Einstellung betrifft die Sicherheit deines Kontos. Séance fragt zehn Minuten lang nicht erneut.
+Utiliser ma clé d’accès | Use my passkey | Usar mi clave de acceso | Meinen Passkey verwenden
+Mot de passe | Password | Contraseña | Passwort
+Confirmer | Confirm | Confirmar | Bestätigen
+Code affiché sur le PC | Code shown on the PC | Código que aparece en el PC | Auf dem PC angezeigter Code
+Sur le PC, dans Séance : Paramètres, partie Réseau et appareils. | On the PC, in Séance: Settings, Network and devices. | En el PC, en Séance: Ajustes, Red y dispositivos. | Auf dem PC in Séance: Einstellungen, Netzwerk und Geräte.
+Se connecter | Sign in | Entrar | Anmelden
+qBittorrent est connecté. | qBittorrent is connected. | qBittorrent está conectado. | qBittorrent ist verbunden.
+Connecter qBittorrent | Connect qBittorrent | Conectar qBittorrent | qBittorrent verbinden
+Donne accès à la vitesse, à la pause et au ménage.␣ | Gives access to speed, pausing and clean-up.␣ | Da acceso a la velocidad, la pausa y la limpieza.␣ | Ermöglicht Geschwindigkeit, Pausieren und Aufräumen.␣
+Le mot de passe reste sur ton serveur, dans les données de Séance. | The password stays on your server, in Séance’s data. | La contraseña se queda en tu servidor, en los datos de Séance. | Das Passwort bleibt auf deinem Server, in den Daten von Séance.
+Le mot de passe est chiffré par Windows et reste sur ce PC. | The password is encrypted by Windows and stays on this PC. | Windows cifra la contraseña y se queda en este PC. | Das Passwort wird von Windows verschlüsselt und bleibt auf diesem PC.
+Identifiant | Username | Usuario | Benutzername
+Connexion… | Connecting… | Conectando… | Wird verbunden…
+Connecter | Connect | Conectar | Verbinden
+Rester connecté sur cet appareil | Stay signed in on this device | Mantener la sesión en este dispositivo | Auf diesem Gerät angemeldet bleiben
+30 jours au plus. À éviter sur un appareil partagé. | 30 days at most. Avoid on a shared device. | 30 días como máximo. Evítalo en un dispositivo compartido. | Höchstens 30 Tage. Nicht auf gemeinsam genutzten Geräten.
+Sinon, déconnexion à la fermeture du navigateur. | Otherwise you are signed out when the browser closes. | Si no, la sesión se cierra al cerrar el navegador. | Sonst wirst du beim Schließen des Browsers abgemeldet.
+Connexion | Sign in | Iniciar sesión | Anmeldung
+ou avec le mot de passe | or with your password | o con la contraseña | oder mit dem Passwort
+Choisis un mot de passe d’au moins 12 caractères. | Choose a password of at least 12 characters. | Elige una contraseña de al menos 12 caracteres. | Wähle ein Passwort mit mindestens 12 Zeichen.
+Les deux mots de passe sont différents. | The two passwords are different. | Las dos contraseñas son distintas. | Die beiden Passwörter sind verschieden.
+Crée ton compte | Create your account | Crea tu cuenta | Erstelle dein Konto
+Il protège Séance partout où tu l’ouvres. | It protects Séance wherever you open it. | Protege Séance dondequiera que la abras. | Es schützt Séance überall, wo du es öffnest.
+Code d’installation | Setup code | Código de instalación | Installationscode
+Sur le serveur : docker compose exec seance node serveur/compte/secours.js | On the server: docker compose exec seance node serveur/compte/secours.js | En el servidor: docker compose exec seance node serveur/compte/secours.js | Auf dem Server: docker compose exec seance node serveur/compte/secours.js
+12 caractères au moins. Une phrase, ou celui que propose ton gestionnaire. | At least 12 characters. A sentence, or the one your password manager suggests. | Al menos 12 caracteres. Una frase, o la que proponga tu gestor. | Mindestens 12 Zeichen. Ein Satz oder der Vorschlag deines Passwortmanagers.
+Encore une fois | Once more | Otra vez | Noch einmal
+Création… | Creating… | Creando… | Wird erstellt…
+Créer mon compte | Create my account | Crear mi cuenta | Mein Konto erstellen
+Masquer | Hide | Ocultar | Verbergen
+Voir | Show | Ver | Anzeigen
+Code à 6 chiffres | 6-digit code | Código de 6 cifras | 6-stelliger Code
+Code de secours | Backup code | Código de respaldo | Ersatzcode
+Utiliser l’application de codes | Use the code app | Usar la aplicación de códigos | Code-App verwenden
+Je n’ai pas mon téléphone | I don’t have my phone | No tengo mi teléfono | Ich habe mein Handy nicht
+QR code à scanner avec l’application de codes | QR code to scan with the code app | Código QR para escanear con la aplicación de códigos | QR-Code zum Scannen mit der Code-App
+Pas de caméra ?␣ | No camera?␣ | ¿Sin cámara?␣ | Keine Kamera?␣
+Ouvre l’application sur cet appareil | Open the app on this device | Abre la aplicación en este dispositivo | Öffne die App auf diesem Gerät
+, ou recopie ce secret : | , or type in this secret: | , o copia este secreto: | oder gib dieses Geheimnis ein:
+Codes copiés. | Codes copied. | Códigos copiados. | Codes kopiert.
+Copie impossible : recopie-les à la main. | Could not copy: write them down by hand. | No se han podido copiar: anótalos a mano. | Kopieren nicht möglich: Schreib sie von Hand ab.
+Codes de secours de Séance (chacun sert une fois)\r\n\r\n{0}\r\n | Séance backup codes (each works once)\r\n\r\n{0}\r\n | Códigos de respaldo de Séance (cada uno sirve una vez)\r\n\r\n{0}\r\n | Ersatzcodes für Séance (jeder gilt einmal)\r\n\r\n{0}\r\n
+Si tu perds ton téléphone, chacun remplace une fois le code à 6 chiffres. Garde-les hors de cet appareil : ils ne seront plus affichés. | If you lose your phone, each one replaces the 6-digit code once. Keep them off this device: they won’t be shown again. | Si pierdes el teléfono, cada uno sustituye una vez al código de 6 cifras. Guárdalos fuera de este dispositivo: no volverán a mostrarse. | Wenn du dein Handy verlierst, ersetzt jeder einmal den 6-stelligen Code. Bewahre sie außerhalb dieses Geräts auf: Sie werden nicht mehr angezeigt.
+Copier | Copy | Copiar | Kopieren
+Enregistrer dans un fichier | Save to a file | Guardar en un archivo | In Datei speichern
+Compte créé | Account created | Cuenta creada | Konto erstellt
+Essai refusé | Attempt rejected | Intento rechazado | Versuch abgelehnt
+Trop d’essais, bloqué un quart d’heure | Too many attempts, blocked for 15 minutes | Demasiados intentos, bloqueado 15 minutos | Zu viele Versuche, 15 Minuten gesperrt
+Déconnexion | Signed out | Sesión cerrada | Abgemeldet
+Mot de passe changé | Password changed | Contraseña cambiada | Passwort geändert
+Application de codes changée | Code app changed | Aplicación de códigos cambiada | Code-App gewechselt
+Code du téléphone activé | Phone code turned on | Código del teléfono activado | Handycode aktiviert
+Code du téléphone désactivé | Phone code turned off | Código del teléfono desactivado | Handycode deaktiviert
+Codes de secours renouvelés | Backup codes renewed | Códigos de respaldo renovados | Ersatzcodes erneuert
+Clé d’accès ajoutée | Passkey added | Clave de acceso añadida | Passkey hinzugefügt
+Clé d’accès retirée | Passkey removed | Clave de acceso quitada | Passkey entfernt
+Compte précédent effacé | Previous account erased | Cuenta anterior borrada | Vorheriges Konto gelöscht
+Un instant… | One moment… | Un momento… | Einen Moment…
+Les deux nouveaux mots de passe sont différents. | The two new passwords are different. | Las dos contraseñas nuevas son distintas. | Die beiden neuen Passwörter sind verschieden.
+Changer le mot de passe | Change password | Cambiar la contraseña | Passwort ändern
+Changer | Change | Cambiar | Ändern
+Mot de passe changé. | Password changed. | Contraseña cambiada. | Passwort geändert.
+Tes autres appareils seront déconnectés. | Your other devices will be signed out. | Se cerrará la sesión en tus otros dispositivos. | Deine anderen Geräte werden abgemeldet.
+Mot de passe actuel | Current password | Contraseña actual | Aktuelles Passwort
+Nouveau mot de passe | New password | Contraseña nueva | Neues Passwort
+12 caractères au moins. | At least 12 characters. | Al menos 12 caracteres. | Mindestens 12 Zeichen.
+Activer le code du téléphone | Turn on the phone code | Activar el código del teléfono | Handycode aktivieren
+Changer d’application de codes | Change code app | Cambiar de aplicación de códigos | Code-App wechseln
+Activer | Turn on | Activar | Aktivieren
+Code du téléphone activé. | Phone code turned on. | Código del teléfono activado. | Handycode aktiviert.
+Application de codes changée. | Code app changed. | Aplicación de códigos cambiada. | Code-App gewechselt.
+Scanne ce QR code avec une application de codes (Google Authenticator, 2FAS, Aegis…). Elle donnera un code à chaque connexion. Tes autres appareils seront déconnectés. | Scan this QR code with a code app (Google Authenticator, 2FAS, Aegis…). It will give a code for each sign-in. Your other devices will be signed out. | Escanea este código QR con una aplicación de códigos (Google Authenticator, 2FAS, Aegis…). Dará un código en cada inicio de sesión. Se cerrará la sesión en tus otros dispositivos. | Scanne diesen QR-Code mit einer Code-App (Google Authenticator, 2FAS, Aegis…). Sie liefert bei jeder Anmeldung einen Code. Deine anderen Geräte werden abgemeldet.
+Scanne ce QR code avec la nouvelle application. L’ancienne ne marchera plus, et tes autres appareils seront déconnectés. | Scan this QR code with the new app. The old one will stop working, and your other devices will be signed out. | Escanea este código QR con la nueva aplicación. La anterior dejará de funcionar y se cerrará la sesión en tus otros dispositivos. | Scanne diesen QR-Code mit der neuen App. Die alte funktioniert dann nicht mehr, und deine anderen Geräte werden abgemeldet.
+Le code qu’elle affiche | The code it shows | El código que muestra | Der angezeigte Code
+Créer de nouveaux codes ? | Create new codes? | ¿Crear códigos nuevos? | Neue Codes erstellen?
+Les codes de secours que tu as gardés ne marcheront plus. | The backup codes you kept will stop working. | Los códigos de respaldo que guardaste dejarán de funcionar. | Deine bisherigen Ersatzcodes funktionieren dann nicht mehr.
+Créer | Create | Crear | Erstellen
+Désactiver le code du téléphone ? | Turn off the phone code? | ¿Desactivar el código del teléfono? | Handycode deaktivieren?
+Le mot de passe suffira pour entrer. Tes codes de secours ne serviront plus. | The password will be enough to get in. Your backup codes will no longer be needed. | La contraseña bastará para entrar. Tus códigos de respaldo ya no servirán. | Das Passwort genügt dann zum Anmelden. Deine Ersatzcodes werden nicht mehr gebraucht.
+Désactiver | Turn off | Desactivar | Deaktivieren
+Code du téléphone désactivé. | Phone code turned off. | Código del teléfono desactivado. | Handycode deaktiviert.
+Clé d’accès ajoutée. | Passkey added. | Clave de acceso añadida. | Passkey hinzugefügt.
+Retirer cette clé d’accès ? | Remove this passkey? | ¿Quitar esta clave de acceso? | Diesen Passkey entfernen?
+« {0} » n’ouvrira plus Séance. Efface-la aussi dans les mots de passe de l’appareil. | “{0}” will no longer open Séance. Also delete it from the device’s passwords. | «{0}» ya no abrirá Séance. Bórrala también de las contraseñas del dispositivo. | „{0}“ öffnet Séance dann nicht mehr. Lösche ihn auch in den Passwörtern des Geräts.
+Clé d’accès retirée. | Passkey removed. | Clave de acceso quitada. | Passkey entfernt.
+Compte | Account | Cuenta | Konto
+Se déconnecter | Sign out | Cerrar sesión | Abmelden
+Créé le␣ | Created on␣ | Creada el␣ | Erstellt am␣
+. Pour entrer : le mot de passe | . To get in: your password | . Para entrar: la contraseña | . Zum Anmelden: das Passwort
+␣et un code du téléphone | ␣and a phone code | ␣y un código del teléfono | ␣und ein Handycode
+, ou une clé d’accès | , or a passkey | , o una clave de acceso | oder ein Passkey
+Séance n’en garde qu’une empreinte. | Séance only keeps a fingerprint of it. | Séance solo guarda una huella. | Séance speichert davon nur einen Fingerabdruck.
+Code du téléphone | Phone code | Código del teléfono | Handycode
+Un code à 6 chiffres, demandé avec le mot de passe. | A 6-digit code, asked for along with the password. | Un código de 6 cifras que se pide con la contraseña. | Ein 6-stelliger Code, der mit dem Passwort abgefragt wird.
+Facultatif, désactivé. Un code à 6 chiffres en plus du mot de passe, utile si Séance est ouverte sur Internet. | Optional, off. A 6-digit code on top of the password, useful if Séance is open to the internet. | Opcional, desactivado. Un código de 6 cifras además de la contraseña, útil si Séance está abierta a Internet. | Optional, deaktiviert. Ein 6-stelliger Code zusätzlich zum Passwort, nützlich, wenn Séance im Internet erreichbar ist.
+Changer de téléphone | Change phone | Cambiar de teléfono | Handy wechseln
+Codes de secours | Backup codes | Códigos de respaldo | Ersatzcodes
+{0}, pour entrer sans ton téléphone. | {0}, to get in without your phone. | {0}, para entrar sin tu teléfono. | {0}, um dich ohne Handy anzumelden.
+code restant | code left | código restante | Code übrig
+codes restants | codes left | códigos restantes | Codes übrig
+Il n’en reste aucun : crées-en de nouveaux. | None left: create new ones. | No queda ninguno: crea otros nuevos. | Keine mehr übrig: Erstelle neue.
+En créer de nouveaux | Create new ones | Crear otros nuevos | Neue erstellen
+Clés d’accès | Passkeys | Claves de acceso | Passkeys
+L’empreinte, le visage ou le code de l’appareil remplacent le mot de passe. Une fausse page de connexion ne peut rien en faire. | Your fingerprint, face or device code replaces the password. A fake sign-in page can do nothing with it. | La huella, la cara o el código del dispositivo sustituyen a la contraseña. Una página de acceso falsa no puede hacer nada con ellos. | Fingerabdruck, Gesicht oder Gerätecode ersetzen das Passwort. Eine gefälschte Anmeldeseite kann damit nichts anfangen.
+␣À ajouter depuis l’adresse HTTPS de Séance : cette page n’en permet pas. | ␣Add them from Séance’s HTTPS address: this page does not allow it. | ␣Añádelas desde la dirección HTTPS de Séance: esta página no lo permite. | ␣Füge sie über die HTTPS-Adresse von Séance hinzu: Auf dieser Seite geht es nicht.
+Ajoutée le {0}{1} | Added on {0}{1} | Añadida el {0}{1} | Hinzugefügt am {0}{1}
+, utilisée le {0} | , used on {0} | , usada el {0} | , verwendet am {0}
+, jamais utilisée | , never used | , nunca usada | , nie verwendet
+Ajouter une clé d’accès | Add a passkey | Añadir una clave de acceso | Passkey hinzufügen
+Appareils connectés | Signed-in devices | Dispositivos conectados | Angemeldete Geräte
+Cet appareil | This device | Este dispositivo | Dieses Gerät
+{0} · connecté le {1}{2} | {0} · signed in on {1}{2} | {0} · conectado el {1}{2} | {0} · angemeldet am {1}{2}
+␣· vu le {0} | ␣· seen on {0} | ␣· visto el {0} | ␣· gesehen am {0}
+Appareil déconnecté. | Device signed out. | Dispositivo desconectado. | Gerät abgemeldet.
+Déconnecter | Sign out | Desconectar | Abmelden
+Les autres appareils sont déconnectés. | The other devices are signed out. | Los demás dispositivos están desconectados. | Die anderen Geräte sind abgemeldet.
+Déconnecter tous les autres | Sign out all others | Desconectar todos los demás | Alle anderen abmelden
+Journal | Activity | Registro | Protokoll
+Voir la suite | Show more | Ver más | Mehr anzeigen
+Tes codes de secours | Your backup codes | Tus códigos de respaldo | Deine Ersatzcodes
+
+# --- paramètres
+Autre langue | Other language | Otro idioma | Andere Sprache
+Réglage indisponible. | Setting unavailable. | Ajuste no disponible. | Einstellung nicht verfügbar.
+Langues enregistrées. | Languages saved. | Idiomas guardados. | Sprachen gespeichert.
+Sous-titres à ajouter | Subtitles to add | Subtítulos que añadir | Hinzuzufügende Untertitel
+Pistes audio à garder | Audio tracks to keep | Pistas de audio que conservar | Zu behaltende Tonspuren
+Garder aussi la version originale | Also keep the original version | Conservar también la versión original | Auch die Originalfassung behalten
+Un film japonais garde son audio japonais | A Japanese film keeps its Japanese audio | Una película japonesa conserva su audio japonés | Ein japanischer Film behält seinen japanischen Ton
+Retirer les autres sous-titres | Remove other subtitles | Quitar los demás subtítulos | Andere Untertitel entfernen
+Ne garder que ceux des langues cochées | Keep only those in the ticked languages | Conservar solo los de los idiomas marcados | Nur die in den gewählten Sprachen behalten
+Pour les prochains films et épisodes. Pour un film déjà là : le bouton sur sa fiche. | For upcoming films and episodes. For a film you already have: use the button on its page. | Para las próximas películas y episodios. Para una película que ya tienes: el botón de su ficha. | Für künftige Filme und Folgen. Für vorhandene Filme: die Schaltfläche auf der Filmseite.
+Illimitée | Unlimited | Sin límite | Unbegrenzt
+Vitesse maximale | Top speed | Velocidad máxima | Höchstgeschwindigkeit
+Vitesse maximale modifiée. | Top speed changed. | Velocidad máxima cambiada. | Höchstgeschwindigkeit geändert.
+Enregistrer sur cet appareil dès que c’est prêt | Save to this device as soon as it’s ready | Guardar en este dispositivo en cuanto esté listo | Auf diesem Gerät speichern, sobald es bereit ist
+Ce que tu demandes depuis ce navigateur, sous-titres compris. | What you request from this browser, subtitles included. | Lo que pides desde este navegador, subtítulos incluidos. | Was du in diesem Browser anforderst, einschließlich Untertitel.
+Radarr ne répond pas. | Radarr is not responding. | Radarr no responde. | Radarr antwortet nicht.
+Radarr va relire les titres {0}, puis renommer les dossiers et les fichiers de tes films. Ça peut prendre quelques minutes. | Radarr will reread the titles {0}, then rename your films’ folders and files. It can take a few minutes. | Radarr volverá a leer los títulos {0} y luego cambiará el nombre de las carpetas y los archivos de tus películas. Puede tardar unos minutos. | Radarr liest die Titel {0} neu ein und benennt dann Ordner und Dateien deiner Filme um. Das kann einige Minuten dauern.
+en français | in French | en francés | auf Französisch
+dans leur langue d’origine | in their original language | en su idioma original | in ihrer Originalsprache
+Radarr va renommer les fichiers de tes {0} films prêts. Les films eux-mêmes ne changent pas. | Radarr will rename the files of your {0} ready films. The films themselves do not change. | Radarr cambiará el nombre de los archivos de tus {0} películas listas. Las películas no cambian. | Radarr benennt die Dateien deiner {0} bereiten Filme um. Die Filme selbst ändern sich nicht.
+Renommer tes films ? | Rename your films? | ¿Cambiar el nombre de tus películas? | Deine Filme umbenennen?
+Renommer | Rename | Cambiar el nombre | Umbenennen
+Radarr renomme tes films. | Radarr is renaming your films. | Radarr está cambiando el nombre de tus películas. | Radarr benennt deine Filme um.
+Titre seulement | Title only | Solo el título | Nur der Titel
+Le Titre.mkv | The Title.mkv | El Título.mkv | Der Titel.mkv
+Titres en français | Titles in French | Títulos en francés | Titel auf Französisch
+Dans Séance et dans les noms de fichiers | In Séance and in file names | En Séance y en los nombres de archivo | In Séance und in Dateinamen
+Supprimer {0} ? | Delete {0}? | ¿Borrar {0}? | {0} löschen?
+téléchargement terminé | finished download | descarga terminada | fertigen Download
+téléchargements terminés | finished downloads | descargas terminadas | fertige Downloads
+Déjà rangés dans tes films, ils ne servent plus qu’au partage, qui s’arrêtera. Tes films ne sont pas touchés. Concerne : {0}. | Already filed in your films, they are only used for sharing, which will stop. Your films are not touched. Concerns: {0}. | Ya guardadas en tus películas, solo sirven para compartir, y eso se detendrá. Tus películas no se tocan. Afecta a: {0}. | Bereits bei deinen Filmen abgelegt, dienen sie nur noch dem Teilen, das dann endet. Deine Filme bleiben unberührt. Betrifft: {0}.
+Téléchargements terminés supprimés. | Finished downloads deleted. | Descargas terminadas borradas. | Fertige Downloads gelöscht.
+␣libres␣ | ␣free␣ | ␣libres␣ | ␣frei␣
+sur␣ | of␣ | de␣ | von␣
+Espace disque occupé | Disk space used | Espacio en disco ocupado | Belegter Speicherplatz
+Espace disque inconnu. | Disk space unknown. | Espacio en disco desconocido. | Speicherplatz unbekannt.
+Libérer␣ | Free up␣ | Liberar␣ | Freigeben:␣
+Docker le relance seul ; sinon : docker compose restart qbittorrent. | Docker restarts it on its own; otherwise: docker compose restart qbittorrent. | Docker lo reinicia solo; si no: docker compose restart qbittorrent. | Docker startet es selbst neu; sonst: docker compose restart qbittorrent.
+Ouvre Séance sur ton téléphone ou un autre PC, sur le même réseau que {0}, pour ajouter des films ou les télécharger. | Open Séance on your phone or another PC, on the same network as {0}, to add or download films. | Abre Séance en tu teléfono o en otro PC, en la misma red que {0}, para añadir o descargar películas. | Öffne Séance auf deinem Handy oder einem anderen PC im selben Netzwerk wie {0}, um Filme hinzuzufügen oder herunterzuladen.
+le serveur | the server | el servidor | der Server
+ce PC | this PC | este PC | dieser PC
+Autres appareils | Other devices | Otros dispositivos | Andere Geräte
+Accès coupé. | Access turned off. | Acceso cortado. | Zugriff deaktiviert.
+Accès activé. | Access turned on. | Acceso activado. | Zugriff aktiviert.
+Changer le code ? | Change the code? | ¿Cambiar el código? | Code ändern?
+Les téléphones déjà connectés devront saisir le nouveau code. | Phones already connected will have to enter the new code. | Los teléfonos ya conectados tendrán que introducir el nuevo código. | Bereits verbundene Handys müssen den neuen Code eingeben.
+Changer le code | Change the code | Cambiar el código | Code ändern
+Code changé. | Code changed. | Código cambiado. | Code geändert.
+Accès réseau | Network access | Acceso por red | Netzwerkzugriff
+Activation… | Turning on… | Activando… | Wird aktiviert…
+Coupure… | Turning off… | Cortando… | Wird deaktiviert…
+Activé | On | Activado | An
+Coupé | Off | Cortado | Aus
+Si Windows demande une autorisation pour le pare-feu, réponds Oui. Sa fenêtre peut s’ouvrir derrière celle-ci. | If Windows asks for firewall permission, answer Yes. Its window may open behind this one. | Si Windows pide permiso para el cortafuegos, responde Sí. Su ventana puede abrirse detrás de esta. | Wenn Windows nach einer Firewall-Freigabe fragt, antworte mit Ja. Das Fenster kann sich hinter diesem öffnen.
+Windows peut demander une autorisation pour le pare-feu. | Windows may ask for firewall permission. | Windows puede pedir permiso para el cortafuegos. | Windows fragt eventuell nach einer Firewall-Freigabe.
+Il faut aussi que le port soit ouvert au réseau : SEANCE_ECOUTE_RESEAU=0.0.0.0 dans le fichier .env (voir le README). | The port must also be open to the network: SEANCE_ECOUTE_RESEAU=0.0.0.0 in the .env file (see the README). | El puerto también debe estar abierto a la red: SEANCE_ECOUTE_RESEAU=0.0.0.0 en el archivo .env (ver el README). | Der Port muss auch im Netzwerk offen sein: SEANCE_ECOUTE_RESEAU=0.0.0.0 in der .env-Datei (siehe README).
+Adresse | Address | Dirección | Adresse
+http://adresse-du-serveur:7911 | http://server-address:7911 | http://direccion-del-servidor:7911 | http://server-adresse:7911
+ou | or | o | oder
+Code | Code | Código | Code
+L’accès est activé mais le port ne répond pas. Coupe-le puis réactive-le. | Access is on but the port is not responding. Turn it off, then on again. | El acceso está activado pero el puerto no responde. Córtalo y vuelve a activarlo. | Der Zugriff ist an, aber der Port antwortet nicht. Schalte ihn aus und wieder ein.
+Windows classe ce réseau comme « public » : le pare-feu bloquera le téléphone. Dans Paramètres, Réseau et Internet, Wi-Fi, choisis « Réseau privé ». | Windows treats this network as “public”: the firewall will block the phone. In Windows Settings, Network & internet, Wi-Fi, choose “Private network”. | Windows considera esta red «pública»: el cortafuegos bloqueará el teléfono. En Configuración de Windows, Red e Internet, Wi-Fi, elige «Red privada». | Windows stuft dieses Netzwerk als „öffentlich“ ein: Die Firewall blockiert das Handy. Wähle in den Windows-Einstellungen unter Netzwerk und Internet, WLAN, „Privates Netzwerk“.
+Avec un VPN, qBittorrent ne passe plus que par lui. S’il se coupe, les téléchargements s’arrêtent au lieu de continuer avec ta connexion normale. | With a VPN, qBittorrent only goes through it. If it drops, downloads stop instead of carrying on over your normal connection. | Con una VPN, qBittorrent solo pasa por ella. Si se corta, las descargas se detienen en vez de seguir con tu conexión normal. | Mit einem VPN läuft qBittorrent nur noch darüber. Bricht es ab, stoppen die Downloads, statt über deine normale Verbindung weiterzulaufen.
+␣passe par␣ | ␣goes through␣ | ␣pasa por␣ | ␣läuft über␣
+␣vers␣ | ␣to␣ | ␣hacia␣ | ␣ins␣
+Avec Docker, Proton VPN se place devant qBittorrent grâce au fichier docker-compose.vpn.yml (voir le README). | With Docker, Proton VPN sits in front of qBittorrent through the docker-compose.vpn.yml file (see the README). | Con Docker, Proton VPN se coloca delante de qBittorrent gracias al archivo docker-compose.vpn.yml (ver el README). | Mit Docker wird Proton VPN über die Datei docker-compose.vpn.yml vor qBittorrent geschaltet (siehe README).
+Ne plus passer par le VPN ? | Stop using the VPN? | ¿Dejar de pasar por la VPN? | VPN nicht mehr verwenden?
+Les téléchargements repartiront avec ta connexion normale : les autres pairs verront ton adresse. | Downloads will resume over your normal connection: other peers will see your address. | Las descargas seguirán con tu conexión normal: los demás verán tu dirección. | Downloads laufen dann über deine normale Verbindung: Andere sehen deine Adresse.
+Ne plus passer par le VPN | Stop using the VPN | Dejar de pasar por la VPN | VPN nicht mehr verwenden
+qBittorrent utilise de nouveau ta connexion normale. | qBittorrent is using your normal connection again. | qBittorrent vuelve a usar tu conexión normal. | qBittorrent verwendet wieder deine normale Verbindung.
+qBittorrent démarre… | qBittorrent is starting… | qBittorrent se está iniciando… | qBittorrent startet…
+qBittorrent ne répond pas : démarre-le ou connecte-le.{0} | qBittorrent is not responding: start it or connect it.{0} | qBittorrent no responde: inícialo o conéctalo.{0} | qBittorrent antwortet nicht: Starte oder verbinde es.{0}
+␣Il reste réglé sur {0}. | ␣It is still set to {0}. | ␣Sigue configurado con {0}. | ␣Es bleibt auf {0} eingestellt.
+{0} n’est pas connecté : rien ne se télécharge. Connecte-le dans son application. | {0} is not connected: nothing downloads. Connect it in its app. | {0} no está conectada: no se descarga nada. Conéctala en su aplicación. | {0} ist nicht verbunden: Es wird nichts geladen. Verbinde es in seiner App.
+Protégé : les autres voient l’adresse du VPN, pas la tienne. | Protected: others see the VPN’s address, not yours. | Protegido: los demás ven la dirección de la VPN, no la tuya. | Geschützt: Andere sehen die Adresse des VPN, nicht deine.
+Pas de VPN : les autres voient ton adresse. | No VPN: others can see your address. | Sin VPN: los demás ven tu dirección. | Kein VPN: Andere sehen deine Adresse.
+qBittorrent ne passe plus que par Proton VPN. | qBittorrent now only goes through Proton VPN. | qBittorrent ya solo pasa por Proton VPN. | qBittorrent läuft jetzt nur noch über Proton VPN.
+Passer par Proton VPN | Use Proton VPN | Pasar por Proton VPN | Proton VPN verwenden
+Installe Proton VPN | Install Proton VPN | Instala Proton VPN | Installiere Proton VPN
+avec un abonnement payant : l’offre gratuite bloque le torrent. | with a paid plan: the free one blocks torrents. | con una suscripción de pago: la gratuita bloquea los torrents. | mit einem bezahlten Tarif: Der kostenlose blockiert Torrents.
+Connecte-le dans son application. | Connect it in its app. | Conéctala en su aplicación. | Verbinde es in seiner App.
+Reviens ici : le bouton pour l’utiliser apparaîtra. | Come back here: the button to use it will appear. | Vuelve aquí: aparecerá el botón para usarla. | Komm hierher zurück: Die Schaltfläche dafür erscheint dann.
+Utiliser un autre VPN | Use another VPN | Usar otra VPN | Anderes VPN verwenden
+Choisis la carte réseau de ton VPN, une fois connecté, et aucune autre. | Choose your VPN’s network adapter, once connected, and no other. | Elige el adaptador de red de tu VPN, una vez conectada, y ningún otro. | Wähle den Netzwerkadapter deines verbundenen VPN und keinen anderen.
+qBittorrent ne passe plus que par « {0} ». | qBittorrent now only goes through “{0}”. | qBittorrent ya solo pasa por «{0}». | qBittorrent läuft jetzt nur noch über „{0}“.
+Ce que Séance choisit | What Séance picks | Lo que elige Séance | Was Séance auswählt
+La version prise quand tu ajoutes un film ou une série. Propre à cet appareil. | The version taken when you add a film or series. Specific to this device. | La versión elegida al añadir una película o serie. Propio de este dispositivo. | Die Version, die beim Hinzufügen genommen wird. Gilt nur für dieses Gerät.
+En Mo/s, pour tous les téléchargements. | In MB/s, for all downloads. | En MB/s, para todas las descargas. | In MB/s, für alle Downloads.
+Connecte qBittorrent pour régler la vitesse. | Connect qBittorrent to set the speed. | Conecta qBittorrent para ajustar la velocidad. | Verbinde qBittorrent, um die Geschwindigkeit einzustellen.
+Espace disque | Disk space | Espacio en disco | Speicherplatz
+Les téléchargements terminés déjà rangés dans tes films ne servent plus qu’au partage. | Finished downloads already filed in your films are only used for sharing. | Las descargas terminadas ya guardadas en tus películas solo sirven para compartir. | Fertige, bereits abgelegte Downloads dienen nur noch dem Teilen.
+Sur cet appareil | On this device | En este dispositivo | Auf diesem Gerät
+Il ne répond pas : rien ne peut se télécharger. | It is not responding: nothing can download. | No responde: no se puede descargar nada. | Es antwortet nicht: Nichts kann geladen werden.
+Note affichée en premier | Rating shown first | Nota que se muestra primero | Zuerst angezeigte Bewertung
+Sur les cartes, sur les fiches et dans « Les mieux notés ». Si elle manque, l’autre la remplace, avec son nom. Propre à cet appareil. | On cards, on title pages and in “Top rated”. If it’s missing, the other one replaces it, with its name. Specific to this device. | En las tarjetas, en las fichas y en «Los mejor valorados». Si falta, la sustituye la otra, con su nombre. Propio de este dispositivo. | Auf Karten, Titelseiten und unter „Die bestbewerteten“. Fehlt sie, erscheint die andere mit ihrem Namen. Gilt nur für dieses Gerät.
+Pour les séries, la note vient de TheTVDB. | For series, the rating comes from TheTVDB. | Para las series, la nota viene de TheTVDB. | Bei Serien stammt die Bewertung von TheTVDB.
+La note des spectateurs. | The audience rating. | La nota de los espectadores. | Die Zuschauerbewertung.
+Titres et noms des fichiers | Titles and file names | Títulos y nombres de archivo | Titel und Dateinamen
+Radarr renomme aussi les films déjà là. | Radarr also renames films you already have. | Radarr también cambia el nombre de las películas que ya tienes. | Radarr benennt auch vorhandene Filme um.
+Langue de Séance | Séance’s language | Idioma de Séance | Sprache von Séance
+Les menus, les boutons et les messages. Propre à cet appareil. | Menus, buttons and messages. Specific to this device. | Los menús, los botones y los mensajes. Propio de este dispositivo. | Menüs, Schaltflächen und Meldungen. Gilt nur für dieses Gerät.
+Le VPN et l’accès des autres appareils se règlent depuis le PC où tourne Séance. | The VPN and access for other devices are set on the PC running Séance. | La VPN y el acceso de otros dispositivos se ajustan en el PC donde funciona Séance. | VPN und Zugriff anderer Geräte werden auf dem PC eingestellt, auf dem Séance läuft.
+Téléchargements | Downloads | Descargas | Downloads
+Schéma | How it works | Esquema | Schaubild
+Affichage | Display | Apariencia | Anzeige
+Langues et sous-titres | Languages and subtitles | Idiomas y subtítulos | Sprachen und Untertitel
+Réseau et appareils | Network and devices | Red y dispositivos | Netzwerk und Geräte
+Toutes qualités | Any quality | Cualquier calidad | Alle Qualitäten
+Peu importe | Any | Da igual | Egal
+Qualité | Quality | Calidad | Qualität
+Meilleure qualité | Best quality | Mejor calidad | Beste Qualität
+
+# --- services
+Pas installé | Not installed | Sin instalar | Nicht installiert
+Installé{0} | Installed{0} | Instalado{0} | Installiert{0}
+En marche | Running | En marcha | Läuft
+Version␣ | Version␣ | Versión␣ | Version␣
+␣disponible | ␣available | ␣disponible | ␣verfügbar
+Démarré avec Séance et relancé s’il s’arrête | Started with Séance and restarted if it stops | Se inicia con Séance y se reinicia si se detiene | Startet mit Séance und wird bei einem Stopp neu gestartet
+Toujours lancé | Always on | Siempre en marcha | Immer an
+Installer | Install | Instalar | Installieren
+Mettre à jour | Update | Actualizar | Aktualisieren
+Démarrer | Start | Iniciar | Starten
+{0} a redémarré. | {0} has restarted. | {0} se ha reiniciado. | {0} wurde neu gestartet.
+Redémarrer | Restart | Reiniciar | Neu starten
+Ouvrir | Open | Abrir | Öffnen
+Terminé avec des erreurs | Finished with errors | Terminado con errores | Mit Fehlern beendet
+Terminé | Done | Terminado | Fertig
+Masquer le suivi | Hide progress | Ocultar el seguimiento | Verlauf ausblenden
+Copié. | Copied. | Copiado. | Kopiert.
+Copie impossible. | Could not copy. | No se ha podido copiar. | Kopieren nicht möglich.
+Identifiants | Logins | Credenciales | Zugangsdaten
+Gardés␣ | Kept␣ | Guardadas␣ | Aufbewahrt,␣
+chiffrés␣ | encrypted␣ | cifradas␣ | verschlüsselt,␣
+par Séance. Tu n’en as besoin que pour ouvrir la page d’un de ces programmes à la main. | by Séance. You only need them to open one of these programs’ pages by hand. | por Séance. Solo las necesitas para abrir a mano la página de uno de estos programas. | von Séance. Du brauchst sie nur, um die Seite eines dieser Programme selbst zu öffnen.
+Aucun identifiant pour l’instant. | No logins yet. | Ninguna credencial por ahora. | Noch keine Zugangsdaten.
+Afficher | Show | Mostrar | Anzeigen
+Moteur Node.js␣ | Node.js engine␣ | Motor Node.js␣ | Node.js-Engine␣
+␣· dans Docker | ␣· in Docker | ␣· en Docker | ␣· in Docker
+␣· lancée depuis le projet | ␣· run from the project | ␣· iniciada desde el proyecto | ␣· aus dem Projekt gestartet
+Moteur␣ | Engine␣ | Motor␣ | Engine␣
+Films et séries dans le dossier MEDIA de ton fichier .env | Films and series in the MEDIA folder of your .env file | Películas y series en la carpeta MEDIA de tu archivo .env | Filme und Serien im MEDIA-Ordner deiner .env-Datei
+Films et séries dans {0} | Films and series in {0} | Películas y series en {0} | Filme und Serien in {0}
+Mettre à jour : docker compose pull, puis docker compose up -d --build | To update: docker compose pull, then docker compose up -d --build | Para actualizar: docker compose pull y luego docker compose up -d --build | Aktualisieren: docker compose pull, dann docker compose up -d --build
+Séance démarre à l’ouverture de session, puis lance les programmes « toujours lancés » | Séance starts when you sign in to Windows, then starts the “always on” programs | Séance se inicia al abrir la sesión y luego lanza los programas «siempre en marcha» | Séance startet bei der Windows-Anmeldung und dann die Programme mit „Immer an“
+Avec Windows | With Windows | Con Windows | Mit Windows
+Mettre à jour le moteur | Update the engine | Actualizar el motor | Engine aktualisieren
+Tout mettre à jour | Update everything | Actualizar todo | Alles aktualisieren
+Les programmes qui travaillent pour Séance. | The programs that work for Séance. | Los programas que trabajan para Séance. | Die Programme, die für Séance arbeiten.
+Docker les lance et les relance ; Séance les relie entre eux. | Docker starts and restarts them; Séance links them together. | Docker los inicia y reinicia; Séance los conecta entre sí. | Docker startet sie und startet sie neu; Séance verbindet sie miteinander.
+Elle les installe, les met à jour, les lance avec Windows et les relance s’ils s’arrêtent. | It installs them, updates them, starts them with Windows and restarts them if they stop. | Los instala, los actualiza, los inicia con Windows y los reinicia si se detienen. | Es installiert und aktualisiert sie, startet sie mit Windows und startet sie neu, wenn sie stoppen.
+Versions vérifiées. | Versions checked. | Versiones comprobadas. | Versionen geprüft.
+Rechercher les mises à jour | Check for updates | Buscar actualizaciones | Nach Updates suchen
+Relier et réparer | Link and repair | Conectar y reparar | Verbinden und reparieren
+Tout vérifier et mettre à jour | Check and update everything | Comprobar y actualizar todo | Alles prüfen und aktualisieren
+Cherche dans les sources | Searches your sources | Busca en las fuentes | Durchsucht die Quellen
+Trouve, range et renomme les films | Finds, files and renames films | Encuentra, guarda y renombra las películas | Findet, ordnet und benennt Filme um
+Trouve, range et renomme les séries | Finds, files and renames series | Encuentra, guarda y renombra las series | Findet, ordnet und benennt Serien um
+Télécharge les versions choisies | Downloads the chosen versions | Descarga las versiones elegidas | Lädt die gewählten Versionen
+Trouve, synchronise et intègre les sous-titres français (srtmerger) | Finds, synchronises and embeds French subtitles (srtmerger) | Encuentra, sincroniza e integra los subtítulos franceses (srtmerger) | Findet, synchronisiert und integriert französische Untertitel (srtmerger)
+Trouve, synchronise et intègre les sous-titres dans tes langues (srtmerger) | Finds, synchronises and embeds subtitles in your languages (srtmerger) | Encuentra, sincroniza e integra los subtítulos en tus idiomas (srtmerger) | Findet, synchronisiert und integriert Untertitel in deinen Sprachen (srtmerger)
+
+# --- ce que le serveur répond
+Le pare-feu de Windows a refusé la règle. | The Windows firewall refused the rule. | El cortafuegos de Windows ha rechazado la regla. | Die Windows-Firewall hat die Regel abgelehnt.
+Le port {0} est pris par un autre programme. | Port {0} is used by another program. | El puerto {0} lo usa otro programa. | Port {0} wird von einem anderen Programm verwendet.
+Trop d’essais. Attends un quart d’heure. | Too many attempts. Wait 15 minutes. | Demasiados intentos. Espera 15 minutos. | Zu viele Versuche. Warte 15 Minuten.
+Ce n’est pas le bon code. | That is not the right code. | No es el código correcto. | Das ist nicht der richtige Code.
+En Docker, ouvre le dossier des médias depuis ton ordinateur. | With Docker, open the media folder from your computer. | Con Docker, abre la carpeta de medios desde tu ordenador. | Öffne den Medienordner bei Docker von deinem Computer aus.
+Source inconnue. | Unknown source. | Fuente desconocida. | Unbekannte Quelle.
+Site Usenet : Séance télécharge avec qBittorrent, qui ne lit que les torrents. | Usenet site: Séance downloads with qBittorrent, which only reads torrents. | Sitio Usenet: Séance descarga con qBittorrent, que solo lee torrents. | Usenet-Seite: Séance lädt mit qBittorrent, das nur Torrents liest.
+Ce film n’a pas encore de fichier. | This film has no file yet. | Esta película aún no tiene archivo. | Dieser Film hat noch keine Datei.
+Profil de qualité inconnu. | Unknown quality profile. | Perfil de calidad desconocido. | Unbekanntes Qualitätsprofil.
+Aucun dossier de films n’est réglé dans Radarr. | No film folder is set in Radarr. | No hay ninguna carpeta de películas configurada en Radarr. | In Radarr ist kein Filmordner eingestellt.
+Cette version n’est plus proposée. Rouvre la liste. | This version is no longer offered. Reopen the list. | Esta versión ya no está disponible. Vuelve a abrir la lista. | Diese Version wird nicht mehr angeboten. Öffne die Liste erneut.
+Radarr refuse cette version : {0}. Pour remplacer, prends une version vérifiée par Radarr. | Radarr refuses this version: {0}. To replace, pick a version checked by Radarr. | Radarr rechaza esta versión: {0}. Para reemplazar, elige una versión verificada por Radarr. | Radarr lehnt diese Version ab: {0}. Nimm zum Ersetzen eine von Radarr geprüfte Version.
+Radarr refuse cette version : {0} | Radarr refuses this version: {0} | Radarr rechaza esta versión: {0} | Radarr lehnt diese Version ab: {0}
+Sonarr refuse cette version : {0} | Sonarr refuses this version: {0} | Sonarr rechaza esta versión: {0} | Sonarr lehnt diese Version ab: {0}
+Version inconnue. | Unknown version. | Versión desconocida. | Unbekannte Version.
+Recherche invalide. | Invalid search. | Búsqueda no válida. | Ungültige Suche.
+Ce film n’est pas dans le dossier des films. | This film is not in the film folder. | Esta película no está en la carpeta de películas. | Dieser Film ist nicht im Filmordner.
+Le script de sous-titres est introuvable. | The subtitle script cannot be found. | No se encuentra el script de subtítulos. | Das Untertitel-Skript wurde nicht gefunden.
+Limite de vitesse invalide. | Invalid speed limit. | Límite de velocidad no válido. | Ungültige Geschwindigkeitsgrenze.
+Saisis l’identifiant et le mot de passe. | Enter the username and password. | Introduce el usuario y la contraseña. | Gib Benutzername und Passwort ein.
+En Docker : docker compose restart qbittorrent. | With Docker: docker compose restart qbittorrent. | Con Docker: docker compose restart qbittorrent. | Bei Docker: docker compose restart qbittorrent.
+Connecte qBittorrent pour faire le ménage. | Connect qBittorrent to clean up. | Conecta qBittorrent para hacer limpieza. | Verbinde qBittorrent, um aufzuräumen.
+Ce fichier n’est pas une vidéo du dossier des médias. | This file is not a video from the media folder. | Este archivo no es un vídeo de la carpeta de medios. | Diese Datei ist kein Video aus dem Medienordner.
+Adresse inconnue. | Unknown address. | Dirección desconocida. | Unbekannte Adresse.
+{0} met trop de temps à répondre. | {0} is taking too long to respond. | {0} tarda demasiado en responder. | {0} braucht zu lange für eine Antwort.
+{0} ne répond pas. | {0} is not responding. | {0} no responde. | {0} antwortet nicht.
+Clé d’accès illisible ({0}). | Unreadable passkey ({0}). | Clave de acceso ilegible ({0}). | Passkey nicht lesbar ({0}).
+Cette clé d’accès n’a pas été acceptée. | This passkey was not accepted. | No se ha aceptado esta clave de acceso. | Dieser Passkey wurde nicht akzeptiert.
+Navigateur inconnu | Unknown browser | Navegador desconocido | Unbekannter Browser
+Ce mot de passe est trop long (256 caractères au plus). | This password is too long (256 characters at most). | Esta contraseña es demasiado larga (256 caracteres como máximo). | Dieses Passwort ist zu lang (höchstens 256 Zeichen).
+Ce mot de passe se devine trop facilement. | This password is too easy to guess. | Esta contraseña es demasiado fácil de adivinar. | Dieses Passwort ist zu leicht zu erraten.
+Le fichier du compte est abîmé. Voir « Mot de passe perdu » dans le README. | The account file is damaged. See “Mot de passe perdu” in the README. | El archivo de la cuenta está dañado. Consulta «Mot de passe perdu» en el README. | Die Kontodatei ist beschädigt. Siehe „Mot de passe perdu“ im README.
+Crée d’abord le compte. | Create the account first. | Crea primero la cuenta. | Erstelle zuerst das Konto.
+Trop de demandes en même temps. Réessaie dans un instant. | Too many requests at once. Try again in a moment. | Demasiadas peticiones a la vez. Inténtalo en un momento. | Zu viele Anfragen gleichzeitig. Versuche es gleich noch einmal.
+Mot de passe ou code refusé. Un même code ne sert qu’une fois. | Password or code rejected. Each code only works once. | Contraseña o código rechazado. Cada código solo sirve una vez. | Passwort oder Code abgelehnt. Jeder Code gilt nur einmal.
+Ce n’est pas le bon mot de passe. | That is not the right password. | No es la contraseña correcta. | Das ist nicht das richtige Passwort.
+La demande a expiré. Recommence. | The request has expired. Start again. | La petición ha caducado. Empieza de nuevo. | Die Anfrage ist abgelaufen. Beginne von vorn.
+Cette clé d’accès n’est pas connue de Séance. | Séance does not know this passkey. | Séance no conoce esta clave de acceso. | Séance kennt diesen Passkey nicht.
+Confirme que c’est bien toi. | Confirm it’s really you. | Confirma que eres tú. | Bestätige, dass du es bist.
+Le compte existe déjà. | The account already exists. | La cuenta ya existe. | Das Konto existiert bereits.
+Ce n’est pas le bon code d’installation. | That is not the right setup code. | No es el código de instalación correcto. | Das ist nicht der richtige Installationscode.
+Cette étape a expiré. Recommence. | This step has expired. Start again. | Este paso ha caducado. Empieza de nuevo. | Dieser Schritt ist abgelaufen. Beginne von vorn.
+Ce code n’est pas le bon. Vérifie que l’heure du téléphone est réglée automatiquement. | That code is wrong. Check that your phone sets its time automatically. | Ese código no es correcto. Comprueba que la hora del teléfono sea automática. | Dieser Code ist falsch. Prüfe, ob die Uhrzeit des Handys automatisch eingestellt ist.
+Le mot de passe actuel n’est pas le bon. | The current password is wrong. | La contraseña actual no es correcta. | Das aktuelle Passwort ist falsch.
+Le mot de passe n’est pas le bon. | The password is wrong. | La contraseña no es correcta. | Das Passwort ist falsch.
+Le code du téléphone n’est pas activé. | The phone code is not turned on. | El código del teléfono no está activado. | Der Handycode ist nicht aktiviert.
+Dix clés d’accès au plus. Retires-en une d’abord. | Ten passkeys at most. Remove one first. | Diez claves de acceso como máximo. Quita una primero. | Höchstens zehn Passkeys. Entferne zuerst einen.
+Cette clé d’accès est déjà enregistrée. | This passkey is already saved. | Esta clave de acceso ya está guardada. | Dieser Passkey ist bereits gespeichert.
+En Docker, les programmes se gèrent avec docker compose (voir le README). | With Docker, programs are managed with docker compose (see the README). | Con Docker, los programas se gestionan con docker compose (ver el README). | Bei Docker werden die Programme mit docker compose verwaltet (siehe README).
+qBittorrent prêt | qBittorrent ready | qBittorrent listo | qBittorrent bereit
+qBittorrent ne répond pas. | qBittorrent is not responding. | qBittorrent no responde. | qBittorrent antwortet nicht.
+Connecte qBittorrent depuis les réglages, puis relance la liaison. | Connect qBittorrent in the settings, then link again. | Conecta qBittorrent desde los ajustes y vuelve a conectar los programas. | Verbinde qBittorrent in den Einstellungen und starte die Verknüpfung erneut.
+{0} prêt | {0} ready | {0} listo | {0} bereit
+Radarr relié aux dossiers et à qBittorrent | Radarr linked to the folders and qBittorrent | Radarr conectado a las carpetas y a qBittorrent | Radarr mit Ordnern und qBittorrent verbunden
+Sonarr relié aux dossiers et à qBittorrent | Sonarr linked to the folders and qBittorrent | Sonarr conectado a las carpetas y a qBittorrent | Sonarr mit Ordnern und qBittorrent verbunden
+Radarr relié aux dossiers, aux sous-titres et à qBittorrent | Radarr linked to the folders, subtitles and qBittorrent | Radarr conectado a las carpetas, los subtítulos y qBittorrent | Radarr mit Ordnern, Untertiteln und qBittorrent verbunden
+Sonarr relié aux dossiers, aux sous-titres et à qBittorrent | Sonarr linked to the folders, subtitles and qBittorrent | Sonarr conectado a las carpetas, los subtítulos y qBittorrent | Sonarr mit Ordnern, Untertiteln und qBittorrent verbunden
+Prowlarr donne ses sources à Radarr et Sonarr | Prowlarr gives its sources to Radarr and Sonarr | Prowlarr da sus fuentes a Radarr y Sonarr | Prowlarr gibt seine Quellen an Radarr und Sonarr
+Liaison incomplète : {0} | Linking incomplete: {0} | Conexión incompleta: {0} | Verknüpfung unvollständig: {0}
+Liaison des programmes | Linking the programs | Conexión de los programas | Programme verknüpfen
+Protégée contre les robots | Protected against bots | Protegida contra robots | Gegen Bots geschützt
+Le site a changé d’adresse | The site has changed address | El sitio ha cambiado de dirección | Die Seite hat ihre Adresse geändert
+Trop lente | Too slow | Demasiado lenta | Zu langsam
+Ne renvoie aucun résultat | Returns no results | No devuelve resultados | Liefert keine Ergebnisse
+Ne répond pas | Not responding | No responde | Antwortet nicht
+Un test des sources est déjà en cours. | A source test is already running. | Ya hay una prueba de fuentes en curso. | Es läuft bereits ein Quellentest.
+Aucune de ces sources ne peut être testée sans compte. | None of these sources can be tested without an account. | Ninguna de estas fuentes se puede probar sin cuenta. | Keine dieser Quellen lässt sich ohne Konto testen.
+Demande trop longue. | Request too long. | Petición demasiado larga. | Anfrage zu lang.
+Demande illisible. | Unreadable request. | Petición ilegible. | Anfrage nicht lesbar.
+Le fichier est introuvable sur le PC. | The file cannot be found on the PC. | No se encuentra el archivo en el PC. | Die Datei wurde auf dem PC nicht gefunden.
+Accès refusé. | Access denied. | Acceso denegado. | Zugriff verweigert.
+Saisis le code affiché sur le PC. | Enter the code shown on the PC. | Introduce el código que aparece en el PC. | Gib den auf dem PC angezeigten Code ein.
+Saisis d’abord le code dans Séance. | Enter the code in Séance first. | Introduce primero el código en Séance. | Gib zuerst den Code in Séance ein.
+Connecte-toi d’abord dans Séance. | Sign in to Séance first. | Entra primero en Séance. | Melde dich zuerst bei Séance an.
+Erreur interne de Séance. | Internal error in Séance. | Error interno de Séance. | Interner Fehler in Séance.
+Choisis au moins une langue de sous-titres. | Choose at least one subtitle language. | Elige al menos un idioma de subtítulos. | Wähle mindestens eine Untertitelsprache.
+qBittorrent bloque les connexions après trop d’essais. Redémarre-le puis réessaie. | qBittorrent blocks sign-ins after too many attempts. Restart it, then try again. | qBittorrent bloquea el acceso tras demasiados intentos. Reinícialo y vuelve a probar. | qBittorrent sperrt Anmeldungen nach zu vielen Versuchen. Starte es neu und versuche es erneut.
+Identifiant ou mot de passe refusé par qBittorrent. | Username or password rejected by qBittorrent. | qBittorrent ha rechazado el usuario o la contraseña. | Benutzername oder Passwort von qBittorrent abgelehnt.
+Connecte qBittorrent pour utiliser cette commande. | Connect qBittorrent to use this command. | Conecta qBittorrent para usar esta función. | Verbinde qBittorrent, um das zu verwenden.
+qBittorrent : erreur {0} | qBittorrent: error {0} | qBittorrent: error {0} | qBittorrent: Fehler {0}
+Chiffrement Windows indisponible. | Windows encryption unavailable. | Cifrado de Windows no disponible. | Windows-Verschlüsselung nicht verfügbar.
+Sonarr ne sait pas filtrer par langue. | Sonarr cannot filter by language. | Sonarr no puede filtrar por idioma. | Sonarr kann nicht nach Sprache filtern.
+Aucun profil de qualité dans Sonarr. | No quality profile in Sonarr. | Ningún perfil de calidad en Sonarr. | Kein Qualitätsprofil in Sonarr.
+Série introuvable. | Series not found. | Serie no encontrada. | Serie nicht gefunden.
+Choisis au moins une saison. | Choose at least one season. | Elige al menos una temporada. | Wähle mindestens eine Staffel.
+Aucun dossier de séries n’est réglé dans Sonarr. | No series folder is set in Sonarr. | No hay ninguna carpeta de series configurada en Sonarr. | In Sonarr ist kein Serienordner eingestellt.
+Le programme des séries est indisponible. | The series schedule is unavailable. | La programación de series no está disponible. | Das Serienprogramm ist nicht verfügbar.
+Cette série n’a pas encore d’épisode. | This series has no episodes yet. | Esta serie aún no tiene episodios. | Diese Serie hat noch keine Folgen.
+Cet épisode n’a pas de fichier. | This episode has no file. | Este episodio no tiene archivo. | Diese Folge hat keine Datei.
+Téléchargement impossible : {0} ne répond pas. | Could not download: {0} is not responding. | No se ha podido descargar: {0} no responde. | Download nicht möglich: {0} antwortet nicht.
+Téléchargement impossible : {0} répond {1}. | Could not download: {0} answered {1}. | No se ha podido descargar: {0} responde {1}. | Download nicht möglich: {0} antwortet mit {1}.
+Le fichier téléchargé est abîmé (empreinte différente). Réessaie. | The downloaded file is damaged (checksum mismatch). Try again. | El archivo descargado está dañado (la huella no coincide). Inténtalo de nuevo. | Die geladene Datei ist beschädigt (Prüfsumme falsch). Versuche es erneut.
+Windows n’a pas reçu l’autorisation. Réessaie et réponds « Oui ». | Windows was not given permission. Try again and answer “Yes”. | Windows no ha recibido la autorización. Inténtalo de nuevo y responde «Sí». | Windows hat keine Erlaubnis erhalten. Versuche es erneut und antworte mit „Ja“.
+Windows n’a pas pu lancer le programme en administrateur : {0} | Windows could not run the program as administrator: {0} | Windows no ha podido ejecutar el programa como administrador: {0} | Windows konnte das Programm nicht als Administrator starten: {0}
+{0} répond {1}. | {0} answered {1}. | {0} responde {1}. | {0} antwortet mit {1}.
+Aucune version Windows dans la dernière publication de {0}. | No Windows version in {0}’s latest release. | No hay versión para Windows en la última publicación de {0}. | Keine Windows-Version in der neuesten Veröffentlichung von {0}.
+Version de qBittorrent introuvable sur SourceForge. | qBittorrent version not found on SourceForge. | No se encuentra la versión de qBittorrent en SourceForge. | qBittorrent-Version auf SourceForge nicht gefunden.
+Aucune version LTS de Node.js pour Windows. | No LTS version of Node.js for Windows. | No hay versión LTS de Node.js para Windows. | Keine LTS-Version von Node.js für Windows.
+Empreinte de Node.js introuvable : téléchargement refusé. | Node.js checksum not found: download refused. | No se encuentra la huella de Node.js: descarga rechazada. | Prüfsumme von Node.js nicht gefunden: Download abgelehnt.
+Service inconnu. | Unknown service. | Servicio desconocido. | Unbekannter Dienst.
+{0} n’est pas installé. | {0} is not installed. | {0} no está instalado. | {0} ist nicht installiert.
+Démarrage… | Starting… | Iniciando… | Wird gestartet…
+Séance se ferme. | Séance is closing. | Séance se está cerrando. | Séance wird beendet.
+{0} ne répond pas après son démarrage. | {0} is not responding after starting. | {0} no responde después de iniciarse. | {0} antwortet nach dem Start nicht.
+Arrêt… | Stopping… | Deteniendo… | Wird gestoppt…
+{0} refuse de s’arrêter. | {0} refuses to stop. | {0} no se detiene. | {0} lässt sich nicht stoppen.
+Une installation ou une mise à jour est en cours : réessaie quand elle sera finie. | An installation or update is in progress: try again when it is finished. | Hay una instalación o actualización en curso: inténtalo cuando termine. | Eine Installation oder ein Update läuft: Versuche es danach erneut.
+Dossiers et script des sous-titres | Subtitle folders and script | Carpetas y script de subtítulos | Ordner und Skript für Untertitel
+Installation de ffmpeg pour les sous-titres | Installing ffmpeg for subtitles | Instalación de ffmpeg para los subtítulos | ffmpeg für Untertitel wird installiert
+npm est introuvable à côté de Node.js. | npm cannot be found next to Node.js. | No se encuentra npm junto a Node.js. | npm wurde neben Node.js nicht gefunden.
+Installation de ffmpeg impossible : {0} | Could not install ffmpeg: {0} | No se ha podido instalar ffmpeg: {0} | ffmpeg konnte nicht installiert werden: {0}
+Téléchargement de {0} {1} | Downloading {0} {1} | Descarga de {0} {1} | {0} {1} wird geladen
+Décompression | Unpacking | Descompresión | Entpacken
+L’archive de {0} ne contient pas {1}. | {0}’s archive does not contain {1}. | El archivo de {0} no contiene {1}. | Das Archiv von {0} enthält {1} nicht.
+Arrêt de {0} | Stopping {0} | Parada de {0} | {0} wird gestoppt
+Remplacement des fichiers de {0} | Replacing {0}’s files | Sustitución de los archivos de {0} | Dateien von {0} werden ersetzt
+Installation de {0} | Installing {0} | Instalación de {0} | {0} wird installiert
+Windows demande l’autorisation de mettre à jour {0}. | Windows is asking for permission to update {0}. | Windows pide permiso para actualizar {0}. | Windows bittet um Erlaubnis, {0} zu aktualisieren.
+Les fichiers de {0} n’ont pas pu être remplacés (code {1}). | {0}’s files could not be replaced (code {1}). | No se han podido sustituir los archivos de {0} (código {1}). | Die Dateien von {0} konnten nicht ersetzt werden (Code {1}).
+Fermeture de qBittorrent | Closing qBittorrent | Cierre de qBittorrent | qBittorrent wird geschlossen
+Windows demande l’autorisation d’installer qBittorrent. | Windows is asking for permission to install qBittorrent. | Windows pide permiso para instalar qBittorrent. | Windows bittet um Erlaubnis, qBittorrent zu installieren.
+Mise à jour de qBittorrent | Updating qBittorrent | Actualización de qBittorrent | qBittorrent wird aktualisiert
+Installation de qBittorrent | Installing qBittorrent | Instalación de qBittorrent | qBittorrent wird installiert
+L’installeur de qBittorrent s’est arrêté (code {0}). | The qBittorrent installer stopped (code {0}). | El instalador de qBittorrent se ha detenido (código {0}). | Das qBittorrent-Installationsprogramm wurde beendet (Code {0}).
+qBittorrent reste introuvable après son installation. | qBittorrent still cannot be found after installing. | qBittorrent sigue sin aparecer tras instalarlo. | qBittorrent ist nach der Installation nicht auffindbar.
+Dernière version de {0} | Latest version of {0} | Última versión de {0} | Neueste Version von {0}
+{0} {1} est à jour. | {0} {1} is up to date. | {0} {1} está al día. | {0} {1} ist aktuell.
+Mise à jour… | Updating… | Actualizando… | Wird aktualisiert…
+Redémarrage de {0} | Restarting {0} | Reinicio de {0} | {0} wird neu gestartet
+Redémarrage… | Restarting… | Reiniciando… | Wird neu gestartet…
+Réglage… | Configuring… | Configurando… | Wird eingerichtet…
+Démarrage de qBittorrent | Starting qBittorrent | Inicio de qBittorrent | qBittorrent wird gestartet
+Catégories de qBittorrent | qBittorrent categories | Categorías de qBittorrent | qBittorrent-Kategorien
+qBittorrent refuse l’identifiant connu : Séance le remplace. | qBittorrent rejects the known login: Séance is replacing it. | qBittorrent rechaza las credenciales conocidas: Séance las sustituye. | qBittorrent lehnt die bekannten Zugangsdaten ab: Séance ersetzt sie.
+Fermeture de qBittorrent pour le régler | Closing qBittorrent to configure it | Cierre de qBittorrent para configurarlo | qBittorrent wird zum Einrichten geschlossen
+Interface web et dossiers de qBittorrent | qBittorrent web interface and folders | Interfaz web y carpetas de qBittorrent | Weboberfläche und Ordner von qBittorrent
+Connexion de Séance à qBittorrent | Connecting Séance to qBittorrent | Conexión de Séance a qBittorrent | Séance wird mit qBittorrent verbunden
+qBittorrent refuse l’identifiant que Séance vient de lui donner. | qBittorrent rejects the login Séance just gave it. | qBittorrent rechaza las credenciales que Séance acaba de darle. | qBittorrent lehnt die eben von Séance gesetzten Zugangsdaten ab.
+Liaison incomplète : {0}. | Linking incomplete: {0}. | Conexión incompleta: {0}. | Verknüpfung unvollständig: {0}.
+Séance tourne depuis le projet : Node.js se met à jour à part. | Séance runs from the project: Node.js is updated separately. | Séance funciona desde el proyecto: Node.js se actualiza aparte. | Séance läuft aus dem Projekt: Node.js wird separat aktualisiert.
+Dernière version de Node.js | Latest version of Node.js | Última versión de Node.js | Neueste Version von Node.js
+Node.js {0} est à jour. | Node.js {0} is up to date. | Node.js {0} está al día. | Node.js {0} ist aktuell.
+Préparation du nouveau moteur | Preparing the new engine | Preparación del nuevo motor | Neue Engine wird vorbereitet
+Archive de Node.js inattendue. | Unexpected Node.js archive. | Archivo de Node.js inesperado. | Unerwartetes Node.js-Archiv.
+Séance redémarre pour utiliser le nouveau moteur. | Séance is restarting to use the new engine. | Séance se reinicia para usar el nuevo motor. | Séance startet neu, um die neue Engine zu verwenden.
+Installation et mises à jour | Installation and updates | Instalación y actualizaciones | Installation und Updates
+Terminé avec des erreurs : {0} | Finished with errors: {0} | Terminado con errores: {0} | Mit Fehlern beendet: {0}
+Mise à jour du moteur de Séance | Updating Séance’s engine | Actualización del motor de Séance | Engine von Séance wird aktualisiert
+Mise à jour de {0} | Updating {0} | Actualización de {0} | {0} wird aktualisiert
+Patiente : une opération est en cours. | Please wait: an operation is in progress. | Espera: hay una operación en curso. | Bitte warten: Ein Vorgang läuft.
+Patiente : « {0} » est en cours. | Please wait: “{0}” is in progress. | Espera: «{0}» está en curso. | Bitte warten: „{0}“ läuft.
+Connecte d’abord ton VPN : sa carte n’est pas là. | Connect your VPN first: its adapter is not there. | Conecta primero tu VPN: su adaptador no aparece. | Verbinde zuerst dein VPN: Sein Adapter ist nicht da.
+Choisis une carte. | Choose an adapter. | Elige un adaptador. | Wähle einen Adapter.
+
+# --- schéma
+Voir les services | See services | Ver los servicios | Dienste ansehen
+Toi | You | Tú | Du
+PC ou téléphone | PC or phone | PC o teléfono | PC oder Handy
+Tu ouvres Séance dans ton navigateur, sur ce PC ou depuis un autre appareil, et tu choisis un film ou une série. | You open Séance in your browser, on this PC or from another device, and choose a film or series. | Abres Séance en tu navegador, en este PC o desde otro dispositivo, y eliges una película o una serie. | Du öffnest Séance im Browser, auf diesem PC oder einem anderen Gerät, und wählst einen Film oder eine Serie.
+Régler les appareils | Set up devices | Ajustar los dispositivos | Geräte einrichten
+Le seul écran | The only screen | La única pantalla | Die Oberfläche
+Reçoit ta demande et la confie à Radarr pour un film, à Sonarr pour une série. Séance surveille aussi les autres programmes. | Takes your request and hands it to Radarr for a film, or Sonarr for a series. Séance also watches over the other programs. | Recibe tu petición y se la pasa a Radarr si es una película o a Sonarr si es una serie. Séance también vigila los demás programas. | Nimmt deinen Wunsch an und gibt ihn bei Filmen an Radarr, bei Serien an Sonarr weiter. Séance überwacht auch die anderen Programme.
+Les films | Films | Las películas | Filme
+Demande à Prowlarr de chercher le film, choisit une version selon tes réglages, l’envoie à qBittorrent, puis range et renomme le fichier. | Asks Prowlarr to search for the film, picks a version based on your settings, sends it to qBittorrent, then files and renames it. | Pide a Prowlarr que busque la película, elige una versión según tus ajustes, la envía a qBittorrent y luego guarda y renombra el archivo. | Lässt Prowlarr nach dem Film suchen, wählt eine Version nach deinen Einstellungen, schickt sie an qBittorrent und legt die Datei dann umbenannt ab.
+Les séries | Series | Las series | Serien
+Fait comme Radarr pour les séries, et guette les nouveaux épisodes des saisons que tu suis. | Does the same as Radarr for series, and watches for new episodes of the seasons you follow. | Hace lo mismo que Radarr con las series y está atento a los nuevos episodios de las temporadas que sigues. | Macht dasselbe wie Radarr für Serien und achtet auf neue Folgen der Staffeln, die du verfolgst.
+La recherche | Search | La búsqueda | Suche
+Interroge toutes tes sources à la demande de Radarr ou Sonarr, et leur rend les versions trouvées. | Searches all your sources when Radarr or Sonarr asks, and hands back the versions it finds. | Consulta todas tus fuentes cuando se lo piden Radarr o Sonarr y les devuelve las versiones encontradas. | Durchsucht auf Anfrage von Radarr oder Sonarr alle deine Quellen und gibt ihnen die gefundenen Versionen zurück.
+Le téléchargement | Download | La descarga | Download
+Télécharge la version que Radarr ou Sonarr a choisie. | Downloads the version Radarr or Sonarr has chosen. | Descarga la versión que ha elegido Radarr o Sonarr. | Lädt die von Radarr oder Sonarr gewählte Version herunter.
+Voir les arrivées | See arrivals | Ver las llegadas | Unterwegs ansehen
+Le passage protégé | Protected route | El paso protegido | Geschützter Weg
+Cache ton adresse pendant les téléchargements. S’il se coupe, qBittorrent s’arrête au lieu de passer par ta connexion normale. | Hides your address during downloads. If it drops, qBittorrent stops instead of using your normal connection. | Oculta tu dirección durante las descargas. Si se corta, qBittorrent se detiene en vez de usar tu conexión normal. | Verbirgt deine Adresse beim Herunterladen. Bricht es ab, stoppt qBittorrent, statt deine normale Verbindung zu nutzen.
+Régler le VPN | Set up the VPN | Ajustar la VPN | VPN einrichten
+Tes sources | Your sources | Tus fuentes | Deine Quellen
+Les sites où Prowlarr cherche, et les partages d’où viennent les fichiers. | The sites Prowlarr searches, and the peers the files come from. | Los sitios donde busca Prowlarr y los usuarios de los que vienen los archivos. | Die Seiten, die Prowlarr durchsucht, und die Teilnehmer, von denen die Dateien kommen.
+Voir mes sources | See my sources | Ver mis fuentes | Meine Quellen ansehen
+Disque | Disk | Disco | Festplatte
+Films et séries | Films and series | Películas y series | Filme und Serien
+Tes films et tes séries, un dossier par titre. | Your films and series, one folder per title. | Tus películas y series, una carpeta por título. | Deine Filme und Serien, ein Ordner pro Titel.
+Voir la bibliothèque | See the library | Ver la biblioteca | Bibliothek ansehen
+Une fois le fichier rangé, trouve les sous-titres dans tes langues, les cale sur la voix et les ajoute. | Once the file is filed, finds subtitles in your languages, matches them to the voices and adds them. | Cuando el archivo está guardado, encuentra los subtítulos en tus idiomas, los ajusta a la voz y los añade. | Sobald die Datei abgelegt ist, findet es Untertitel in deinen Sprachen, passt sie an die Stimmen an und fügt sie hinzu.
+Régler les langues | Set languages | Ajustar los idiomas | Sprachen einstellen
+Réglé avec Docker | Set with Docker | Ajustada con Docker | Mit Docker eingerichtet
+Pas de VPN | No VPN | Sin VPN | Kein VPN
+Connecté | Connected | Conectada | Verbunden
+{0} libres | {0} free | {0} libres | {0} frei
+Le chemin de ta demande, du choix du titre au fichier rangé. Touche un élément pour voir ses liens. | The path your request takes, from choosing a title to the filed copy. Select an item to see its links. | El camino de tu petición, desde que eliges el título hasta el archivo guardado. Toca un elemento para ver sus conexiones. | Der Weg deines Wunsches, vom gewählten Titel bis zur abgelegten Datei. Tippe auf ein Element, um seine Verbindungen zu sehen.
+
+# --- accès depuis un autre appareil
+À faire sur le PC. | Do this on the PC. | Hazlo en el PC. | Bitte auf dem PC erledigen.
+À faire sur le serveur. | Do this on the server. | Hazlo en el servidor. | Bitte auf dem Server erledigen.
+Les clés d’accès demandent une adresse avec un nom, en HTTPS. | Passkeys need an address with a name, over HTTPS. | Las claves de acceso necesitan una dirección con nombre, en HTTPS. | Passkeys brauchen eine Adresse mit Namen, über HTTPS.
+L’accès des autres appareils est coupé. Active-le dans Paramètres, partie Réseau et appareils, ou avec SEANCE_ACCES_RESEAU=1 dans .env. | Access for other devices is off. Turn it on in Settings, Network and devices, or with SEANCE_ACCES_RESEAU=1 in .env. | El acceso de otros dispositivos está cortado. Actívalo en Ajustes, Red y dispositivos, o con SEANCE_ACCES_RESEAU=1 en .env. | Der Zugriff für andere Geräte ist aus. Aktiviere ihn unter Einstellungen, Netzwerk und Geräte, oder mit SEANCE_ACCES_RESEAU=1 in .env.
+Demande refusée depuis {0} sur le port principal. Si c’est bien cet ordinateur, ajoute SEANCE_SOURCES={1} dans .env. | Request from {0} refused on the main port. If it really is this computer, add SEANCE_SOURCES={1} to .env. | Petición desde {0} rechazada en el puerto principal. Si es este ordenador, añade SEANCE_SOURCES={1} en .env. | Anfrage von {0} am Hauptport abgelehnt. Wenn es dieser Computer ist, füge SEANCE_SOURCES={1} in .env hinzu.

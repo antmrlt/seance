@@ -185,10 +185,6 @@ test('langue : un profil jumeau par langue, créé une fois, caché de la liste'
   assert.equal(dernier('movie').corps.qualityProfileId, 7)
   await api('POST', 'films', { tmdbId: 5, profil: '4', langue: 'vo' })
   assert.equal(dernier('movie').corps.qualityProfileId, 4)
-  for (const [langue, nom, voulue] of [['en', 'anglais', { id: 1, name: 'English' }], ['es', 'espagnol', { id: 3, name: 'Spanish' }], ['de', 'allemand', { id: 4, name: 'German' }]]) {
-    await api('POST', 'films', { tmdbId: 5, profil: '4', langue })
-    assert.deepEqual([dernier('qualityprofile').corps.name, dernier('qualityprofile').corps.language], [`HD-1080p · ${nom}`, voulue])
-  }
 })
 
 test('voir les versions sans rien ajouter : le film n’est ajouté qu’au choix, et retiré si Radarr refuse', async () => {
@@ -256,8 +252,6 @@ test('séries : recherche, ajout des seules saisons choisies, profil VF créé u
   assert.deepEqual(ajout.seasons.map((x) => [x.seasonNumber, x.monitored]), [[0, false], [1, false], [2, true]])
   assert.deepEqual([ajout.qualityProfileId, ajout.monitorNewItems, ajout.addOptions.searchForMissingEpisodes], [9, 'all', true])
   assert.ok(ajout.rootFolderPath.endsWith('series\\'))
-  await api('POST', 'series', { tvdbId: 371980, profil: 4, langue: 'de', saisons: [2] })
-  assert.deepEqual([dernier('customformat').corps.name, dernier('customformat').corps.specifications[0].fields[0].value, dernier('qualityprofile').corps.name, dernier('qualityprofile').corps.minFormatScore], ['Allemand (Séance)', 4, 'HD-1080p · allemand', 1000])
 })
 
 test('séries : versions d’une saison par source, puis choix qui ajoute la série avec cette saison', async () => {

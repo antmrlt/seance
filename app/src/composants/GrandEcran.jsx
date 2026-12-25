@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CODE } from '../langue.js'
 import { api, teinte } from '../outils.js'
 import { Halo } from './Affiche.jsx'
 import { Avis } from './Avis.jsx'
@@ -18,7 +19,7 @@ function useDetails(film) {
     if (!chemin) return
     let fini = false
     const recevoir = (d) => !fini && setRecu({ chemin, ...d })
-    api('GET', chemin).then(recevoir, () => recevoir(AUCUN))
+    api('GET', `${chemin}?langue=${CODE}`).then(recevoir, () => recevoir(AUCUN))
     return () => {
       fini = true
     }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
+import { LOCALE, S } from '../langue.js'
 import { arrivees, texteEtat } from '../modele.js'
 import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
 import { ActionPrincipale } from './Carte.jsx'
@@ -9,7 +10,7 @@ import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
 import { Versions } from './Versions.jsx'
 
-const jour = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+const jour = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
 const ETATS = { pret: 'Là', route: 'En route', manquant: 'Manquant', ignore: 'Pas demandé' }
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
 
@@ -134,7 +135,7 @@ export function FicheSerie({ id, fermer }) {
               {arrivee && (
                 <div className="fiche-arrivee">
                   <p className={arrivee.bloque ? 'souci' : 'texte-second'}>
-                    {t?.episode && <strong>{t.episode} · </strong>}
+                    {t?.episode && <strong>{S(t.episode)} · </strong>}
                     {arrivee.texte}
                   </p>
                   <Etapes etapes={arrivee.etapes} progression={t && t.etape === 'telechargement' ? t.progression : null} />

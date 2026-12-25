@@ -5,10 +5,7 @@ import { Icone } from './Icone.jsx'
 
 export const NOMS_LANGUES = { fre: 'Français', eng: 'Anglais', spa: 'Espagnol', ger: 'Allemand', ita: 'Italien', por: 'Portugais', dut: 'Néerlandais', ara: 'Arabe', jpn: 'Japonais', kor: 'Coréen' }
 
-/** Toujours visibles ; les autres se déplient. */
-const COURANTES = ['fre', 'eng', 'spa', 'ger']
-
-/** Les langues courantes et celles choisies d'abord ; les autres se déplient. */
+/** Les langues choisies d'abord ; les autres se déplient. */
 function Choix({ titre, choisies, basculer, toutes }) {
   const [ouvert, setOuvert] = useState(false)
   return (
@@ -20,7 +17,7 @@ function Choix({ titre, choisies, basculer, toutes }) {
             Toutes
           </button>
         )}
-        {Object.entries(NOMS_LANGUES).filter(([code]) => ouvert || COURANTES.includes(code) || choisies.includes(code)).map(([code, nom]) => (
+        {Object.entries(NOMS_LANGUES).filter(([code]) => ouvert || choisies.includes(code)).map(([code, nom]) => (
           <button key={code} type="button" className="pastille" aria-pressed={choisies.includes(code)} onClick={() => basculer(code)}>
             {nom}
           </button>

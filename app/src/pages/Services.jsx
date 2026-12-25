@@ -3,6 +3,7 @@ import { useSeance } from '../App.jsx'
 import { Bouton, Roue } from '../composants/Bouton.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
+import { S } from '../langue.js'
 import { api, DISTANT } from '../outils.js'
 
 /** La liste des programmes, relue toutes les 2 secondes (chaque seconde pendant une opération). */
@@ -30,7 +31,7 @@ function useSysteme() {
 }
 
 function texteEtat(s) {
-  if (s.activite) return s.activite
+  if (s.activite) return S(s.activite)
   if (!s.installe) return 'Pas installé'
   const v = s.version ? ` · ${s.version}` : ''
   if (s.enMarche === null) return `Installé${v}`
@@ -63,13 +64,13 @@ function Ligne({ s, occupe, relire, docker }) {
     <li className="source service">
       <div className="service-texte">
         <h3>
-          {s.titre}{' '}
+          {S(s.titre)}{' '}
           <span className={`service-etat ${classe}`} role="status">
             {s.activite && <Roue />}
             {texteEtat(s)}
           </span>
         </h3>
-        <p className="texte-second">{s.role}</p>
+        <p className="texte-second">{S(s.role)}</p>
         {s.disponible && <p className="service-maj">Version {s.disponible} disponible</p>}
       </div>
       <div className="source-actions">
@@ -134,7 +135,7 @@ function Operation({ t, masquer }) {
   return (
     <section className={`operation${t.erreur ? ' en-erreur' : ''}`} aria-live="polite">
       <div className="operation-tete">
-        <h3>{t.titre}</h3>
+        <h3>{S(t.titre)}</h3>
         {encours ? (
           <span className="verification">
             <span className="point-vivant" aria-hidden="true" />
@@ -153,12 +154,12 @@ function Operation({ t, masquer }) {
         {t.etapes.map((e, i) => (
           <li key={i} className={`operation-etape ${e.etat}`}>
             {e.etat === 'encours' ? <span className="point-vivant" aria-hidden="true" /> : <Icone nom={ICONES[e.etat] ?? 'droite'} taille={16} />}
-            <span>{e.texte}</span>
-            {e.detail && <small>{e.detail}</small>}
+            <span>{S(e.texte)}</span>
+            {e.detail && <small>{S(e.detail)}</small>}
           </li>
         ))}
       </ol>
-      {t.fin && t.erreur && <p className="souci operation-erreur">{t.erreur}</p>}
+      {t.fin && t.erreur && <p className="souci operation-erreur">{S(t.erreur)}</p>}
     </section>
   )
 }

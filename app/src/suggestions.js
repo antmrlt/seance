@@ -1,5 +1,6 @@
 // La page Découvrir : réunir les listes et ce que les sources ont, puis en faire des rangées et des filtres. Sans React.
-import { genre } from './outils.js'
+import { S } from './langue.js'
+import { genreBrut } from './outils.js'
 
 export const cleDe = (s) => (s.type === 'serie' ? `s${s.tvdbId}` : `f${s.tmdbId}`)
 const valeur = (d) => (d.etat === 'ok' ? (d.francais ? 2 : 1) : 0)
@@ -41,7 +42,7 @@ const FAMILLES = {
   documentaire: ['documentaire']
 }
 const FAMILLE_DE = new Map(Object.entries(FAMILLES).flatMap(([f, l]) => l.map((g) => [g, f])))
-export const genresDe = (s) => [...new Set((s.genres ?? []).map((g) => FAMILLE_DE.get(genre(g))).filter(Boolean))]
+export const genresDe = (s) => [...new Set((s.genres ?? []).map((g) => FAMILLE_DE.get(genreBrut(g))).filter(Boolean))]
 
 const connus = (a, b) => (b.votes ?? 0) - (a.votes ?? 0)
 /** Une note ne compte que si assez de monde l'a donnée. Sur 10, celle qu'on préfère d'abord, l'autre si elle manque. */
@@ -85,7 +86,7 @@ export function definitions(annee = new Date().getFullYear(), source = 'allocine
     { cle: 'notes', titre: 'Les films les mieux notés', prend: (s) => film(s) && notee(s, source) >= 7.3, ordre: (l) => parNote(l, source) },
     { cle: 'series-notees', titre: 'Les séries les mieux notées', prend: (s) => s.type === 'serie' && notee(s, source) >= 8, ordre: (l) => parNote(l, source) },
     { cle: 'classiques', titre: 'Les classiques', prend: (s) => film(s) && s.annee > 0 && s.annee <= annee - 20, ordre: alterner },
-    ...Object.keys(FAMILLES).map((g) => ({ cle: `genre-${g}`, titre: majuscule(g), prend: (s) => genresDe(s).includes(g), ordre: alterner })),
+    ...Object.keys(FAMILLES).map((g) => ({ cle: `genre-${g}`, titre: majuscule(S(g)), prend: (s) => genresDe(s).includes(g), ordre: alterner })),
     { cle: 'reste', titre: 'Tout ce que tes sources ont', prend: () => true, ordre: alterner }
   ]
 }

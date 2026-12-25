@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { accord, api } from '../outils.js'
-import { EN_LANGUE, nomProfil } from '../preferences.jsx'
+import { nomProfil } from '../preferences.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 
+const LANGUE = { vf: 'en VF', vo: 'en VO', tous: 'toutes langues' }
 /** Par défaut : toute la série si elle est courte, sinon la première saison pour commencer. */
 const parDefaut = (saisons) => new Set(saisons.length <= 3 ? saisons.map((x) => x.numero) : saisons.slice(0, 1).map((x) => x.numero))
 
@@ -88,7 +89,7 @@ export function ChoixSaisons({ cible, prefs, fermer }) {
         </ul>
       )}
       <p className="texte-tertiaire saisons-reglages">
-        {[profil && nomProfil(profil.nom), EN_LANGUE[prefs.langue], prefs.leger ? 'le plus léger' : 'meilleure qualité'].filter(Boolean).join(' · ')}
+        {[profil && nomProfil(profil.nom), LANGUE[prefs.langue], prefs.leger ? 'le plus léger' : 'meilleure qualité'].filter(Boolean).join(' · ')}
       </p>
       <div className="boutons">
         <button type="button" className="bouton ambre" onClick={ajouter} disabled={envoi || !saisons || (saisons.length > 0 && !choisies.size)}>
