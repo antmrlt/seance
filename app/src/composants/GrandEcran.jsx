@@ -93,24 +93,26 @@ export function GrandEcran({ film, fermer, infos, actions, fin, children }) {
           <Icone nom="gauche" />
           Retour
         </button>
-        <div className="film-texte">
-          <Titre titre={film.titre} />
-          <p className="film-infos">
-            {infos}
-            {d.realisation.length > 0 && <span>Un film de {d.realisation.join(', ')}</span>}
-          </p>
-          <Avis film={film} />
-          <p className="film-resume">{d.resume || film.resume || 'Pas de résumé.'}</p>
-          <div className="boutons">
-            {actions}
-            {d.bandeAnnonce && (
-              <a className="bouton discret" href={d.bandeAnnonce} target="_blank" rel="noreferrer">
-                <Icone nom="lecture" taille={16} />
-                Bande-annonce
-              </a>
-            )}
-            {fin}
+        <div className="film-bas">
+          <div className="film-texte">
+            <Titre titre={film.titre} />
+            <p className="film-infos">
+              {infos}
+              {d.realisation.length > 0 && <span>Un film de {d.realisation.join(', ')}</span>}
+            </p>
+            <p className="film-resume">{d.resume || film.resume || 'Pas de résumé.'}</p>
+            <div className="boutons">
+              {actions}
+              {d.bandeAnnonce && (
+                <a className="bouton discret" href={d.bandeAnnonce} target="_blank" rel="noreferrer">
+                  <Icone nom="lecture" taille={16} />
+                  Bande-annonce
+                </a>
+              )}
+              {fin}
+            </div>
           </div>
+          <Avis film={film} />
         </div>
       </div>
       {children}

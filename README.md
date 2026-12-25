@@ -30,7 +30,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Page **Découvrir** : les titres du moment et ceux que tes sources proposent, filtrés par type et par genre.
 - Fiche en pleine page : image du film, note, résumé, bande-annonce, distribution, et les versions de tes sources avec leur langue, leur résolution et leur taille.
 - L'adresse retient la page, la recherche, les filtres et la fiche ouverte : actualiser ou revenir en arrière ramène au même endroit.
-- Note des spectateurs d'AlloCiné sur les cartes et dans le tri « Les mieux notés », avec celle de la presse sur les fiches, et un lien vers la page Letterboxd des films.
+- Note des spectateurs d'AlloCiné sur les cartes et dans le tri « Les mieux notés », avec celle de la presse sur les fiches.
 - Suivi de chaque arrivée en quatre étapes (version, téléchargement, rangement, sous-titres), avec pause et annulation.
 - Sous-titres trouvés, synchronisés sur la voix et intégrés au fichier, dans les langues de ton choix ; tri des pistes audio.
 - Changement de version d'un film ou d'une saison.
@@ -332,7 +332,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et la fiche cherche les versions avec le titre français.
 - Ouvrir la fiche d'un film ou d'une série pas encore ajoutés interroge toutes tes sources ; les versions trouvées sont gardées dix minutes.
 - L'image, la distribution et la bande-annonce viennent des services de fiches de Radarr et de Sonarr. Pour les séries, il n'y a ni bande-annonce ni réalisation, et les noms des rôles sont en anglais.
-- AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles des 300 titres les plus en vue de Découvrir, une toutes les 2,5 secondes. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note. Letterboxd bloque les programmes : Séance n'affiche pas ses notes, seulement un lien.
+- AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles des 300 titres les plus en vue de Découvrir, une toutes les 2,5 secondes. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 - Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
 - Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 seulement, certificat Let's Encrypt compris.

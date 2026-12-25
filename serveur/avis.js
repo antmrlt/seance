@@ -1,7 +1,7 @@
 // Les notes d'AlloCiné : celle des spectateurs est la note de référence de Séance. Lues quand une fiche s'ouvre et, pour
 // les cartes de Découvrir, une à une en arrière-plan, les titres les plus en vue seulement. Gardées une semaine.
 // AlloCiné n'a pas d'API ouverte et interdit sa recherche aux robots, pas ses fiches : c'est Wikidata qui donne le
-// numéro de la fiche. Letterboxd refuse les programmes (contrôle Cloudflare) : l'interface n'y met qu'un lien.
+// numéro de la fiche. Letterboxd refuse les programmes (contrôle Cloudflare) : ses notes ne sont pas lues.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
