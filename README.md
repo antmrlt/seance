@@ -326,7 +326,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 - Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
-- Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 et un certificat auto-signé, pas avec Let's Encrypt.
+- Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 seulement, certificat Let's Encrypt compris.
 - L'enregistrement automatique a été essayé dans Edge sur des données de démonstration, pas avec de vrais téléchargements de Radarr et Sonarr, ni dans Firefox ou Safari.
 
 ## Désinstaller
