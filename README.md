@@ -122,7 +122,11 @@ Lance `docker compose up -d`, lis le code d'installation avec `docker compose ex
 
 **Si nginx est déjà sur le serveur**, ou si les ports 80 et 443 sont pris, le script n'installe pas Caddy. Il écrit une configuration nginx dans `config/nginx/seance.conf` et affiche les commandes à lancer (copie, vérification, puis `certbot` pour le certificat) : il ne modifie pas le système lui-même. À la main, les étapes sont en tête de [`docker/nginx.conf`](docker/nginx.conf), avec `docker-compose.nginx.yml` à la place de `docker-compose.internet.yml`.
 
-Avec l'un ou l'autre, seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
+**Si [BunkerWeb](https://www.bunkerweb.io) sert déjà une autre application sur le serveur**, Séance passe par lui, sur un nom à elle (un sous-domaine suffit, avec un enregistrement A). Le script le reconnaît, prépare un `docker-compose.override.yml` et, avec ton accord, le pose à côté du compose de BunkerWeb puis recrée ses conteneurs : l'autre site est coupé un court instant. Ce fichier passe BunkerWeb en plusieurs sites et règle celui de Séance (méthodes `PUT` et `DELETE`, vidéos sans copie sur le disque, pas de bannissement sur les réponses 401). Pour défaire, supprime-le et relance `docker compose up -d` dans ce dossier. Les deux piles se rejoignent sur le réseau `seance-facade`, sans sortie vers Internet.
+
+N'ajoute pas d'enregistrement AAAA pour ce nom si le réseau Docker de BunkerWeb n'a pas l'IPv6 : tous les visiteurs en IPv6 auraient la même adresse, et les essais ratés de l'un bloqueraient les autres.
+
+Dans les trois cas, seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
 
 Avec le VPN en plus : `COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml:docker-compose.internet.yml`. Vérifie que ton hébergeur accepte le torrent : beaucoup l'interdisent ou suspendent le serveur à la première plainte.
 
@@ -322,6 +326,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - Sur la page Découvrir, la mention VF est déduite des noms de fichiers, et « Voir les versions » cherche avec le titre français.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
 - Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
+- Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 et un certificat auto-signé, pas avec Let's Encrypt.
 - L'enregistrement automatique a été essayé dans Edge sur des données de démonstration, pas avec de vrais téléchargements de Radarr et Sonarr, ni dans Firefox ou Safari.
 
 ## Désinstaller

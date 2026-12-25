@@ -1,0 +1,23 @@
+# Séance sur un serveur où BunkerWeb tient déjà les ports 80 et 443 pour une autre application : il prend la place de
+# Caddy. Les deux piles se rejoignent sur un réseau à elles, sans sortie vers Internet :
+#   docker network create --internal seance-facade
+# Dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.bunkerweb.yml
+#   SEANCE_DOMAINE=seance.exemple.fr
+# BunkerWeb a aussi besoin de docker/bunkerweb.override.yml : installation/installer.sh le prépare et le pose.
+services:
+  seance:
+    environment:
+      SEANCE_DOMAINE: ${SEANCE_DOMAINE:?Mets ton nom de domaine dans .env}
+    networks:
+      default: {}
+      pare-feu: {}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  pare-feu:
+    name: seance-facade
+    external: true

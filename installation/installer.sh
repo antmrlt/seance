@@ -3,6 +3,7 @@
 #   bash installation/installer.sh          (--aide : les options, pour répondre sans questions)
 # Relancer est sans danger : les réponses précédentes sont proposées, et les autres réglages de .env sont gardés.
 # Ne touche jamais au système : quand un nginx est déjà là, sa configuration est écrite à côté, à toi de la copier.
+# Quand un BunkerWeb d'une autre application est là, il lui ajoute Séance, et seulement si tu dis oui.
 # Les apostrophes typographiques des textes sont voulues.
 # shellcheck disable=SC1112
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -163,7 +164,9 @@ Sans option, quelques questions : Jellyfin, le dossier des médias, le nom de do
   --media DOSSIER       dossier des films et séries
   --domaine NOM         ouvre Séance sur Internet à cette adresse, en HTTPS
   --local               pas de nom de domaine
-  --relais caddy|nginx  qui fait le HTTPS (choisi tout seul sinon)
+  --relais caddy|nginx|bunkerweb
+                        qui fait le HTTPS (choisi tout seul sinon)
+  --brancher            ajoute Séance au BunkerWeb déjà en route, sans le demander
   --vpn                 fait passer qBittorrent par Proton VPN
   --vpn-fichier FICHIER la même chose, avec la clé du fichier WireGuard de Proton
   --sans-vpn            pas de VPN, ou le retire
@@ -172,7 +175,7 @@ Sans option, quelques questions : Jellyfin, le dossier des médias, le nom de do
 FIN
 }
 
-OPT_JELLYFIN='' OPT_RESEAU='' OPT_MEDIA='' OPT_DOMAINE='' OPT_LOCAL=0 OPT_RELAIS='' OPT_VPN='' OPT_VPN_FICHIER='' OUI=0
+OPT_JELLYFIN='' OPT_RESEAU='' OPT_MEDIA='' OPT_DOMAINE='' OPT_LOCAL=0 OPT_RELAIS='' OPT_VPN='' OPT_VPN_FICHIER='' OPT_BRANCHER=0 OUI=0
 valeur_de() { [ $# -ge 2 ] && [ -n "$2" ] || echouer "Il manque la valeur de $1."; }
 while [ $# -gt 0 ]; do
   case $1 in
@@ -201,6 +204,7 @@ while [ $# -gt 0 ]; do
     --relais=*) OPT_RELAIS=${1#*=} ;;
     --vpn) OPT_VPN=oui ;;
     --sans-vpn) OPT_VPN=non ;;
+    --brancher) OPT_BRANCHER=1 ;;
     --vpn-fichier)
       valeur_de "$@"
       OPT_VPN_FICHIER=$2
@@ -216,7 +220,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case $OPT_RELAIS in '' | caddy | nginx) ;; *) echouer '--relais : caddy ou nginx.' ;; esac
+case $OPT_RELAIS in '' | caddy | nginx | bunkerweb) ;; *) echouer '--relais : caddy, nginx ou bunkerweb.' ;; esac
 [ "$OPT_LOCAL" = 0 ] || [ -z "$OPT_DOMAINE" ] || echouer '--local et --domaine se contredisent.'
 if [ -n "$OPT_VPN_FICHIER" ]; then
   [ "$OPT_VPN" != non ] || echouer '--sans-vpn et --vpn-fichier se contredisent.'
@@ -440,6 +444,94 @@ lire_domaine() {
   DOMAINE=$d
 }
 
+# ---------- le BunkerWeb d'une autre application ----------
+
+# Un conteneur en marche, d'après le nom de son image.
+par_image() { docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | awk -v m="$1" '$2 ~ m { print $1; exit }' || true; }
+etiquette() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.$2\"}}" "$1" 2>/dev/null || true; }
+# docker compose dans son dossier à lui, sans les variables qui concernent Séance.
+chez_bunkerweb() {
+  (cd -- "$BW_DOSSIER" && env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PATH_SEPARATOR docker compose -p "$BW_PROJET" "$@")
+}
+# Remplit BW_ID (le pare-feu), BW_PLAN (son planificateur), leur dossier, et BW_NOMS (les noms qu'il sert déjà).
+chercher_bunkerweb() {
+  BW_DOSSIER='' BW_PROJET='' BW_BASE='' BW_NOMS='' BW_CONFIG=''
+  BW_ID=$(par_image '(^|/)bunkerweb(:|@|$)')
+  BW_PLAN=$(par_image '(^|/)bunkerweb-scheduler(:|@|$)')
+  [ -n "$BW_ID" ] && [ -n "$BW_PLAN" ] || return 0
+  BW_DOSSIER=$(etiquette "$BW_PLAN" project.working_dir)
+  BW_PROJET=$(etiquette "$BW_PLAN" project)
+  BW_BASE=$(etiquette "$BW_PLAN" project.config_files)
+  BW_BASE=${BW_BASE%%,*}
+  [ -d "$BW_DOSSIER" ] && [ -f "$BW_BASE" ] || return 0
+  # Son fichier de base et son .env seuls : ce que nous y avons déjà ajouté ne compte pas.
+  BW_CONFIG=$(chez_bunkerweb -f "$BW_BASE" config 2>/dev/null || true)
+  BW_NOMS=$(sed -n '/^ *SERVER_NAME: /{s///p;q}' <<<"$BW_CONFIG" | tr -d "\"'")
+}
+# Écrit le fragment à poser chez BunkerWeb, puis le pose si tu es d'accord.
+brancher_bunkerweb() {
+  local reglages fragment cible ancien='' raison='' site
+  reglages=$(env_get CONFIG)
+  reglages=${reglages:-./config}
+  mkdir -p "$reglages/bunkerweb" || echouer "Impossible d'écrire dans $reglages."
+  fragment=$reglages/bunkerweb/docker-compose.override.yml
+  case $fragment in /*) ;; *) fragment=$RACINE/${fragment#./} ;; esac
+  site=${BW_NOMS%% *}
+  if ! [[ $BW_NOMS =~ ^[A-Za-z0-9.\ -]+$ ]]; then
+    avertir "Je n'arrive pas à lire les noms servis par BunkerWeb : ajoute Séance à la main, d'après docker/bunkerweb.override.yml."
+    return
+  fi
+  sed -e "s/@PAREFEU@/$(etiquette "$BW_ID" service)/g" -e "s/@PLANIFICATEUR@/$(etiquette "$BW_PLAN" service)/g" \
+    -e "s/@SITE@/$site/g" -e "s/@NOMS@/$BW_NOMS/g" -e "s/@SEANCE@/$DOMAINE/g" docker/bunkerweb.override.yml | tr -d '\r' >"$fragment"
+  if [ -n "${SUDO_UID:-}" ]; then chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$reglages/bunkerweb" "$fragment"; fi
+  cible=$BW_DOSSIER/docker-compose.override.yml
+
+  if [ -e "$cible" ] && ! grep -q 'Généré par Séance' <<<"$(head -n 1 "$cible")"; then
+    raison="ce dossier a déjà son docker-compose.override.yml"
+  elif grep -qE '^ *MULTISITE: .?yes' <<<"$BW_CONFIG"; then
+    raison="BunkerWeb sert déjà plusieurs sites avec ses propres réglages"
+  elif grep -qsE '^[[:space:]]*COMPOSE_FILE=' "$BW_DOSSIER/.env"; then
+    raison="son .env fixe COMPOSE_FILE"
+  elif ! chez_bunkerweb -f "$BW_BASE" -f "$fragment" config -q 2>/dev/null; then
+    raison="docker compose refuse le résultat"
+  fi
+  if [ -n "$raison" ]; then
+    avertir "Je ne touche pas à $BW_DOSSIER : $raison. Reporte à la main ce que contient $fragment."
+    return
+  fi
+
+  if [ -f "$cible" ] && cmp -s "$fragment" "$cible"; then
+    dire 'BunkerWeb connaît déjà Séance.'
+    chez_bunkerweb up -d >/dev/null 2>&1 || avertir "« docker compose up -d » a échoué dans $BW_DOSSIER."
+    return
+  fi
+  if [ "$OPT_BRANCHER" = 0 ]; then
+    dire "BunkerWeb sert $BW_NOMS depuis $BW_DOSSIER. Pour lui ajouter Séance, ce script y pose un fichier"
+    dire 'docker-compose.override.yml et recrée ses conteneurs : ton site est coupé un court instant.'
+    if [ "$OUI" = 1 ]; then REPONSE=non; else oui_non 'Le faire maintenant ?' non; fi
+    if [ "$REPONSE" != oui ]; then
+      dire 'Quand tu voudras :'
+      printf '  cp %q %q && (cd %q && docker compose up -d)\n' "$fragment" "$cible" "$BW_DOSSIER"
+      return
+    fi
+  fi
+  if [ -f "$cible" ]; then
+    ancien=$(mktemp)
+    cp "$cible" "$ancien"
+  fi
+  cp "$fragment" "$cible"
+  if [ -n "${SUDO_UID:-}" ]; then chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$cible"; fi
+  if chez_bunkerweb up -d; then
+    dire "Séance est ajoutée à BunkerWeb. Pour défaire : supprime $cible, puis « docker compose up -d » dans ce dossier."
+  else
+    # Ton site d'abord : on remet ce qu'il y avait.
+    if [ -n "$ancien" ]; then cp "$ancien" "$cible"; else rm -f "$cible"; fi
+    chez_bunkerweb up -d || true
+    avertir "BunkerWeb a refusé : son dossier est remis comme avant. Le fichier préparé reste dans $fragment."
+  fi
+  [ -z "$ancien" ] || rm -f "$ancien"
+}
+
 # ---------- la liste des fichiers compose ----------
 
 contient() {
@@ -500,7 +592,9 @@ lance_a_la_main() { [ -z "$LISTE" ] && existe "$1"; }
 contient docker-compose.yml || FICHIERS=(docker-compose.yml "${FICHIERS[@]}")
 
 AVANT_RELAIS=''
-if contient docker-compose.nginx.yml; then
+if contient docker-compose.bunkerweb.yml; then
+  AVANT_RELAIS=bunkerweb
+elif contient docker-compose.nginx.yml; then
   AVANT_RELAIS=nginx
 elif contient docker-compose.internet.yml || lance_a_la_main relais; then
   AVANT_RELAIS=caddy
@@ -545,6 +639,12 @@ if [ -n "$OPT_DOMAINE" ]; then
 elif [ "$OPT_LOCAL" = 0 ]; then
   titre 'Adresse'
   dire "Avec un nom de domaine qui pointe vers ce serveur, Séance s'ouvre sur Internet en HTTPS."
+  chercher_bunkerweb
+  if [ -n "$BW_NOMS" ]; then
+    premier=${BW_NOMS%% *}
+    dire "BunkerWeb sert déjà $BW_NOMS : un sous-domaine comme seance.${premier#www.} ne coûte rien."
+    dire 'Il te suffit de le créer (enregistrement A vers ce serveur).'
+  fi
   while :; do
     if [ -n "$DOMAINE_ACTUEL" ]; then
       demander "Nom de domaine [$DOMAINE_ACTUEL] (« local » pour ne plus l'ouvrir sur Internet) :" "$DOMAINE_ACTUEL"
@@ -565,14 +665,20 @@ RELAIS=''
 PORT_RELAIS=$(env_get SEANCE_PORT_RELAIS)
 PORT_RELAIS=${PORT_RELAIS:-7912}
 PORT_RELAIS_NOUVEAU=''
+chercher_bunkerweb
 if [ -n "$DOMAINE" ]; then
   if [ -n "$OPT_RELAIS" ]; then
     RELAIS=$OPT_RELAIS
   elif [ "$AVANT_RELAIS" = nginx ]; then
     RELAIS=nginx
+  elif [ "$AVANT_RELAIS" = bunkerweb ]; then
+    RELAIS=bunkerweb
   elif tourne relais; then
     # Les ports 80 et 443 sont pris par notre propre Caddy.
     RELAIS=caddy
+  elif [ -n "$BW_ID" ]; then
+    RELAIS=bunkerweb
+    avertir 'BunkerWeb tient déjà les ports 80 et 443 : Séance passera par lui, sans le Caddy de la pile.'
   elif nginx_installe; then
     RELAIS=nginx
     avertir 'nginx est installé ici : Séance passera par lui, sans le Caddy de la pile.'
@@ -581,6 +687,11 @@ if [ -n "$DOMAINE" ]; then
     avertir "Les ports 80 ou 443 sont déjà pris : pas de Caddy. Ce programme devra relayer vers Séance."
   else
     RELAIS=caddy
+  fi
+  if [ "$RELAIS" = bunkerweb ]; then
+    [ -f docker-compose.bunkerweb.yml ] && [ -f docker/bunkerweb.override.yml ] || echouer 'Il manque docker-compose.bunkerweb.yml ou docker/bunkerweb.override.yml.'
+    [ -n "$BW_NOMS" ] || echouer "BunkerWeb ne tourne pas, ou son dossier est illisible : démarre-le, puis relance."
+    case " ${BW_NOMS,,} " in *" $DOMAINE "*) echouer "BunkerWeb sert déjà $DOMAINE : choisis un autre nom, par exemple seance.${DOMAINE#www.}." ;; esac
   fi
   if [ "$RELAIS" = nginx ]; then
     [ -f docker-compose.nginx.yml ] && [ -f docker/nginx.conf ] || echouer 'Il manque docker-compose.nginx.yml ou docker/nginx.conf.'
@@ -674,19 +785,13 @@ fi
 # La liste des fichiers compose : les nôtres selon les réponses, les autres tels quels.
 if [ "$VPN" = oui ]; then ajouter_fichier docker-compose.vpn.yml; else enlever_fichier docker-compose.vpn.yml; fi
 if [ "$JELLYFIN" = oui ]; then ajouter_fichier docker-compose.jellyfin.yml; else enlever_fichier docker-compose.jellyfin.yml; fi
+for relais in internet:caddy nginx:nginx bunkerweb:bunkerweb; do
+  if [ "${relais#*:}" != "$RELAIS" ]; then enlever_fichier "docker-compose.${relais%:*}.yml"; fi
+done
 case $RELAIS in
-  caddy)
-    enlever_fichier docker-compose.nginx.yml
-    ajouter_fichier docker-compose.internet.yml
-    ;;
-  nginx)
-    enlever_fichier docker-compose.internet.yml
-    ajouter_fichier docker-compose.nginx.yml
-    ;;
-  *)
-    enlever_fichier docker-compose.internet.yml
-    enlever_fichier docker-compose.nginx.yml
-    ;;
+  caddy) ajouter_fichier docker-compose.internet.yml ;;
+  nginx) ajouter_fichier docker-compose.nginx.yml ;;
+  bunkerweb) ajouter_fichier docker-compose.bunkerweb.yml ;;
 esac
 
 # Écriture de .env.
@@ -770,6 +875,11 @@ elif [ "$AVANT_VPN" = oui ]; then
   retirer gluetun
 fi
 
+# Le réseau que Séance et BunkerWeb partagent. Sans sortie : il ne sert qu'à se parler.
+if [ "$RELAIS" = bunkerweb ]; then
+  docker network inspect seance-facade >/dev/null 2>&1 || docker network create --internal seance-facade >/dev/null
+fi
+
 titre 'Démarrage (le premier prend quelques minutes)'
 if ! docker compose up -d --build; then
   if [ "$VPN" = oui ]; then
@@ -820,12 +930,21 @@ case $RELAIS in
       nginx_installe || dire "Autre serveur web que nginx : fais-lui relayer https://$DOMAINE vers 127.0.0.1:$PORT_RELAIS, comme dans ce fichier."
     fi
     ;;
+  bunkerweb)
+    dire "Séance : https://$DOMAINE, une fois branchée sur BunkerWeb."
+    dire "Le nom doit pointer vers ce serveur (enregistrement A), sinon pas de certificat."
+    brancher_bunkerweb
+    ;;
   *)
     dire "Séance : http://127.0.0.1:$PORT"
     dire "Serveur distant ? Sur ton ordinateur : ssh -L $PORT:127.0.0.1:$PORT $QUI@$HOTE, puis la même adresse."
     ;;
 esac
 dire "Films et séries : $DOSSIER_MEDIA"
+# Séance n'est plus derrière BunkerWeb : ce qui lui avait été ajouté ne sert plus.
+if [ "$RELAIS" != bunkerweb ] && grep -qs 'Généré par Séance' "${BW_DOSSIER:-/nulle-part}/docker-compose.override.yml"; then
+  avertir "BunkerWeb annonce encore Séance : supprime $BW_DOSSIER/docker-compose.override.yml, puis « docker compose up -d » là-bas."
+fi
 
 if [ "$JELLYFIN" = oui ]; then
   titre 'Jellyfin : crée ton compte administrateur maintenant'

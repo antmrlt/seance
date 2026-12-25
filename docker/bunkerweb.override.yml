@@ -1,0 +1,36 @@
+# Généré par Séance : ajoute Séance (@SEANCE@) au BunkerWeb de ce dossier.
+# Docker Compose lit ce fichier tout seul à côté de docker-compose.yml.
+# Pour défaire : supprime-le, puis « docker compose up -d ».
+services:
+  @PAREFEU@:
+    networks:
+      - seance-facade
+  @PLANIFICATEUR@:
+    environment:
+      # Un site par nom. Les réglages sans préfixe restent ceux de ton site et servent de base aux deux.
+      MULTISITE: "yes"
+      SERVER_NAME: "@SITE@ @SEANCE@"
+      "@SITE@_SERVER_NAME": "@NOMS@"
+
+      "@SEANCE@_USE_REVERSE_PROXY": "yes"
+      "@SEANCE@_REVERSE_PROXY_URL": "/"
+      "@SEANCE@_REVERSE_PROXY_HOST": "http://seance:7912"
+      "@SEANCE@_REVERSE_PROXY_WS": "no"
+      # BunkerWeb n'admet que GET, POST et HEAD : Séance supprime et modifie aussi.
+      "@SEANCE@_ALLOWED_METHODS": "GET|POST|HEAD|PUT|DELETE"
+      # Une vidéo pèse des gigaoctets : elle passe au fil de l'eau, sans copie sur le disque.
+      "@SEANCE@_REVERSE_PROXY_BUFFERING": "no"
+      # Chercher une version peut prendre plusieurs minutes.
+      "@SEANCE@_REVERSE_PROXY_READ_TIMEOUT": "5m"
+      "@SEANCE@_MAX_CLIENT_SIZE": "1m"
+      # Compresser des réponses privées aide à en deviner le contenu.
+      "@SEANCE@_USE_GZIP": "no"
+      "@SEANCE@_USE_CLIENT_CACHE": "no"
+      "@SEANCE@_SERVE_FILES": "no"
+      # Séance répond 401 tant qu'on n'est pas connecté, et freine elle-même les essais : pas de bannissement.
+      "@SEANCE@_USE_BAD_BEHAVIOR": "no"
+      "@SEANCE@_REFERRER_POLICY": "no-referrer"
+
+networks:
+  seance-facade:
+    external: true
