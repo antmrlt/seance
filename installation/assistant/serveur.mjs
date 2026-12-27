@@ -31,8 +31,7 @@ export function lireReponses(r, faits = {}) {
     jellyfin: oui(r.jellyfin),
     reseau: domaine || faits.publique || r.jellyfin !== true ? '' : oui(r.reseau),
     vpn,
-    cle: vpn === 'oui' ? cle : '',
-    brancher: domaine && faits.bunkerweb ? oui(r.brancher) : 'non'
+    cle: vpn === 'oui' ? cle : ''
   }
 }
 

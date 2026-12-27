@@ -39,7 +39,7 @@ Séance est une application locale qui pilote qBittorrent, Prowlarr, Radarr, Son
 - Ajout de sources avec les filtres de Prowlarr.
 - Compte protégé par un mot de passe (avec, si tu veux, un code du téléphone), ou par une clé d'accès (empreinte, visage).
 - Installation sous Linux par un script, avec Jellyfin en option.
-- Hébergement sur un serveur Linux, ouvert à Internet en HTTPS avec Caddy ou avec ton nginx.
+- Hébergement sur un serveur Linux, ouvert à Internet en HTTPS avec Caddy.
 - Accès depuis un téléphone ou un autre PC à l'adresse `http://seance.local`, avec téléchargement sur l'appareil.
 - Avec Docker et sans Jellyfin, ce que tu demandes s'enregistre sur ton ordinateur dès que c'est prêt.
 - Proton VPN (abonnement payant) ou un autre VPN devant qBittorrent : s'il se coupe, rien ne se télécharge.
@@ -112,7 +112,7 @@ En Docker, c'est Docker qui installe et relance les programmes : les boutons cor
 
 À la première visite, crée tout de suite le compte administrateur : Jellyfin le donne au premier venu. Ce compte est distinct de celui de Séance. Ajoute ensuite deux bibliothèques, `/data/films` et `/data/series`, montées en lecture seule.
 
-Jellyfin n'écoute que sur `127.0.0.1`. Sur un réseau local, le script propose de l'ouvrir aux autres appareils. Avec un nom de domaine, il reste fermé : passe par un tunnel SSH (`ssh -L 8096:127.0.0.1:8096 utilisateur@serveur`). Le script et les relais ne le publient pas sur Internet.
+Jellyfin n'écoute que sur `127.0.0.1`. Sur un réseau local, le script propose de l'ouvrir aux autres appareils. Avec un nom de domaine, il reste fermé : passe par un tunnel SSH (`ssh -L 8096:127.0.0.1:8096 utilisateur@serveur`). Le script et Caddy ne le publient pas sur Internet.
 
 ### Sur un serveur, ouvert à Internet
 
@@ -127,13 +127,9 @@ Lance `docker compose up -d`, lis le code d'installation avec `docker compose ex
 
 [Caddy](https://caddyserver.com) obtient et renouvelle le certificat.
 
-**Si nginx est déjà sur le serveur**, ou si les ports 80 et 443 sont pris, le script n'installe pas Caddy. Il écrit une configuration nginx dans `config/nginx/seance.conf` et affiche les commandes à lancer (copie, vérification, puis `certbot` pour le certificat) : il ne modifie pas le système lui-même. À la main, les étapes sont en tête de [`docker/nginx.conf`](docker/nginx.conf), avec `docker-compose.nginx.yml` à la place de `docker-compose.internet.yml`.
+Le script s'arrête si un autre programme tient déjà les ports 80 ou 443.
 
-**Si [BunkerWeb](https://www.bunkerweb.io) sert déjà une autre application sur le serveur**, Séance passe par lui, sur un nom à elle (un sous-domaine suffit, avec un enregistrement A). Le script le reconnaît, prépare un `docker-compose.override.yml` et, avec ton accord, le pose à côté du compose de BunkerWeb puis recrée ses conteneurs : l'autre site est coupé un court instant. Ce fichier passe BunkerWeb en plusieurs sites et règle celui de Séance (méthodes `PUT` et `DELETE`, vidéos sans copie sur le disque, pas de bannissement sur les réponses 401). Pour défaire, supprime-le et relance `docker compose up -d` dans ce dossier. Les deux piles se rejoignent sur le réseau `seance-facade`, sans sortie vers Internet.
-
-N'ajoute pas d'enregistrement AAAA pour ce nom si le réseau Docker de BunkerWeb n'a pas l'IPv6 : tous les visiteurs en IPv6 auraient la même adresse, et les essais ratés de l'un bloqueraient les autres.
-
-Dans les trois cas, seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
+Seule la page de connexion est joignable : qBittorrent, Prowlarr, Radarr et Sonarr restent sur `127.0.0.1`. Pour ouvrir leurs pages ou voir leurs identifiants, passe par un tunnel SSH : `ssh -L 7900:127.0.0.1:7900 -L 7878:127.0.0.1:7878 utilisateur@serveur`.
 
 Avec le VPN en plus : `COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml:docker-compose.internet.yml`. Vérifie que ton hébergeur accepte le torrent : beaucoup l'interdisent ou suspendent le serveur à la première plainte.
 
@@ -320,7 +316,6 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 | « Accès refusé » avec Docker | `docker compose logs seance` donne l'adresse à ajouter dans `SEANCE_SOURCES` |
 | Pas de certificat HTTPS | Le nom doit pointer vers le serveur et les ports 80 et 443 être ouverts : `docker compose logs relais` dit ce qui bloque |
 | « Trop d'essais » | Attends un quart d'heure, ou utilise une clé d'accès |
-| « Accès refusé » derrière nginx | Attendu en HTTP : lance `certbot` pour passer en HTTPS |
 | Un film prêt ne s'enregistre pas tout seul | Onglet Séance ouvert, réglage « Enregistrer sur cet appareil » allumé, téléchargements multiples autorisés. Sinon « Télécharger ici » |
 | Pas de sous-titres | Journal `C:\Media\outils\sous-titres.log` (Docker : `config/seance/outils/sous-titres.log`), puis le bouton sur la fiche |
 | Un programme ne démarre pas | **Paramètres**, partie **Services**, puis les journaux `seance.log` et `services.log` |
@@ -336,8 +331,7 @@ Sur Windows, Radarr, Sonarr et Prowlarr n'écoutent que le PC, et Séance leur c
 - L'image, la distribution et la bande-annonce viennent des services de fiches de Radarr et de Sonarr. Pour les séries, il n'y a ni bande-annonce ni réalisation, et les noms des rôles sont en anglais.
 - AlloCiné n'a pas d'API ouverte : Séance lit la page du titre quand tu ouvres sa fiche, et prépare en arrière-plan celles de Découvrir, une toutes les 2,5 secondes, en commençant par les titres à l'écran. La première fois, compte plus d'une heure pour 1 800 titres. Elle garde les notes une semaine. En attendant, ou si AlloCiné n'a rien, la carte montre une autre note, ramenée sur 5 et signalée (« TMDB » ou « TV »). Si le site change sa page ou refuse la demande, la note disparaît, sans gêner le reste. Un titre que Wikidata ne relie pas à AlloCiné n'a pas de note.
 - Docker a été essayé avec Docker Engine 29 sur Ubuntu 24.04 (x86-64, WSL2). La version ARM 64 bits n'a tourné qu'en émulation. macOS, Docker Desktop et le téléchargement de séries sous Docker ne sont pas testés.
-- Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur. La configuration nginx a été essayée avec une autorité de certification de test, pas avec Let's Encrypt.
-- Derrière BunkerWeb, Séance a été essayée avec la version 1.6.14 seulement, certificat Let's Encrypt compris.
+- Le script d'installation a été essayé sous WSL2, pas sur un vrai serveur.
 - L'enregistrement automatique a été essayé dans Edge sur des données de démonstration, pas avec de vrais téléchargements de Radarr et Sonarr, ni dans Firefox ou Safari.
 
 ## Désinstaller
@@ -364,7 +358,7 @@ npm run paquet     # dist/Seance-<version>.zip et .exe
 | `interface/` | L'interface compilée |
 | `outils/` | Le script des sous-titres et la ligne de commande de SRT Merger |
 | `installation/`, `construire/` | Installeur Windows, script d'installation Linux et fabrication du paquet |
-| `docker/` | Fichiers utilisés par l'image Docker, configurations de Caddy et de nginx |
+| `docker/` | Fichiers utilisés par l'image Docker, configuration de Caddy |
 | `test/` | Tests et faux services |
 
 ## Licence et crédits

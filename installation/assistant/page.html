@@ -99,9 +99,6 @@ code { padding: 2px 6px; font: 14px ui-monospace, Consolas, monospace; backgroun
         <input type="text" name="domaine" placeholder="films.exemple.fr" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url">
         <small id="aide-domaine">Vide : Séance ne s’ouvre que depuis cette machine.</small>
       </label>
-      <div id="bloc-brancher" hidden>
-        <label class="choix"><input type="checkbox" name="brancher"><span>Ajouter Séance à BunkerWeb<small id="aide-brancher"></small></span></label>
-      </div>
     </section>
 
     <section>
@@ -173,7 +170,6 @@ function erreur(texte, champ) {
 function dependances() {
   const domaine = f.domaine.value.trim()
   $('bloc-reseau').hidden = !f.jellyfin.checked || Boolean(domaine) || faits.publique
-  $('bloc-brancher').hidden = !domaine || !faits.bunkerweb
   $('bloc-cle').hidden = !f.vpn.checked
   $('deplacer').hidden = !faits.mediaConnu || f.media.value.trim() === faits.media
 }
@@ -186,11 +182,6 @@ function remplir() {
   f.vpn.disabled = !faits.tun
   if (!faits.tun) $('aide-vpn').textContent = 'Impossible ici : /dev/net/tun manque. Essaie « sudo modprobe tun », ou demande à ton hébergeur.'
   if (faits.cleVpn) $('aide-cle').textContent = 'Vide : garder la clé déjà enregistrée.'
-  if (faits.bunkerweb) {
-    const premier = faits.bunkerweb.split(' ')[0].replace(/^www\./, '')
-    $('aide-domaine').textContent = `BunkerWeb sert déjà ${faits.bunkerweb} : un sous-domaine comme seance.${premier} suffit (enregistrement A vers ce serveur).`
-    $('aide-brancher').textContent = 'Ses conteneurs sont recréés : ton site est coupé un court instant. Sinon, la commande à lancer sera affichée à la fin.'
-  }
   dependances()
 }
 f.addEventListener('input', dependances)
@@ -210,7 +201,7 @@ f.addEventListener('submit', async (e) => {
   try {
     await api('POST', 'installer', {
       media: f.media.value, jellyfin: f.jellyfin.checked, reseau: f.reseau.checked, domaine: f.domaine.value,
-      brancher: f.brancher.checked, vpn: f.vpn.checked, cle: f.cle.value
+      vpn: f.vpn.checked, cle: f.cle.value
     })
     await lire()
   } catch (x) {
@@ -225,10 +216,7 @@ function etape(journal) {
 function terminer(r) {
   $('ouvrir').href = r.adresse + (r.code ? `/#installation=${r.code}` : '')
   $('fini-texte').textContent = r.code ? 'Il ne reste qu’à créer ton compte.' : 'Ton compte est toujours là : connecte-toi comme d’habitude.'
-  if (r.relais === 'nginx' || r.relais === 'bunkerweb') {
-    $('fini-texte').textContent = 'Il peut rester une étape sur ton serveur web avant que l’adresse réponde : elle est dans les détails.'
-    $('details').open = true
-  } else if (r.relais === 'caddy') $('fini-texte').textContent += ' Le certificat HTTPS peut prendre une minute.'
+  if (r.relais === 'caddy') $('fini-texte').textContent += ' Le certificat HTTPS peut prendre une minute.'
   $('code').hidden = !r.code
   $('code').querySelector('code').textContent = r.code ?? ''
   if (r.jellyfin) {

@@ -7,10 +7,10 @@ import test from 'node:test'
 import { creerAssistant, lireEtat, lireReponses } from '../installation/assistant/serveur.mjs'
 
 const CLE = 'a'.repeat(43) + '='
-const base = { media: './media', domaine: '', jellyfin: false, reseau: false, vpn: false, cle: '', brancher: false }
+const base = { media: './media', domaine: '', jellyfin: false, reseau: false, vpn: false, cle: '' }
 
 test('assistant : réponses vérifiées comme le script les veut', () => {
-  assert.deepEqual(lireReponses(base), { media: './media', domaine: '', jellyfin: 'non', reseau: '', vpn: 'non', cle: '', brancher: 'non' })
+  assert.deepEqual(lireReponses(base), { media: './media', domaine: '', jellyfin: 'non', reseau: '', vpn: 'non', cle: '' })
   assert.equal(lireReponses({ ...base, domaine: 'https://Films.Exemple.fr/' }).domaine, 'films.exemple.fr')
   assert.equal(lireReponses({ ...base, vpn: true, cle: `PrivateKey = ${CLE}\n` }).cle, CLE)
   assert.equal(lireReponses({ ...base, cle: CLE }).cle, '', 'sans VPN, la clé ne sort pas')
