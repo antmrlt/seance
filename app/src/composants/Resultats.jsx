@@ -32,7 +32,7 @@ function Resultat({ r, connu, ajoute }) {
       <button type="button" className="resultat-affiche" title={r.resume || undefined} aria-label={`${r.titre}. Ouvrir la fiche`} onClick={() => (connu ? ouvrirFiche(connu) : ouvrirTitre(r))}>
         <Affiche film={r} />
       </button>
-      <h3>{r.titre}</h3>
+      <h3 title={r.titre}>{r.titre}</h3>
       <p className="resultat-infos">{ligneInfos(serie ? { ...r, saisons: null } : r)}</p>
       {connu ? (
         <p className={`etat ${connu.etat === 'pret' ? 'pret' : 'route'}`}>
