@@ -206,7 +206,7 @@ docker compose exec seance node serveur/compte/secours.js effacer
 
 ### Depuis un téléphone ou un autre PC
 
-**Paramètres**, partie **Réseau et appareils**, bloc **Autres appareils** : active « Accès réseau », puis ouvre `http://seance.local` sur l'autre appareil et saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme les ports et oublie les appareils.
+**Paramètres**, partie **Réseau et appareils**, bloc **Autres appareils** : active l'interrupteur, scanne le QR code avec l'autre appareil (ou ouvre `http://seance.local`), puis saisis le code à 8 chiffres. L'appareil doit être sur le même réseau, et Windows doit classer ce réseau comme « privé ». Couper l'accès ferme les ports et oublie les appareils.
 
 Séance annonce elle-même ce nom sur le réseau (mDNS) : rien à régler sur la box ni sur le téléphone. Il faut un iPhone, un Android 12 ou plus récent, un PC Windows ou un Mac ; sinon, l'adresse en chiffres affichée en dessous marche aussi. Si un autre programme occupe le port 80 du PC, l'adresse devient `http://seance.local:7911`. Si l'accès était déjà activé avant que ce nom existe, coupe-le puis réactive-le pour ouvrir le pare-feu. Avec Docker, Séance n'annonce pas ce nom : mets celui de ton serveur dans `SEANCE_ADRESSE`.
 

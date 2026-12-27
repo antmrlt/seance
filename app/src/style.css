@@ -354,18 +354,55 @@ a.bouton { text-decoration: none; }
 .squelette { width: 100%; }
 .squelette .ligne-fantome { width: 72%; height: 14px; margin: 5px 0 15px; }
 .squelette .ligne-fantome:nth-child(even) { width: 48%; }
-.trajet { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; font-size: 15px; line-height: 24px; }
-.trajet strong { font-weight: 600; }
-.trajet-trait { flex: 1; min-width: 16px; height: 0; border-top: 1px solid var(--texte-3); }
-.trajet.coupe .trajet-trait { border-top: 1px dashed var(--souci); }
 .vpn-etapes { display: grid; gap: 8px; margin: 0; padding-left: 20px; list-style: decimal; color: var(--texte-2); }
 .vpn-etapes li::marker { color: var(--texte-3); }
-/* Adresses et code : à recopier, donc tous à la même taille. */
-.telephone { display: grid; gap: 8px; margin: 4px 0; }
-.telephone div { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; }
-.telephone dt { color: var(--texte-3); }
-.telephone dd { margin: 0; overflow-wrap: anywhere; user-select: all; }
-.telephone code { font: 500 16px/24px ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+
+/* ---------- réseau et appareils : par où ça passe, en trois étapes reliées ---------- */
+.partie { display: grid; gap: 20px; padding: 28px 0 40px; border-top: 1px solid var(--trait); }
+.partie header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 32px; }
+.partie h3 { font: 600 18px/28px var(--titre); }
+.partie p { max-width: 64ch; text-wrap: pretty; }
+.partie header .bouton, .partie .bascule { flex: none; }
+.partie .bascule { padding: 0; }
+.partie .bascule .service-etat { margin: 0; }
+.partie .texte-tertiaire { color: var(--texte-3); font-size: 13px; }
+.chemin { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 32px 16px 28px; border-radius: 12px; background: var(--surface); }
+.chemin li { --rond: 64px; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 6px; text-align: center; }
+.chemin-icone { display: grid; place-items: center; width: var(--rond); height: var(--rond); margin-bottom: 14px; border-radius: 50%; background: var(--surface-3); color: var(--texte); transition: background-color 0.25s, color 0.25s; }
+.chemin strong { font: 600 15px/22px var(--titre); overflow-wrap: anywhere; }
+.chemin-detail { min-height: 20px; font-size: 13px; color: var(--texte-2); }
+.chemin .sur .chemin-icone { background: rgb(143 207 159 / 0.14); color: var(--ok); }
+.chemin .mal .chemin-icone { background: rgb(239 143 125 / 0.14); color: var(--souci); }
+.chemin .mal .chemin-detail { color: var(--souci); }
+.chemin .eteint .chemin-icone { background: none; box-shadow: inset 0 0 0 1px var(--trait-2); color: var(--texte-3); }
+.chemin .eteint :is(strong, .chemin-detail) { color: var(--texte-3); }
+/* D'un rond à l'autre, à mi-hauteur. */
+.chemin-trait { position: absolute; top: calc(var(--rond) / 2 - 1px); right: calc(50% + var(--rond) / 2 + 10px); width: calc(100% - var(--rond) - 20px); height: 2px; border-radius: 1px; background: var(--trait-3); }
+.chemin-trait.eteint, .chemin-trait.coupe { background: repeating-linear-gradient(90deg, var(--trait-3) 0 4px, transparent 4px 10px); }
+.chemin-trait .icone { position: absolute; top: 50%; left: 50%; box-sizing: content-box; padding: 0 6px; transform: translate(-50%, -50%); background: var(--surface); color: var(--souci); }
+/* Un téléchargement en cours : la lumière court d'un bout à l'autre. */
+.chemin-trait.actif { overflow: hidden; }
+.chemin-trait.actif::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--ambre), transparent); animation: court 1.8s linear infinite; }
+@keyframes court { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.chemin-fantome { height: 188px; }
+.appairage { display: flex; align-items: center; gap: 32px; }
+.appairage .qr-image { flex: none; width: 168px; }
+.appairage dl { display: grid; gap: 20px; min-width: 0; }
+.appairage dt { margin-bottom: 4px; color: var(--texte-2); }
+.appairage dd { overflow-wrap: anywhere; }
+.appairage code { font: 500 20px/28px ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: all; }
+.appairage small { display: block; font-size: 13px; color: var(--texte-3); }
+.appairage small code { font-size: 13px; line-height: 20px; color: var(--texte-2); }
+.appairage-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+@media (max-width: 720px) {
+  .partie header:not(:has(.bascule)) { flex-direction: column; }
+  .chemin { padding: 24px 0 20px; }
+  .chemin li { --rond: 52px; padding: 0 2px; }
+  .chemin strong { font-size: 14px; line-height: 20px; }
+  .chemin-detail { font-size: 12px; line-height: 16px; }
+  .chemin-trait { right: calc(50% + var(--rond) / 2 + 6px); width: calc(100% - var(--rond) - 12px); }
+  .appairage { flex-direction: column; align-items: flex-start; gap: 20px; }
+}
 .parametres-contenu > .langues { padding-top: 24px; border-top: 1px solid var(--trait); }
 .barre-droite .bouton-icone[aria-current='page'] { color: var(--texte); background: var(--surface-2); }
 
@@ -694,7 +731,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
 .lien-bouton { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--texte-2); font-size: 13px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--trait-3); }
 .lien-bouton:hover { color: var(--texte); }
 .qr { display: grid; justify-items: center; gap: 12px; margin-top: 16px; text-align: center; font-size: 13px; }
-.qr svg { width: 200px; border-radius: var(--rayon); fill: #0b0b0c; }
+.qr-image { width: 200px; border-radius: var(--rayon); fill: #0b0b0c; }
 .qr-fond { fill: #fff; }
 .qr code { font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: all; }
 .codes-secours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 16px; padding: 16px; border: 1px solid var(--trait-2); border-radius: var(--rayon); background: var(--surface); }

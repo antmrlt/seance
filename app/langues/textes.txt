@@ -751,8 +751,26 @@ Code | Code | Código | Code
 L’accès est activé mais le port ne répond pas. Coupe-le puis réactive-le. | Access is on but the port is not responding. Turn it off, then on again. | El acceso está activado pero el puerto no responde. Córtalo y vuelve a activarlo. | Der Zugriff ist an, aber der Port antwortet nicht. Schalte ihn aus und wieder ein.
 Windows classe ce réseau comme « public » : le pare-feu bloquera le téléphone. Dans Paramètres, Réseau et Internet, Wi-Fi, choisis « Réseau privé ». | Windows treats this network as “public”: the firewall will block the phone. In Windows Settings, Network & internet, Wi-Fi, choose “Private network”. | Windows considera esta red «pública»: el cortafuegos bloqueará el teléfono. En Configuración de Windows, Red e Internet, Wi-Fi, elige «Red privada». | Windows stuft dieses Netzwerk als „öffentlich“ ein: Die Firewall blockiert das Handy. Wähle in den Windows-Einstellungen unter Netzwerk und Internet, WLAN, „Privates Netzwerk“.
 Avec un VPN, qBittorrent ne passe plus que par lui. S’il se coupe, les téléchargements s’arrêtent au lieu de continuer avec ta connexion normale. | With a VPN, qBittorrent only goes through it. If it drops, downloads stop instead of carrying on over your normal connection. | Con una VPN, qBittorrent solo pasa por ella. Si se corta, las descargas se detienen en vez de seguir con tu conexión normal. | Mit einem VPN läuft qBittorrent nur noch darüber. Bricht es ab, stoppen die Downloads, statt über deine normale Verbindung weiterzulaufen.
-␣passe par␣ | ␣goes through␣ | ␣pasa por␣ | ␣läuft über␣
-␣vers␣ | ␣to␣ | ␣hacia␣ | ␣ins␣
+Ta connexion | Your connection | Tu conexión | Deine Verbindung
+Ton adresse est visible | Your address is visible | Tu dirección es visible | Deine Adresse ist sichtbar
+Ton adresse est cachée | Your address is hidden | Tu dirección está oculta | Deine Adresse ist verborgen
+En attente du VPN | Waiting for the VPN | Esperando la VPN | Wartet auf das VPN
+Télécharge tes films | Downloads your films | Descarga tus películas | Lädt deine Filme
+Les autres pairs | Other peers | Los demás pares | Andere Teilnehmer
+Le serveur | The server | El servidor | Der Server
+Ce PC | This PC | Este PC | Dieser PC
+Séance tourne ici | Séance runs here | Séance funciona aquí | Séance läuft hier
+Ton réseau | Your network | Tu red | Dein Netzwerk
+Wi-Fi ou câble | Wi-Fi or cable | Wi-Fi o cable | WLAN oder Kabel
+Téléphone ou PC | Phone or PC | Teléfono o PC | Handy oder PC
+Accès coupé | Access off | Acceso cortado | Zugriff aus
+Aucun pour l’instant | None yet | Ninguno por ahora | Noch keines
+appareil autorisé | device allowed | dispositivo autorizado | Gerät zugelassen
+appareils autorisés | devices allowed | dispositivos autorizados | Geräte zugelassen
+QR code de l’adresse de Séance | QR code for Séance’s address | Código QR de la dirección de Séance | QR-Code mit der Adresse von Séance
+Scanne le QR code, ou ouvre cette adresse | Scan the QR code, or open this address | Escanea el código QR o abre esta dirección | Scanne den QR-Code oder öffne diese Adresse
+Ouvre cette adresse | Open this address | Abre esta dirección | Öffne diese Adresse
+Puis saisis ce code | Then enter this code | Luego introduce este código | Gib dann diesen Code ein
 Avec Docker, Proton VPN se place devant qBittorrent grâce au fichier docker-compose.vpn.yml (voir le README). | With Docker, Proton VPN sits in front of qBittorrent through the docker-compose.vpn.yml file (see the README). | Con Docker, Proton VPN se coloca delante de qBittorrent gracias al archivo docker-compose.vpn.yml (ver el README). | Mit Docker wird Proton VPN über die Datei docker-compose.vpn.yml vor qBittorrent geschaltet (siehe README).
 Ne plus passer par le VPN ? | Stop using the VPN? | ¿Dejar de pasar por la VPN? | VPN nicht mehr verwenden?
 Les téléchargements repartiront avec ta connexion normale : les autres pairs verront ton adresse. | Downloads will resume over your normal connection: other peers will see your address. | Las descargas seguirán con tu conexión normal: los demás verán tu dirección. | Downloads laufen dann über deine normale Verbindung: Andere sehen deine Adresse.

@@ -47,18 +47,25 @@ export function Code({ valeur, changer, secours = false, titre = 'Code à 6 chif
   )
 }
 
-/** Le QR code à scanner, ou le même secret à recopier. Sombre sur clair : certains lecteurs ne lisent pas l'inverse. */
-export function QrCodes({ uri, secret }) {
+/** Un QR code. Sombre sur clair : certains lecteurs ne lisent pas l'inverse. */
+export function Qr({ texte, titre }) {
   const { taille, trace } = useMemo(() => {
-    const { size, data } = encode(uri, { ecc: 'M', border: 3 })
+    const { size, data } = encode(texte, { ecc: 'M', border: 3 })
     return { taille: size, trace: data.flatMap((ligne, y) => ligne.map((plein, x) => (plein ? `M${x} ${y}h1v1h-1z` : ''))).join('') }
-  }, [uri])
+  }, [texte])
+  return (
+    <svg className="qr-image" viewBox={`0 0 ${taille} ${taille}`} role="img" aria-label={titre} shapeRendering="crispEdges">
+      <path className="qr-fond" d={`M0 0h${taille}v${taille}H0z`} />
+      <path d={trace} />
+    </svg>
+  )
+}
+
+/** Le QR code à scanner, ou le même secret à recopier. */
+export function QrCodes({ uri, secret }) {
   return (
     <div className="qr">
-      <svg viewBox={`0 0 ${taille} ${taille}`} role="img" aria-label="QR code à scanner avec l’application de codes" shapeRendering="crispEdges">
-        <path className="qr-fond" d={`M0 0h${taille}v${taille}H0z`} />
-        <path d={trace} />
-      </svg>
+      <Qr texte={uri} titre={'QR code à scanner avec l’application de codes'} />
       <p className="texte-second">
         Pas de caméra ? <a href={uri}>Ouvre l’application sur cet appareil</a>, ou recopie ce secret :
       </p>
