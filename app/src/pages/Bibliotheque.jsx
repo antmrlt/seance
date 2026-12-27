@@ -10,7 +10,6 @@ import { arrivees, categorie, cle } from '../modele.js'
 import { CODE } from '../langue.js'
 import { api } from '../outils.js'
 import { Preferences } from '../preferences.jsx'
-import { Affiche } from '../composants/Affiche.jsx'
 
 const FILTRES = [
   ['tous', 'Tous'],
@@ -159,14 +158,21 @@ function ToutLaBibliotheque({ films, series }) {
   )
 }
 
-/** La lumière de l'accueil : les affiches de tes derniers films, très floues, comme un écran vu de loin. */
-function Lumiere({ films, series }) {
-  const avec = [...(films ?? []), ...(series ?? [])].filter((f) => f.affiche).sort((a, b) => b.ajoute.localeCompare(a.ajoute))
-  const choisis = [...avec.filter((f) => f.etat === 'pret'), ...avec.filter((f) => f.etat !== 'pret')].slice(0, 5)
+/** La teinte de la dernière visite, pour que la suivante s'en éloigne nettement. */
+let derniere = null
+/** Quatre teintes qui vont ensemble : deux voisines, et deux qui leur répondent. */
+function tirerTeintes() {
+  derniere = derniere === null ? Math.random() * 360 : (derniere + 80 + Math.random() * 200) % 360
+  return [0, 45, 150, 285].map((ecart) => Math.round(derniere + ecart + Math.random() * 20) % 360)
+}
+
+/** La lumière de l'accueil : des nappes de couleur qui dérivent, comme un écran vu de loin. D'autres couleurs à chaque visite. */
+function Lumiere() {
+  const [teintes] = useState(tirerTeintes)
   return (
     <div className="lumiere" aria-hidden="true">
-      {choisis.map((f) => (
-        <Affiche key={cle(f)} film={f} classe="lumiere-affiche" />
+      {teintes.map((t, i) => (
+        <span key={i} style={{ '--teinte': t }} />
       ))}
     </div>
   )
@@ -189,7 +195,7 @@ export function Bibliotheque() {
   return (
     <div className={`accueil ${cherche ? 'cherche' : ''}`}>
       <div className="accueil-recherche">
-        <Lumiere films={films} series={series} />
+        <Lumiere />
         <div className="accueil-texte" aria-hidden={cherche}>
           <div>
             <h1>On regarde quoi ce soir ?</h1>

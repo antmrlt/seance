@@ -568,21 +568,35 @@ a.avis:hover dt { text-decoration: underline; }
     radial-gradient(ellipse 46% 38% at 50% 58%, rgb(240 166 64 / 0.16), transparent 70%),
     radial-gradient(ellipse 70% 50% at 50% 10%, rgb(239 120 90 / 0.07), transparent 70%);
 }
-.lumiere, .decouvrir-lumiere {
+/* Des dégradés, pas un flou : seuls leurs déplacements s'animent, sans rien redessiner. */
+.lumiere {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  opacity: 0.75; transition: opacity 0.4s;
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 55%, transparent 96%);
+}
+.lumiere span {
+  position: absolute; width: 62%; height: 100%;
+  background: radial-gradient(closest-side, oklch(0.56 0.2 var(--teinte)), oklch(0.5 0.18 var(--teinte) / 0.45) 45%, transparent);
+  animation: derive 13s ease-in-out infinite alternate; will-change: transform;
+}
+.lumiere :nth-child(1) { left: -8%; top: -14%; --x: 26%; --y: 18%; }
+.lumiere :nth-child(2) { left: 46%; top: -22%; --x: -24%; --y: 26%; animation-duration: 17s; }
+.lumiere :nth-child(3) { left: 58%; top: 12%; --x: -30%; --y: -16%; animation-duration: 15s; }
+.lumiere :nth-child(4) { left: 14%; top: 20%; --x: 22%; --y: -24%; animation-duration: 19s; }
+@keyframes derive { from { transform: none; } to { transform: translate(var(--x), var(--y)) scale(1.2); } }
+.decouvrir-lumiere {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  display: flex; justify-content: center; align-items: center;
-  opacity: 0.55; filter: blur(72px) saturate(1.6);
-  mask-image: radial-gradient(ellipse 72% 62% at 50% 48%, #000 25%, transparent 78%);
-  transition: opacity 0.4s;
+  display: flex; align-items: center; filter: blur(72px) saturate(1.6);
 }
 .lumiere-affiche { flex: none; width: min(20%, 260px); height: auto; border-radius: 0; }
 .accueil.cherche .lumiere { opacity: 0.22; }
 .accueil-texte { text-align: center; max-width: 640px; margin-bottom: 8px; }
 .accueil-texte h1 { font-size: 44px; line-height: 52px; letter-spacing: -0.025em; }
-.accueil-texte p { text-wrap: balance; margin-top: 12px; font-size: 16px; line-height: 24px; color: var(--texte-2); }
+.accueil-texte p { text-wrap: balance; margin-top: 12px; font-size: 16px; line-height: 24px; color: #dcdcde; }
 
 .preferences { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; font-size: 13px; }
 .preference { display: flex; align-items: center; gap: 8px; color: var(--texte-3); }
+.accueil-recherche .preference { color: #d0d0d3; }
 .preference select { min-height: 32px; padding: 0 6px; font-size: 13px; background: var(--surface); color: var(--texte-2); }
 .segment { display: inline-flex; padding: 2px; border-radius: var(--rayon); background: var(--surface); box-shadow: inset 0 0 0 1px var(--trait-2); }
 .segment button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--texte-2); font-size: 13px; font-weight: 500; }
@@ -764,6 +778,7 @@ a.bouton, a.episode-telecharger { text-decoration: none; }
   .codes-secours { grid-template-columns: 1fr; justify-items: center; }
   .journal li { grid-template-columns: 1fr; gap: 0; }
   .accueil-recherche { min-height: calc(100svh - var(--barre) - 160px); }
+  .lumiere span { width: 120%; margin-left: -28%; }
   .recherche { height: 56px; padding-left: 16px; }
   .recherche input { font-size: 18px; }
   .rangees { gap: 28px; }
