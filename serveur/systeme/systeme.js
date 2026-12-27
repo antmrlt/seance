@@ -263,6 +263,16 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
       disponible: present && empreinte(ST.source) !== empreinte(ST.copie) ? versionSousTitres() : null
     }
   }
+  /** Une nouvelle Séance apporte ses propres scripts : ceux déjà installés suivent, sans rien télécharger. */
+  function rafraichirSousTitres() {
+    if (!sousTitres().disponible) return
+    try {
+      ST.source.forEach((s, i) => copyFileSync(s, ST.copie[i]))
+      cpSync(join(RACINE, 'outils', 'srtmerger', 'cli'), join(config.outils, 'srtmerger', 'cli'), { recursive: true, force: true })
+    } catch {
+      // disque absent : la page Services propose la mise à jour
+    }
+  }
   /** Le chemin de node, écrit avec les variables de Windows : un nom d'utilisateur accentué ne gêne pas cmd. */
   const cheminPourCmd = (p) => {
     for (const v of ['LOCALAPPDATA', 'ProgramFiles', 'USERPROFILE']) {
@@ -274,7 +284,13 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
   const installerSousTitres = (t) => pendant('soustitres', 'Installation…', () => poserSousTitres(t))
   async function poserSousTitres({ pas }) {
     await pas('Dossiers et script des sous-titres', () => {
-      for (const d of ['films', 'series', 'downloads', join('outils', 'srtmerger')]) mkdirSync(join(config.media, d), { recursive: true })
+      for (const d of ['downloads', join('outils', 'srtmerger')]) mkdirSync(join(config.media, d), { recursive: true })
+      for (const d of [config.films, config.series])
+        try {
+          mkdirSync(d, { recursive: true })
+        } catch {
+          // disque choisi débranché : la page des dossiers le dira
+        }
       copyFileSync(ST.source[0], ST.copie[0])
       cpSync(join(RACINE, 'outils', 'srtmerger'), join(config.outils, 'srtmerger'), { recursive: true, force: true, filter: (f) => !f.includes('node_modules') })
       writeFileSync(join(config.outils, 'sous-titres.cmd'), `@echo off\r\nchcp 65001 >nul\r\n"${cheminPourCmd(process.execPath)}" "%~dp0sous-titres.js" %*\r\n`)
@@ -490,6 +506,7 @@ export function creerSysteme({ config, donnees, qb, coffre, cmd = parDefaut, sou
     }
   }
   function surveiller(ms = 30000) {
+    rafraichirSousTitres()
     void demarrerAuto().then(() => verifierMisesAJour())
     const m = setInterval(() => void veiller(), ms)
     m.unref()

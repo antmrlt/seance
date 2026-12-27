@@ -33,7 +33,7 @@ function lire() {
 }
 
 function ecrire(v) {
-  for (const [id, s] of Object.entries(v.series)) if (!Object.keys(s.saisons).length && !s.suite) delete v.series[id]
+  for (const [id, s] of Object.entries(v.series)) if (!Object.keys(s.saisons).length && !Object.keys(s.episodes ?? {}).length && !s.suite) delete v.series[id]
   if (Object.keys(v.films).length || Object.keys(v.series).length) localStorage.setItem(CLE, JSON.stringify(v))
   else localStorage.removeItem(CLE)
 }
@@ -41,7 +41,7 @@ function ecrire(v) {
 /**
  * Après chaque demande acceptée par le serveur. t : quand elle est partie.
  * Une série : saisons { numéro: date de la demande } ; suite { apres, t } pour les saisons au-delà d'un numéro
- * (les nouvelles) ; recus { épisode: date d'enregistrement }.
+ * (les nouvelles) ; episodes { épisode: date de la demande } pour ceux pris un par un ; recus { épisode: date d'enregistrement }.
  */
 export function noter(methode, chemin, corps, reponse, t = Date.now()) {
   if (!retenir || methode === 'GET') return
@@ -50,10 +50,16 @@ export function noter(methode, chemin, corps, reponse, t = Date.now()) {
   const v = lire()
   const film = (id) => id && (v.films[id] = { t })
   const serie = (id) => (v.series[id] ??= { saisons: {}, suite: null, recus: {} })
+  const episode = (id, e) => ((serie(id).episodes ??= {})[e] = t)
   let m
   if (quoi === 'POST films' || quoi === 'POST versions/choisir') film(reponse?.id)
   else if ((m = /^POST films\/(\d+)\/(?:versions|chercher)$/.exec(quoi))) film(m[1])
-  else if ((quoi === 'POST series' || quoi === 'POST versions/choisir-serie') && reponse?.id) {
+  else if (quoi === 'POST series' && reponse?.episodes) for (const e of reponse.episodes) episode(reponse.id, e)
+  else if ((m = /^POST series\/(\d+)\/episodes\/(\d+)\/chercher$/.exec(quoi))) episode(m[1], m[2])
+  else if ((m = /^PUT series\/(\d+)\/episodes\/(\d+)$/.exec(quoi))) {
+    if (corps?.suivi) episode(m[1], m[2])
+    else delete v.series[m[1]]?.episodes?.[m[2]]
+  } else if ((quoi === 'POST series' || quoi === 'POST versions/choisir-serie') && reponse?.id) {
     const s = serie(reponse.id)
     for (const n of corps?.saisons ?? [corps?.saison || 1]) s.saisons[n] = t
     // Les saisons qui sortiront après : leur point de départ n'est connu qu'à la première réponse du serveur.
@@ -77,8 +83,12 @@ export function attendus() {
 }
 
 /** La demande qui couvre cet épisode, ou undefined. */
-const demandeDe = (s, saison) => s.saisons[saison] ?? (s.suite && s.suite.apres !== null && saison > s.suite.apres ? s.suite.t : undefined)
-const derniereDemande = (s) => Math.max(0, s.suite?.t ?? 0, ...Object.values(s.saisons))
+function demandeDe(s, { id, saison }) {
+  const parSaison = s.saisons[saison] ?? (s.suite && s.suite.apres !== null && saison > s.suite.apres ? s.suite.t : undefined)
+  const seul = s.episodes?.[id]
+  return seul === undefined ? parSaison : Math.max(seul, parSaison ?? 0)
+}
+const derniereDemande = (s) => Math.max(0, s.suite?.t ?? 0, ...Object.values(s.saisons), ...Object.values(s.episodes ?? {}))
 const numero = (n) => String(n).padStart(2, '0')
 
 /**
@@ -105,7 +115,7 @@ export function aEnvoyer(reponse, maintenant = Date.now()) {
     }
     if (s.suite && s.suite.apres === null) s.suite.apres = Math.max(0, ...r.saisons)
     for (const e of r.episodes) {
-      const demande = demandeDe(s, e.saison)
+      const demande = demandeDe(s, e)
       if (demande === undefined || (s.recus[e.id] ?? 0) >= demande || !arrive(e, demande)) continue
       envois.push({ serie: r.id, episode: e.id, demande, titre: `${r.titre} S${numero(e.saison)}E${numero(e.numero)}`, url: `/fichier/series/${r.id}/${e.id}` })
     }

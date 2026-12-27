@@ -63,7 +63,7 @@ function texteSerie(f, t) {
   if (f.etat === 'telechargement') return t ? `En route · ${t.episode ? `${S(t.episode)} · ` : ''}${pct(t.progression)}` : 'En route'
   if (f.etat === 'arrete') return 'Arrêtée'
   if (f.etat === 'attente') return f.fichiers ? 'À jour' : 'Pas encore diffusée'
-  if (f.etat === 'pret') return f.statut === 'ended' ? 'Complète' : 'À jour'
+  if (f.etat === 'pret') return f.statut === 'ended' && f.saisons.every((s) => s.fichiers >= s.total) ? 'Complète' : 'À jour'
   if (enRecherche(f)) return 'Recherche des épisodes'
   const manque = f.voulus - f.fichiers
   return manque > 0 ? accord(manque, 'épisode manquant', 'épisodes manquants') : 'Aucun épisode trouvé'

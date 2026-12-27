@@ -174,6 +174,17 @@ test('navigateur : une saison qu’on ne suit plus n’envoie rien', (t) => {
   assert.deepEqual(aEnvoyer(serie([episode(1, 1), episode(2, 1)])).map((e) => e.episode), [201])
 })
 
+test('navigateur : un épisode pris seul n’amène que lui', (t) => {
+  navigateur(t)
+  noter('POST', 'series', { episodes: [{ saison: 1, numero: 2 }] }, { id: 2, episodes: [102] })
+  assert.deepEqual(aEnvoyer(serie([episode(1, 1), episode(1, 2), episode(3, 1)])).map((e) => e.episode), [102])
+  noter('POST', 'series/2/episodes/201/chercher', {}, null)
+  assert.deepEqual(aEnvoyer(serie([episode(2, 1), episode(2, 2)])).map((e) => e.episode), [201])
+  noter('PUT', 'series/2/episodes/201', { suivi: false }, null)
+  noter('PUT', 'series/2/episodes/102', { suivi: false }, null)
+  assert.deepEqual(attendus().series, [])
+})
+
 test('réglage : par défaut sur un ordinateur en Docker sans Jellyfin, seulement', (t) => {
   navigateur(t)
   const docker = { docker: true, jellyfin: false }

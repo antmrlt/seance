@@ -2,6 +2,7 @@
 // les synchronise et les intègre au fichier. Le travail se fait en arrière-plan (un fichier à la fois).
 // Les langues à ajouter et les pistes à garder se règlent dans Séance (langues.json).
 // Relancer à la main : node sous-titres.js "C:\Media\films\Film (2020)\Film.mkv"
+// La fenêtre « Sous-titres » de Séance s'en sert aussi : --pistes, --chercher et --appliquer (plus bas).
 const { spawn, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -171,12 +172,140 @@ async function traiter(film, movieId, app = LOGICIELS.radarr) {
   }
 }
 
+/* ---------- la fenêtre « Sous-titres » d'un film ---------- */
+
+/** srtmerger comme bibliothèque, avec ses données à part, comme pour ses lancements. */
+function bibliotheque() {
+  Object.assign(process.env, { APPDATA: ISOLE, XDG_CONFIG_HOME: ISOLE })
+  const lib = require(CLI)
+  lib.setLocale('fr')
+  return lib
+}
+const dire = (x) => new Promise((ok) => process.stdout.write(`${JSON.stringify(x)}\n`, ok))
+const TYPES = { audio: 'audio', subtitle: 'sous-titre' }
+
+// Séance s'est arrêtée pendant une recherche : on finit et on range quand même.
+process.stdout.on('error', () => {})
+
+/** Ce que contient le fichier : { taille, pistes: [{ index, type, langue, titre, format, canaux, defaut, force, sourds }] } */
+async function lirePistes(film) {
+  const lib = bibliotheque()
+  const m = await lib.probe(film)
+  const pistes = m.streams
+    .filter((s) => TYPES[s.kind])
+    .map((s) => {
+      const titre = s.title ?? ''
+      const langue = lib.normalizeLang(s.language)
+      return {
+        index: s.index,
+        type: TYPES[s.kind],
+        langue: langue && langue !== 'und' ? langue : '',
+        titre,
+        format: s.codec,
+        canaux: s.channels ?? 0,
+        defaut: s.isDefault,
+        force: s.kind === 'subtitle' && (s.isForced || /\bforced\b|\bforc[ée]s?\b/i.test(titre)),
+        sourds: s.kind === 'subtitle' && /\b(sdh|cc)\b|sourds|malentendants|hearing/i.test(titre)
+      }
+    })
+  await dire({ taille: m.size, pistes })
+}
+
+/** Les sous-titres que les sites proposent dans une langue, notés d'après le calage sur les voix du film. */
+async function chercher(film, id, app, langue) {
+  const lib = bibliotheque()
+  const pret = preter(film, await nomDeRecherche(app, id))
+  try {
+    const m = await lib.probe(film)
+    const audio = m.streams.filter((s) => s.kind === 'audio')
+    let avant = ''
+    const r = await lib.runSubSearch(
+      { jobId: 'recherche', videoPath: pret?.lien ?? film, audioStreamIndex: (audio.find((s) => s.isDefault) ?? audio[0])?.index ?? null, languages: [langue] },
+      (u) => {
+        const avance = { trouves: u.candidates.length, prets: u.candidates.filter((c) => ['ready', 'error'].includes(c.status)).length }
+        const texte = JSON.stringify(avance)
+        if (texte !== avant) void dire({ avance })
+        avant = texte
+      }
+    )
+    const resultats = lib.rankOptions(r.candidates, langue).flatMap((c) => {
+      const fichier = lib.getSubtitle(c.subtitleId)?.path
+      if (!fichier) return []
+      const cale = c.timing && (c.after ?? 0) >= 0.3
+      return [{ id: c.id, source: c.provider, nom: c.release, calage: c.after ?? c.before ?? null, sourds: c.hearingImpaired, auto: c.aiTranslated, exact: c.hashMatch, fichier, decalage: cale ? c.timing.offset : 0, vitesse: cale ? c.timing.scale : 1 }]
+    })
+    await dire({ resultats })
+  } finally {
+    if (pret) fs.rmSync(pret.dossier, { recursive: true, force: true })
+  }
+}
+
+/** Réécrit le fichier avec les pistes demandées, sans rien réencoder. L'ancien n'est remplacé qu'une fois le nouveau complet. */
+async function appliquer(film, id, app, chemin) {
+  const demande = JSON.parse(fs.readFileSync(chemin, 'utf8'))
+  suivre(app, id, film, 'debut', { choix: true })
+  await verrouiller()
+  try {
+    log(`Pistes choisies : ${film}`)
+    const lib = bibliotheque()
+    const m = await lib.probe(film)
+    if (m.size !== demande.taille) throw new Error('le fichier a changé depuis la demande')
+    const sortie = path.join(path.dirname(film), `${path.parse(film).name}.mkv`)
+    if (sortie !== film && fs.existsSync(sortie)) throw new Error(`le fichier existe déjà : ${sortie}`)
+    const voulues = new Map(demande.pistes.map((p) => [p.index, p]))
+    const tracks = lib.outputVideoStreams(m).map((s) => ({ source: 'embedded', streamIndex: s.index, isDefault: true, isForced: false, language: s.language, title: s.title }))
+    const audio = m.streams.filter((s) => s.kind === 'audio')
+    for (const s of [...audio, ...m.streams.filter((x) => x.kind === 'subtitle')]) {
+      const v = voulues.get(s.index)
+      if (v?.garder) tracks.push({ source: 'embedded', streamIndex: s.index, isDefault: v.defaut, isForced: s.isForced, language: s.language, title: s.title })
+    }
+    // Les calages sont mesurés sur la piste audio d'origine.
+    const reference = (audio.find((s) => s.isDefault) ?? audio[0])?.index
+    for (const a of demande.ajouts) {
+      const sub = await lib.loadSubtitleFile(a.fichier)
+      let timing = { offset: a.decalage ?? 0, scale: a.vitesse ?? 1 }
+      if (a.synchroniser && reference !== undefined) {
+        const r = await lib.autoSync({ jobId: 'calage', videoPath: film, audioStreamIndex: reference, subtitleId: sub.id }, sub, () => {})
+        a.calage = r.confidence
+        if (r.confidence >= 0.3) timing = r.timing
+      }
+      log(`  ${a.langue} : ${a.source ?? 'ton fichier'}, ${Math.round((a.calage ?? 0) * 100)} % sur la voix, décalage ${timing.offset} s`)
+      tracks.push({ source: 'external', subtitleId: sub.id, isDefault: a.defaut, isForced: false, isHearingImpaired: a.sourds, language: a.langue, title: lib.autoSubTitle(a.langue, false, a.sourds), timing })
+    }
+    await lib.merge({ jobId: 'pistes', videoPath: film, outputPath: sortie, tracks, keepAttachments: true, keepChapters: true, replaceSource: true }, lib.getSubtitle, () => {})
+    log('Fin : pistes changées')
+    if (id) await actualiser(app, id)
+    suivre(app, id, sortie, 'merged', { choix: true, source: demande.ajouts[0]?.source, synchro: demande.ajouts[0]?.calage })
+  } catch (e) {
+    log(`Erreur : ${e.message}`)
+    suivre(app, id, film, 'error', { choix: true })
+  } finally {
+    for (const a of demande.ajouts) if (a.jetable) fs.rmSync(a.fichier, { force: true })
+    fs.rmSync(chemin, { force: true })
+    fs.rmSync(VERROU, { force: true })
+  }
+}
+
+const MODES = {
+  '--pistes': ([f]) => lirePistes(path.resolve(f)),
+  '--chercher': ([f, id, app, langue]) => chercher(path.resolve(f), Number(id) || 0, LOGICIELS[app] ?? LOGICIELS.radarr, langue),
+  '--appliquer': ([f, id, app, demande]) => appliquer(path.resolve(f), Number(id) || 0, LOGICIELS[app] ?? LOGICIELS.radarr, demande)
+}
+
 // node sous-titres.js <fichier> [id] [radarr|sonarr]
 const [film, movieId, logiciel] = process.argv.slice(2)
 const env = process.env
 const evenement = env.radarr_eventtype ?? env.sonarr_eventtype
 const enFond = (...args) => spawn(process.execPath, [__filename, ...args], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
-if (film) {
+if (Object.hasOwn(MODES, film ?? '')) {
+  MODES[film](process.argv.slice(3)).then(
+    () => process.exit(0),
+    (e) => {
+      log(`Erreur (${film}) : ${e.message}`)
+      process.exit(1)
+    }
+  )
+} else if (film) {
   traiter(path.resolve(film), Number(movieId) || 0, LOGICIELS[logiciel] ?? LOGICIELS.radarr)
 } else if (evenement === 'Test') {
   if (!fs.existsSync(CLI)) {

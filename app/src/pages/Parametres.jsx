@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSeance } from '../App.jsx'
 import { useChemin } from '../adresse.js'
+import { Dossiers } from '../composants/Dossiers.jsx'
 import { Langues } from '../composants/Langues.jsx'
 import { Reglage } from '../composants/Reglage.jsx'
 import { ChoixVitesse, EspaceDisque, Noms, QBittorrent, SurCetAppareil } from '../composants/Reglages.jsx'
@@ -23,6 +24,9 @@ function Telechargements() {
       </Reglage>
       <Reglage titre="Vitesse maximale" aide={etat.vitesse ? 'En Mo/s, pour tous les téléchargements.' : ''}>
         {etat.vitesse ? <ChoixVitesse /> : <p className="texte-second">Connecte qBittorrent pour régler la vitesse.</p>}
+      </Reglage>
+      <Reglage titre="Dossiers" aide="Où Séance range tes films et tes séries.">
+        <Dossiers />
       </Reglage>
       <Reglage titre="Espace disque" aide="Les téléchargements terminés déjà rangés dans tes films ne servent plus qu’au partage.">
         <EspaceDisque />

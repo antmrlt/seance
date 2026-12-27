@@ -1,7 +1,7 @@
 // Relie les programmes entre eux. Chaque fonction peut être relancée : ce qui est déjà en place n'est pas refait,
 // et un réglage que tu as changé toi-même n'est pas écrasé.
 import { pbkdf2Sync, randomBytes, randomInt } from 'node:crypto'
-import { nomDeFilm } from '../noms.js'
+import { nomDeFilm, RANGEMENT_SERIES } from '../noms.js'
 import { attendre, pause } from './commandes.js'
 
 const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
@@ -97,7 +97,7 @@ export async function relierSonarr(sonarr, config, qbId, { script = `${config.ou
   const neuf = await dossierRacine(sonarr, config.series)
   const premiereFois = async () => {
     const n = await sonarr('GET', 'config/naming')
-    await sonarr('PUT', `config/naming/${n.id}`, { ...n, renameEpisodes: true })
+    await sonarr('PUT', `config/naming/${n.id}`, { ...n, renameEpisodes: true, ...RANGEMENT_SERIES })
   }
   if (script) await scriptSousTitres(sonarr, script, premiereFois)
   else if (neuf) await premiereFois()

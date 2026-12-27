@@ -291,6 +291,61 @@ test('séries : épisodes de la fiche, annuler arrête seulement ces épisodes',
   assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [205, 206, 207], monitored: false })
 })
 
+test('séries : un seul épisode, sans suivre sa saison', async () => {
+  s.d.appels.length = 0
+  assert.equal((await api('POST', 'series/3/episodes/201/chercher', {})).statut, 200)
+  assert.deepEqual([dernier('series/3').corps.monitored, dernier('series/3').corps.seasons[0].monitored], [true, false])
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [201], monitored: true })
+  assert.deepEqual(dernier('command').corps, { name: 'EpisodeSearch', episodeIds: [201] })
+  await api('POST', 'series/2/episodes/203/chercher', { taille: 'leger' })
+  assert.deepEqual(dernier('release').corps, { guid: 'g-ep', indexerId: 3 }, 'jamais un pack entier')
+  await api('PUT', 'series/2/episodes/203', { suivi: false })
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [203], monitored: false })
+  assert.equal((await api('POST', 'series/2/episodes/999/chercher', {})).statut, 404)
+})
+
+test('séries : ajouter une série pour un seul épisode, une fois que Sonarr l’a chargée', async () => {
+  s.d.appels.length = 0
+  s.d.episodesCharges = false
+  s.d.commandes = [[{ name: 'RefreshSeries', status: 'started', body: { seriesIds: [77] } }]]
+  const ajout = { tvdbId: 371980, profil: 4, langue: 'tous' }
+  const r = await api('POST', 'series', { ...ajout, episodes: [{ saison: 1, numero: 2 }] })
+  assert.deepEqual(r.corps, { id: 77, episodes: [102] })
+  assert.equal(s.d.commandes.length, 0, 'attend la fin du chargement')
+  const serie = s.d.appels.find((a) => a.chemin === 'series').corps
+  assert.deepEqual([serie.monitored, serie.monitorNewItems, serie.addOptions.searchForMissingEpisodes, serie.seasons.some((x) => x.monitored)], [true, 'none', false, false])
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [102], monitored: true })
+  assert.deepEqual(dernier('command').corps, { name: 'EpisodeSearch', episodeIds: [102] })
+  for (const episodes of [[], 'x', [{ saison: 1 }]]) assert.equal((await api('POST', 'series', { ...ajout, episodes })).statut, 400)
+  assert.equal((await api('POST', 'series', { ...ajout, episodes: [{ saison: 9, numero: 9 }] })).statut, 404)
+  assert.equal(dernier('series/77').methode, 'DELETE', 'rien ne reste si l’épisode n’existe pas')
+})
+
+test('séries : choisir la version d’un épisode ne suit que lui', async () => {
+  const v = (await api('GET', 'versions/apercu-serie?titre=Severance&saison=1&source=1')).corps.find((x) => x.portee === 'Épisode 3')
+  s.d.appels.length = 0
+  assert.equal((await api('POST', 'versions/choisir-serie', { tvdbId: 371980, profil: 4, langue: 'tous', saison: 1, guid: v.guid })).statut, 200)
+  assert.equal(s.d.appels.find((a) => a.chemin === 'series').corps.seasons.some((x) => x.monitored), false)
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [103], monitored: true })
+  s.d.appels.length = 0
+  await api('POST', 'series/2/versions', { guid: 'g-ep', indexerId: 3, saison: 1 })
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [103], monitored: true })
+})
+
+test('séries : les versions d’un épisode, sans les packs, et le choix ne suit que lui', async () => {
+  const v = (await api('GET', 'versions/apercu-serie?titre=Severance&saison=1&episode=3&source=1')).corps
+  assert.deepEqual(v.map((x) => x.portee), ['Épisode 3'])
+  assert.deepEqual((await api('GET', 'versions/apercu-serie?titre=Severance&saison=1&episode=2&source=1')).corps, [])
+  s.d.appels.length = 0
+  assert.deepEqual((await api('GET', 'series/2/versions?saison=1&episode=103')).corps.map((x) => x.guid), ['g-ep'])
+  assert.equal((await api('GET', 'series/2/versions?saison=1&episode=999')).statut, 404)
+  assert.equal((await api('POST', 'series/2/versions', { guid: 'g-ep', indexerId: 3, saison: 1, episode: 103 })).statut, 200)
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [103], monitored: true })
+  await api('POST', 'series/2/versions', { guid: 'inconnue', indexerId: 3, saison: 1, episode: 102 })
+  assert.deepEqual(dernier('episode/monitor').corps, { episodeIds: [102], monitored: true }, 'sans rien savoir de la version : cet épisode, pas la saison')
+  assert.equal((await api('POST', 'series/2/versions', { guid: 'g-ep', indexerId: 3, episode: 999 })).statut, 404)
+})
+
 test('séries : découverte d’après le programme, sans les séries déjà là ni les talk-shows', async () => {
   let l = (await api('GET', 'decouverte/series')).corps
   assert.deepEqual(l.map((x) => x.titre), ['Severance', 'Rien du tout'])
@@ -325,7 +380,7 @@ test('supprimer un film ne touche aux fichiers que sur demande', async () => {
 })
 
 test('un fichier hors du dossier des films n’est pas traité', async () => {
-  assert.equal((await api('POST', 'films/2/sous-titres')).statut, 400)
+  assert.equal((await api('GET', 'films/2/pistes')).statut, 400)
   assert.equal((await api('POST', 'films/3/ouvrir')).statut, 400)
 })
 

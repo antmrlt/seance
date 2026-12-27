@@ -5,8 +5,10 @@ import { Alertes } from './composants/Alertes.jsx'
 import { Barre } from './composants/Barre.jsx'
 import { ConfirmerIdentite } from './composants/Confirmer.jsx'
 import { ChoixSaisons } from './composants/ChoixSaisons.jsx'
+import { Roue } from './composants/Bouton.jsx'
 import { Connexion } from './composants/Connexion.jsx'
 import { Confirmation } from './composants/Dialogue.jsx'
+import { Defilement } from './composants/Defilement.jsx'
 import { Entree } from './composants/Entree.jsx'
 import { Fiche } from './composants/Fiche.jsx'
 import { FicheDecouverte } from './composants/FicheDecouverte.jsx'
@@ -190,8 +192,18 @@ export function App() {
   const fiche = useMemo(() => lireFiche(cleFiche), [cleFiche])
   const titreNouveau = fiche && nouveau?.cle === cleFiche ? nouveau.s : null
   const lue = fiche?.type === 'film' ? Boolean(etat?.films) : Boolean(etat)
-  const connu = fiche && !titreNouveau ? (fiche.type === 'film' ? etat?.films?.find((f) => f.tmdbId === fiche.numero) : etat?.series?.find((s) => s.tvdbId === fiche.numero)) : null
+  // Une série passe d'elle-même à sa fiche complète dès que Sonarr la suit : ses autres épisodes se prennent de là.
+  const connu = fiche && (fiche.type === 'serie' || !titreNouveau) ? (fiche.type === 'film' ? etat?.films?.find((f) => f.tmdbId === fiche.numero) : etat?.series?.find((s) => s.tvdbId === fiche.numero)) : null
   const aLire = Boolean(connecte && fiche && lue && !connu && !titreNouveau)
+  // Séance s'ouvre (ou se recharge) sur une fiche : un écran d'attente, plutôt que la page du dessous, jusqu'à ce qu'elle soit là.
+  const [directe, setDirecte] = useState(() => Boolean(fiche))
+  const ouverte = Boolean(connu || titreNouveau)
+  const fermee = !fiche
+  useEffect(() => {
+    if (!directe || !(ouverte || fermee)) return
+    const minuteur = setTimeout(() => setDirecte(false), fermee ? 0 : 500)
+    return () => clearTimeout(minuteur)
+  }, [directe, ouverte, fermee])
   const ouvrirFiche = useCallback((film) => {
     setNouveau(null)
     pousserFiche(ficheDe(film))
@@ -233,6 +245,7 @@ export function App() {
 
   return (
     <Contexte.Provider value={valeur}>
+      <Defilement />
       <Barre page={menuDe(page)} />
       <Alertes panne={panne} page={menuDe(page)} />
       <main className="page" id="contenu">
@@ -243,10 +256,23 @@ export function App() {
         {page === 'ajout-source' && <AjoutSource />}
         {page === 'parametres' && <Parametres />}
       </main>
+      {directe && fiche && !panne && !(etat && !lue) && (
+        <div className="fiche-attente" role="status" aria-label="Chargement">
+          <Roue />
+        </div>
+      )}
       <Fiche id={connu && fiche.type === 'film' ? connu.id : 0} fermer={quitterFiche} />
-      <FicheSerie id={connu && fiche.type === 'serie' ? connu.id : 0} fermer={quitterFiche} />
+      <FicheSerie
+        id={connu && fiche.type === 'serie' ? connu.id : 0}
+        nouvelle={fiche?.type === 'serie' ? titreNouveau : null}
+        fermer={quitterFiche}
+        ajouter={ajouter}
+        ajoute={Boolean(titreNouveau && estAjoute(titreNouveau))}
+        marquer={marquer}
+        bloque={page === 'decouvrir' && titreNouveau?.sorti === false}
+      />
       <FicheDecouverte
-        s={titreNouveau}
+        s={fiche?.type === 'film' ? titreNouveau : null}
         fermer={quitterFiche}
         prefs={prefs}
         ajouter={ajouter}

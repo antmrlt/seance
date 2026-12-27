@@ -6,7 +6,6 @@ import { Affiche } from './Affiche.jsx'
 import { Icone } from './Icone.jsx'
 
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
-const normal = (s = '') => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 function Fantomes() {
   return (
@@ -49,8 +48,8 @@ function Resultat({ r, connu, ajoute }) {
   )
 }
 
-/** Les films et les séries trouvés, chacun dans sa section ; celle qui correspond le mieux passe en premier. */
-export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) {
+/** Les films ou les séries trouvés. changer : chercher la même chose dans l'autre sorte. */
+export function Resultats({ resultats, chargement, erreur, reessayer, changer }) {
   const { etat, estAjoute } = useSeance()
 
   if (erreur)
@@ -64,42 +63,25 @@ export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) 
     )
   if (chargement && !resultats) return <Fantomes />
   if (!resultats) return null
-  const { films, series, erreurSeries } = resultats
-  if (!films.length && !series.length && !erreurSeries) return <p className="vide">Rien trouvé. Essaie le titre original, ou ajoute l’année.</p>
-
-  const mesFilms = new Map((etat?.films ?? []).map((f) => [f.tmdbId, f]))
-  const mesSeries = new Map((etat?.series ?? []).map((s) => [s.tvdbId, s]))
-  const exact = (l) => normal(l[0]?.titre) === normal(q)
-  const seriesDabord = series.length > 0 && (!films.length || (exact(series) && !exact(films)))
-
-  const sectionFilms = films.length > 0 && (
-    <section key="films" className="resultats-groupe" aria-labelledby="res-films">
-      <h2 id="res-films">
-        Films <span className="compte">{films.length}</span>
-      </h2>
-      <div className="grille" aria-busy={chargement}>
-        {films.map((r) => (
-          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={estAjoute(r)} />
-        ))}
+  const { type, liste } = resultats
+  const series = type === 'series'
+  if (!liste.length)
+    return (
+      <div className="vide">
+        <p>{series ? 'Aucune série trouvée. Essaie le titre original, ou ajoute l’année.' : 'Aucun film trouvé. Essaie le titre original, ou ajoute l’année.'}</p>
+        <button type="button" className="bouton discret" onClick={changer}>
+          {series ? 'Chercher dans les films' : 'Chercher dans les séries'}
+        </button>
       </div>
-    </section>
-  )
-  const sectionSeries = (series.length > 0 || erreurSeries) && (
-    <section key="series" className="resultats-groupe" aria-labelledby="res-series">
-      <h2 id="res-series">
-        Séries {series.length > 0 && <span className="compte">{series.length}</span>}
-      </h2>
-      {erreurSeries ? (
-        <p className="texte-second">Séries indisponibles pour l’instant : {erreurSeries}</p>
-      ) : (
-        <div className="grille" aria-busy={chargement}>
-          {series.map((r) => (
-            <Resultat key={r.tvdbId} r={r} connu={mesSeries.get(r.tvdbId)} ajoute={estAjoute(r)} />
-          ))}
-        </div>
-      )}
-    </section>
-  )
+    )
 
-  return seriesDabord ? [sectionSeries, sectionFilms] : [sectionFilms, sectionSeries]
+  const numero = (x) => (series ? x.tvdbId : x.tmdbId)
+  const miens = new Map(((series ? etat?.series : etat?.films) ?? []).map((x) => [numero(x), x]))
+  return (
+    <div className="grille" aria-busy={chargement}>
+      {liste.map((r) => (
+        <Resultat key={numero(r)} r={r} connu={miens.get(numero(r))} ajoute={estAjoute(r)} />
+      ))}
+    </div>
+  )
 }

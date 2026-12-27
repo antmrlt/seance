@@ -24,7 +24,8 @@ const config = lireConfig()
 const qb = creerQb(config.qbittorrent, creerCoffre(join(DONNEES, 'qbittorrent.secret')))
 const systeme = creerSysteme({ config, donnees: DONNEES, qb, coffre: creerCoffre(join(DONNEES, 'identifiants.secret')) })
 const acces = creerAcces({ donnees: DONNEES, port: config.portTelephone, portCourt: 80, annonce: creerNom() })
-const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces)
+// Le même objet que pour les programmes : un dossier changé dans l'interface vaut aussitôt pour tous.
+const application = creerApplication(Object.assign(config, { donnees: DONNEES }), qb, systeme, acces)
 
 surveiller(application.journal, async (e) => {
   if (e.serieId) {

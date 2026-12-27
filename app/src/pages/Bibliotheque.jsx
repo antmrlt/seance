@@ -6,6 +6,7 @@ import { CarteArrivee } from '../composants/CarteArrivee.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { Rangee } from '../composants/Rangee.jsx'
 import { Resultats } from '../composants/Resultats.jsx'
+import { Rouleau } from '../composants/Rouleau.jsx'
 import { arrivees, categorie, cle } from '../modele.js'
 import { CODE } from '../langue.js'
 import { api } from '../outils.js'
@@ -25,18 +26,19 @@ const TRIS = {
 }
 const sansAccents = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-function Recherche({ q, setQ, champ }) {
+function Recherche({ q, setQ, champ, type, setType }) {
+  const quoi = type === 'series' ? 'Chercher une série' : 'Chercher un film'
   return (
     <form className="recherche" role="search" onSubmit={(e) => e.preventDefault()}>
       <Icone nom="chercher" taille={22} />
       <label htmlFor="q" className="invisible">
-        Chercher un film ou une série à ajouter
+        {quoi}
       </label>
       <input
         id="q"
         ref={champ}
         type="search"
-        placeholder="Chercher un film ou une série"
+        placeholder={quoi}
         autoComplete="off"
         spellCheck="false"
         autoFocus
@@ -49,12 +51,21 @@ function Recherche({ q, setQ, champ }) {
           <Icone nom="effacer" />
         </button>
       )}
+      <Rouleau
+        choix={[
+          ['films', 'Films'],
+          ['series', 'Séries']
+        ]}
+        valeur={type}
+        changer={setType}
+        titre={type === 'series' ? 'Séries. Passer aux films' : 'Films. Passer aux séries'}
+      />
     </form>
   )
 }
 
-/** La recherche : films (Radarr) et séries (Sonarr) en même temps, attente courte entre deux lettres. Sonarr absent : seulement les films. */
-function useRecherche(q) {
+/** Films (Radarr) ou séries (Sonarr) : seulement ce qu'on a choisi, avec une attente courte entre deux lettres. */
+function useRecherche(q, type) {
   const [resultats, setResultats] = useState(null)
   const [chargement, setChargement] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -62,24 +73,17 @@ function useRecherche(q) {
   useEffect(() => {
     const t = q.trim()
     setErreur('')
-    if (t.length < 2) {
-      setResultats(null)
-      setChargement(false)
-      return
-    }
+    // D'une sorte à l'autre, rien de l'ancienne liste ne reste.
+    setResultats((r) => (t.length >= 2 && r?.type === type ? r : null))
+    if (t.length < 2) return void setChargement(false)
     let annule = false
     setChargement(true)
     const minuteur = setTimeout(async () => {
-      const q = encodeURIComponent(t)
-      const [films, series] = await Promise.allSettled([api('GET', `recherche?q=${q}`), api('GET', `recherche/series?q=${q}`)])
-      if (!annule) {
-        if (films.status === 'rejected' && series.status === 'rejected') setErreur(films.reason.message)
-        else
-          setResultats({
-            films: films.status === 'fulfilled' ? films.value : [],
-            series: series.status === 'fulfilled' ? series.value : [],
-            erreurSeries: series.status === 'rejected' ? series.reason.message : ''
-          })
+      try {
+        const liste = await api('GET', `${type === 'series' ? 'recherche/series' : 'recherche'}?q=${encodeURIComponent(t)}`)
+        if (!annule) setResultats({ type, liste })
+      } catch (e) {
+        if (!annule) setErreur(e.message)
       }
       if (!annule) setChargement(false)
     }, 350)
@@ -87,8 +91,20 @@ function useRecherche(q) {
       annule = true
       clearTimeout(minuteur)
     }
-  }, [q, essai])
+  }, [q, type, essai])
   return { resultats, chargement, erreur, reessayer: () => setEssai((n) => n + 1) }
+}
+
+/** Films ou séries : le choix est retenu d'une fois sur l'autre. */
+function useType() {
+  const [type, setType] = useState(() => (localStorage.getItem('seance.recherche') === 'series' ? 'series' : 'films'))
+  return [
+    type,
+    (v) => {
+      setType(v)
+      localStorage.setItem('seance.recherche', v)
+    }
+  ]
 }
 
 function ToutLaBibliotheque({ films, series }) {
@@ -182,7 +198,8 @@ export function Bibliotheque() {
   const { etat, prefs, telechargementDe, estArrive } = useSeance()
   const [q, setQ] = useTexte('q', true)
   const champ = useRef(null)
-  const recherche = useRecherche(q)
+  const [type, setType] = useType()
+  const recherche = useRecherche(q, type)
   const cherche = q.trim().length > 0
 
   const films = etat?.films
@@ -202,14 +219,14 @@ export function Bibliotheque() {
             <p>Un film ou une série : tape un titre. Séance trouve une version, la télécharge et ajoute les sous-titres dans tes langues.</p>
           </div>
         </div>
-        <Recherche q={q} setQ={setQ} champ={champ} />
+        <Recherche q={q} setQ={setQ} champ={champ} type={type} setType={setType} />
         <Preferences {...prefs} />
         {cherche && q.trim().length < 2 && <p className="texte-second centre">Encore une lettre.</p>}
       </div>
 
       {cherche ? (
         <section aria-label="Résultats" className="resultats">
-          <Resultats {...recherche} q={q} />
+          <Resultats {...recherche} changer={() => setType(type === 'series' ? 'films' : 'series')} />
         </section>
       ) : !etat ? null : !films ? (
         <p className="vide">La liste reviendra dès que Radarr répondra.</p>

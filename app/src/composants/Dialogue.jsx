@@ -23,8 +23,9 @@ export function Dialogue({ ouvert, fermer, titre, classe = '', children, sansTit
     const t = setTimeout(() => setMonte(false), 260)
     return () => clearTimeout(t)
   }, [ouvert])
+  // React fait remonter « close » aux fenêtres du dessous : fermer celle-ci ne doit fermer qu'elle.
   return (
-    <dialog ref={ref} className={`dialogue ${classe}`} aria-label={titre} onClose={fermer} onMouseDown={(e) => e.target === ref.current && fermer()}>
+    <dialog ref={ref} className={`dialogue ${classe}`} aria-label={titre} onClose={(e) => e.target === ref.current && fermer()} onMouseDown={(e) => e.target === ref.current && fermer()}>
       {monte && (
         <div className="dialogue-corps">
           {!sansTitre && (

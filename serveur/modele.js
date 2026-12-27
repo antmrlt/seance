@@ -91,13 +91,16 @@ export function film(m, enCours, sousTitres, langues) {
     sousTitres: !m.hasFile
       ? null
       : {
-          etat: st?.etat === 'debut' && Date.now() - Date.parse(st.date) < 1800_000 ? 'encours' : presentes.length ? 'ok' : st && st.etat !== 'debut' ? st.etat : 'absent',
+          etat: st?.etat === 'debut' && Date.now() - Date.parse(st.date) < 1800_000 ? 'encours' : presentes.length ? 'ok' : st && st.etat !== 'debut' && !(st.etat === 'merged' && Date.now() - Date.parse(st.date) > 5 * 60_000) ? st.etat : 'absent',
           langues: presentes,
+          /** Les autres langues présentes dans le fichier. */
+          autres: [...new Set(integres)].filter((l) => l && !langues.sousTitres.includes(l)),
           manquantes: langues.sousTitres.filter((l) => !presentes.includes(l)),
-          // Des pistes sont à retirer : appliquer les réglages à ce film a un sens même sans sous-titre manquant.
-          filtre: langues.audio.length > 0 || langues.retirer,
           source: st?.source ?? '',
-          synchro: st?.synchro ?? null
+          synchro: st?.synchro ?? null,
+          choix: st?.choix === true,
+          /** Le dernier changement demandé dans la fenêtre « Sous-titres » a échoué. */
+          rate: st?.etat === 'error' && st.choix === true
         }
   }
 }

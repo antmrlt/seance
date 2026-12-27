@@ -19,6 +19,12 @@ test('fiche : image, réalisation, distribution et bande-annonce ; une panne don
     assert.deepEqual(f.distribution[0], { nom: 'Acteur 1', role: 'Rôle 1', photo: 'https://image.tmdb.org/t/p/w276_and_h350_face/a.jpg' })
     assert.equal(f.distribution[1].photo, '')
     const serie = await lire('details/series/5')
+    assert.equal(serie.episodes, undefined, 'les épisodes se demandent à part')
+    const saison1 = await lire('details/series/5/saisons/1')
+    assert.deepEqual(saison1.map((e) => e.numero), [1, 2])
+    assert.deepEqual(saison1[0], { saison: 1, numero: 1, titre: 'Titre 1', date: '2020-01-01T00:00:00Z', duree: 45, resume: 'Un résumé.', image: 'https://artworks.thetvdb.com/e.jpg' })
+    assert.equal((await lire('details/series/5/saisons/2'))[0].image, '', 'pas d’image d’une autre adresse')
+    assert.deepEqual(await lire('details/series/5/saisons/9'), [])
     assert.deepEqual([serie.fond, serie.distribution], ['https://artworks.thetvdb.com/banners/fond.jpg', [{ nom: 'Adam Scott', role: 'Mark', photo: '' }]], 'une photo venue d’ailleurs ne sort pas')
     s.d.detailsEnPanne = true
     assert.deepEqual((await lire('details/films/1003')).distribution, [])

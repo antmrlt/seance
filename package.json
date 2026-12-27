@@ -1,7 +1,8 @@
 {
   "name": "seance",
   "version": "0.2.0",
-  "description": "Une seule application pour chercher des films, suivre leur arrivée et gérer les sources (Radarr, Prowlarr, qBittorrent et srtmerger derrière).",
+  "description": "One window to find films and series, follow their arrival and manage your sources. Installs and runs qBittorrent, Prowlarr, Radarr, Sonarr and SRT Merger.",
+  "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
   "engines": {

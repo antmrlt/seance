@@ -3,6 +3,7 @@ const TRACES = {
   chercher: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
   effacer: <path d="M6 6l12 12M18 6 6 18" />,
   reglages: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
+  soustitres: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M7 11.5h4M13.5 11.5H17M7 15h6.5M16 15h1" /></>,
   gauche: <path d="m14.5 6-6 6 6 6" />,
   droite: <path d="m9.5 6 6 6-6 6" />,
   bas: <path d="m6 9.5 6 6 6-6" />,

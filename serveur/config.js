@@ -73,13 +73,15 @@ function domaine(texte) {
   return nom
 }
 
-/** `donnees/config.json` (facultatif) remplace les valeurs par défaut. Ex. : { "media": "D:\\Media" } */
+/** `donnees/config.json` (facultatif) remplace les valeurs par défaut. Ex. : { "media": "D:\\Media" }. Les dossiers choisis dans l'interface (films, series) y sont aussi. */
 export function lireConfig(env = process.env) {
   const docker = env.SEANCE_DOCKER === '1'
   const f = join(DONNEES, 'config.json')
   const c = { ...defaut, ...(docker ? defautDocker : {}), ...(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}) }
   if (docker) for (const [cle, nom] of Object.entries(ENVIRONNEMENT)) if (env[nom]) c[cle] = cle.startsWith('port') ? Number(env[nom]) : env[nom]
-  const dossiers = { ...c, films: join(c.media, 'films'), series: join(c.media, 'series'), outils: join(c.media, 'outils') }
+  // En conteneur, seul le dossier monté existe : pas de choix à part.
+  if (docker) for (const cle of ['films', 'series', 'anciensDossiers']) delete c[cle]
+  const dossiers = { ...c, films: c.films ?? join(c.media, 'films'), series: c.series ?? join(c.media, 'series'), outils: join(c.media, 'outils') }
   if (!docker) return dossiers
   return {
     ...dossiers,

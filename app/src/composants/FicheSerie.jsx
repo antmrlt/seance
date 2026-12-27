@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { LOCALE, S } from '../langue.js'
 import { arrivees, texteEtat } from '../modele.js'
@@ -8,95 +8,71 @@ import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
-import { Versions } from './Versions.jsx'
+import { Saisons } from './Saisons.jsx'
+import { libelle, PanneauVersions, useVersions, Versions } from './Versions.jsx'
 
 const jour = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
-const ETATS = { pret: 'Là', route: 'En route', manquant: 'Manquant', ignore: 'Pas demandé' }
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
 
-function Saison({ serie, ailleurs, s, episodes, ouverte, basculerOuverte, suivre, versions, relancer, occupe }) {
-  const eps = episodes.filter((e) => e.saison === s.numero)
-  const manquants = eps.filter((e) => e.etat === 'manquant').length
-  return (
-    <li className={`saison ${s.suivie ? '' : 'non-suivie'}`}>
-      <div className="saison-tete">
-        <button type="button" className="saison-nom" aria-expanded={ouverte} onClick={basculerOuverte}>
-          <Icone nom={ouverte ? 'bas' : 'droite'} taille={16} />
-          <strong>Saison {s.numero}</strong>
-          <span className="texte-tertiaire">
-            {s.total ? `${s.fichiers} sur ${s.total} épisodes` : 'À venir'}
-            {s.taille > 0 && ` · ${taille(s.taille)}`}
-          </span>
-        </button>
-        <div className="saison-actions">
-          {s.suivie && manquants > 0 && (
-            <button type="button" className="bouton discret petit" onClick={relancer} disabled={occupe}>
-              Chercher
-            </button>
-          )}
-          <button type="button" className="bouton discret petit" onClick={versions}>
-            Versions
-          </button>
-          <label className="interrupteur compact">
-            <input type="checkbox" role="switch" checked={s.suivie} onChange={(e) => suivre(e.target.checked)} disabled={occupe} />
-            <span>Suivie</span>
-          </label>
-        </div>
-      </div>
-      {ouverte && (
-        <ol className="episodes">
-          {eps.length === 0 && <li className="texte-tertiaire">Aucun épisode annoncé.</li>}
-          {eps.map((e) => (
-            <li key={e.id} className={`episode ${e.etat}`}>
-              <span className="episode-numero">{e.numero}</span>
-              <span className="episode-titre">{e.titre || `Épisode ${e.numero}`}</span>
-              {ailleurs && e.etat === 'pret' ? (
-                <a className="episode-telecharger" href={`/fichier/series/${serie}/${e.id}`} download aria-label={`Télécharger l’épisode ${e.numero} sur cet appareil`}>
-                  <Icone nom="telecharger" taille={16} />
-                  Télécharger
-                </a>
-              ) : (
-                <span className="episode-etat">{e.etat === 'avenir' ? (e.date ? `Le ${jour(e.date)}` : 'À venir') : ETATS[e.etat]}</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </li>
-  )
+/** La recherche donne les saisons ; une suggestion, la plus récente seulement. */
+const saisonsDe = (s) => (Array.isArray(s.saisons) ? s.saisons : Array.from({ length: s.saison ?? 0 }, (_, i) => ({ numero: i + 1, total: 0 })))
+/** La saison ouverte d'abord : celle où il manque quelque chose, sinon la dernière commencée, sinon la première. */
+const premiere = (s) => {
+  const l = saisonsDe(s)
+  return (l.find((x) => x.suivie && x.fichiers < x.total) ?? l.findLast((x) => x.fichiers > 0) ?? l.find((x) => x.numero === s.saison) ?? l[0])?.numero ?? 0
 }
 
-/** La fiche d'une série : ses saisons, qu'on suit ou non, et leurs épisodes. */
-export function FicheSerie({ id, fermer }) {
+/** f : la série si elle est dans ta liste. s : la même, ou ce qu'on en sait avant de l'ajouter. */
+function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
   const { etat, agir, confirmer, prefs, telechargementDe } = useSeance()
-  const actuelle = id ? etat?.series?.find((x) => x.id === id) : null
-  const f = useDernier(actuelle)
-  const [episodes, setEpisodes] = useState([])
-  const [ouvertes, setOuvertes] = useState(() => new Set())
-  const [versions, setVersions] = useState(null)
+  const [saison, setSaison] = useState(() => premiere(s))
+  const [etats, setEtats] = useState(null)
+  const [fenetre, setFenetre] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [prise, setPrise] = useState('')
+  const id = f?.id ?? 0
   const t = f ? telechargementDe(f) : null
   const arrivee = f && etat ? arrivees(etat).find((a) => a.film.type === 'serie' && a.film.id === f.id) : null
+  const saisons = saisonsDe(s)
+
+  // Pas encore dans ta liste : les versions des sources, pour la saison ouverte.
+  const nouvelle = !f && !ajoute
+  const cible = useMemo(() => (nouvelle && s.sorti !== false && saison ? { type: 'serie', tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison, saisons: [saison] } : null), [nouvelle, s.tvdbId, saison])
+  const choix = useVersions({ cible, prefs, termine: () => marquer(s) })
+  const voulue = choix.liste.find((v) => v.guid === prise)
 
   const charger = useCallback(() => {
-    if (!id) return
-    api('GET', `series/${id}/episodes`).then(setEpisodes, () => {})
+    if (id) api('GET', `series/${id}/episodes`).then(setEtats, () => {})
   }, [id])
   useEffect(() => {
-    setEpisodes([])
-    setOuvertes(new Set())
+    if (!id) return
     charger()
-    if (!id) return setVersions(null)
-    const minuteur = setInterval(() => !document.hidden && charger(), 10000)
+    const minuteur = setInterval(() => !document.hidden && charger(), 5000)
     return () => clearInterval(minuteur)
   }, [id, charger])
 
   const action = async (faire, reussite) => {
     setOccupe(true)
-    await agir(faire, reussite)
+    const ok = await agir(faire, reussite)
     setOccupe(false)
     charger()
+    return ok
   }
+  const reglages = { taille: prefs.leger ? 'leger' : undefined }
+  /** Une série pas encore dans ta liste s'y ajoute avec ce qu'on lui demande, rien de plus. */
+  const ajouterAvec = async (quoi, texte) => {
+    if (await action(() => api('POST', 'series', { tvdbId: s.tvdbId, profil: prefs.profil, langue: prefs.langue, ...reglages, ...quoi }), texte)) marquer(s)
+  }
+  const prendreSaison = () => {
+    const texte = `Recherche de la saison ${saison} lancée.`
+    return f ? action(() => api('POST', `series/${id}/saisons/${saison}/chercher`, reglages), texte) : ajouterAvec({ saisons: [saison] }, texte)
+  }
+  const prendreEpisode = (e) => {
+    const texte = `Recherche de l’épisode ${e.numero} lancée.`
+    return f ? action(() => api('POST', `series/${id}/episodes/${e.id}/chercher`, reglages), texte) : ajouterAvec({ episodes: [{ saison, numero: e.numero }] }, texte)
+  }
+  const versionsEpisode = (e) =>
+    setFenetre({ type: 'serie', serieId: f?.id, tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison, saisons: [saison], episode: { id: e.id, numero: e.numero, aFichier: e.etat === 'pret' } })
   const supprimer = () =>
     agir(async () => {
       const texte = f.fichiers ? `La série et ses ${accord(f.fichiers, 'épisode', 'épisodes')} (${taille(f.taille)}) seront supprimés définitivement de ton PC.` : 'La série sera retirée de ta liste.'
@@ -114,73 +90,91 @@ export function FicheSerie({ id, fermer }) {
 
   return (
     <>
-      <FenetreFilm film={f} ouvert={Boolean(actuelle)} fermer={fermer}>
+      <GrandEcran
+        film={s}
+        fermer={fermer}
+        infos={<span>{[s.annee, nbSaisons(saisons.length), STATUTS[s.statut], s.genres?.map(genre).join(', '), s.langue && `VO ${langue(s.langue)}`].filter(Boolean).join(' · ')}</span>}
+        actions={
+          f ? (
+            <ActionPrincipale film={f} telechargement={t} petit={false} />
+          ) : ajoute ? (
+            <span className="etat route film-ajoute">
+              <Icone nom="coche" taille={16} /> {'Ajoutée'}
+            </span>
+          ) : (
+            <button type="button" className="bouton ambre" onClick={() => (voulue ? choix.choisir(voulue) : ajouter(s))} disabled={bloque || occupe || Boolean(choix.envoi)}>
+              <Icone nom="plus" taille={16} />
+              {choix.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : voulue ? `Ajouter en ${libelle(voulue)}` : 'Ajouter la série'}
+            </button>
+          )
+        }
+        fin={
+          f && (
+            <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer cette série" title="Supprimer">
+              <Icone nom="corbeille" />
+            </button>
+          )
+        }
+      >
         {f && (
-          <GrandEcran
-            film={f}
-            fermer={fermer}
-            infos={<span>{[f.annee, nbSaisons(f.saisons.length), STATUTS[f.statut], f.genres?.map(genre).join(', '), f.langue && `VO ${langue(f.langue)}`].filter(Boolean).join(' · ')}</span>}
-            actions={
-              <>
-                <ActionPrincipale film={f} telechargement={t} petit={false} />
-              </>
-            }
-            fin={
-              <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer cette série" title="Supprimer">
-                <Icone nom="corbeille" />
-              </button>
-            }
-          >
-            <section className="film-section" aria-label="Où en est cette série">
-              {arrivee && (
-                <div className="fiche-arrivee">
-                  <p className={arrivee.bloque ? 'souci' : 'texte-second'}>
-                    {t?.episode && <strong>{S(t.episode)} · </strong>}
-                    {arrivee.texte}
-                  </p>
-                  <Etapes etapes={arrivee.etapes} progression={t && t.etape === 'telechargement' ? t.progression : null} />
+          <section className="film-section" aria-label="Où en est cette série">
+            {arrivee && (
+              <div className="fiche-arrivee">
+                <p className={arrivee.bloque ? 'souci' : 'texte-second'}>
+                  {t?.episode && <strong>{S(t.episode)} · </strong>}
+                  {arrivee.texte}
+                </p>
+                <Etapes etapes={arrivee.etapes} progression={t && t.etape === 'telechargement' ? t.progression : null} />
+              </div>
+            )}
+            <dl className="fiche-infos">
+              {infos.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
                 </div>
-              )}
-              <dl className="fiche-infos">
-                {infos.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-            <section className="film-section" aria-label="Saisons">
-              <h3>Saisons</h3>
-              <ul className="saisons">
-                {f.saisons.map((s) => (
-                  <Saison
-                    key={s.numero}
-                    serie={f.id}
-                    ailleurs={DISTANT || Boolean(etat?.docker)}
-                    s={s}
-                    episodes={episodes}
-                    occupe={occupe}
-                    ouverte={ouvertes.has(s.numero)}
-                    basculerOuverte={() =>
-                      setOuvertes((x) => {
-                        const n = new Set(x)
-                        if (n.has(s.numero)) n.delete(s.numero)
-                        else n.add(s.numero)
-                        return n
-                      })
-                    }
-                    suivre={(oui) => action(() => api('PUT', `series/${f.id}/saisons/${s.numero}`, { suivie: oui }), oui ? `Saison ${s.numero} suivie : Sonarr la cherche.` : `Saison ${s.numero} arrêtée.`)}
-                    relancer={() => action(() => api('POST', `series/${f.id}/saisons/${s.numero}/chercher`, { taille: prefs.leger ? 'leger' : undefined }), `Recherche de la saison ${s.numero} lancée.`)}
-                    versions={() => setVersions({ type: 'serie', serieId: f.id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison: s.numero, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) })}
-                  />
-                ))}
-              </ul>
-            </section>
-          </GrandEcran>
+              ))}
+            </dl>
+          </section>
         )}
-      </FenetreFilm>
-      <Versions cible={versions} prefs={prefs} fermer={() => (setVersions(null), charger())} />
+        <Saisons
+          tvdbId={s.tvdbId}
+          saisons={saisons}
+          saison={saison}
+          choisir={setSaison}
+          etats={f ? etats : null}
+          occupe={occupe || bloque || (!f && ajoute) || (Boolean(f) && !etats) || Boolean(choix.envoi)}
+          lien={f && (DISTANT || etat?.docker) ? (e) => `/fichier/series/${id}/${e.id}` : null}
+          prendreSaison={prendreSaison}
+          prendreEpisode={prendreEpisode}
+          arreterEpisode={(e) => action(() => api('PUT', `series/${id}/episodes/${e.id}`, { suivi: false }), `Épisode ${e.numero} arrêté.`)}
+          suivre={f ? (oui) => action(() => api('PUT', `series/${id}/saisons/${saison}`, { suivie: oui }), oui ? `Saison ${saison} suivie : Sonarr la cherche.` : `Saison ${saison} arrêtée.`) : null}
+          versionsEpisode={versionsEpisode}
+          versions={f ? () => setFenetre({ type: 'serie', serieId: id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) }) : null}
+        />
+        {cible && (
+          <section className="film-section" aria-labelledby="film-versions">
+            <h3 id="film-versions">Versions de la saison {saison}</h3>
+            <PanneauVersions versions={choix} page={{ prise: voulue, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue) }} />
+          </section>
+        )}
+      </GrandEcran>
+      <Versions cible={fenetre} prefs={prefs} fermer={(choisie) => (setFenetre(null), charger(), choisie === true && !f && marquer(s))} />
     </>
+  )
+}
+
+/**
+ * La fiche d'une série, saison par saison. La même avant et après l'ajout : demander un épisode ne fait pas perdre sa place.
+ * id : son numéro si elle est dans ta liste. nouvelle : ce qu'on en sait sinon.
+ */
+export function FicheSerie({ id, nouvelle, fermer, ...reste }) {
+  const { etat } = useSeance()
+  const f = (id && etat?.series?.find((x) => x.id === id)) || null
+  const vue = useDernier(f || nouvelle ? { f, s: f ?? nouvelle } : null)
+  return (
+    <FenetreFilm film={vue?.s} ouvert={Boolean(f || nouvelle)} fermer={fermer}>
+      {vue && <Contenu key={vue.s.tvdbId} {...vue} fermer={fermer} {...reste} />}
+    </FenetreFilm>
   )
 }

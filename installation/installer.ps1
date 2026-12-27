@@ -109,6 +109,8 @@ try {
         $f = Join-Path $Donnees 'config.json'
         $c = if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { New-Object PSObject }
         $c | Add-Member media $Media -Force
+        # Ce dossier vaut pour tout : il remplace ceux choisis dans Séance.
+        foreach ($k in 'films', 'series') { $c.PSObject.Properties.Remove($k) }
         [IO.File]::WriteAllText($f, ($c | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
         Write-Etape "Films et séries dans $Media"
     }

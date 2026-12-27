@@ -3,6 +3,7 @@ import { CODE } from '../langue.js'
 import { api, teinte } from '../outils.js'
 import { Halo } from './Affiche.jsx'
 import { Avis } from './Avis.jsx'
+import { Defilement } from './Defilement.jsx'
 import { Dialogue } from './Dialogue.jsx'
 import { Icone } from './Icone.jsx'
 
@@ -118,6 +119,7 @@ export function GrandEcran({ film, fermer, infos, actions, fin, children }) {
       </div>
       {children}
       <Distribution personnes={d.distribution} />
+      <Defilement />
     </div>
   )
 }

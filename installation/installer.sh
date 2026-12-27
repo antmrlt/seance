@@ -371,7 +371,7 @@ env_set() {
 
 verifier_machine() {
   local version majeure erreur
-  [ "$(uname -s)" = Linux ] || echouer 'Ce script est pour Linux. Sur Mac, suis le README ; sur Windows, lance installation\installer.cmd.'
+  [ "$(uname -s)" = Linux ] || echouer 'Ce script est pour Linux. Sous Windows, télécharge Seance.exe : https://github.com/antmrlt/seance/releases/latest'
   case $(uname -m) in
     x86_64 | amd64 | aarch64 | arm64) ;;
     *) echouer "Processeur $(uname -m) non pris en charge : il faut x86-64 ou ARM 64 bits." ;;

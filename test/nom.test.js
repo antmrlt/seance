@@ -1,3 +1,4 @@
+import { createServer } from 'node:net'
 import assert from 'node:assert/strict'
 import { createSocket } from 'node:dgram'
 import { request } from 'node:http'
@@ -57,10 +58,11 @@ test('seance.local : répond sur une vraie prise', async (t) => {
 
 test('seance.local : ouvert avec l’accès réseau, jamais sur le port sans code', async (t) => {
   const fausse = { nom: 'seance.local', ouverte: false, actif() { return this.ouverte }, async ouvrir() { this.ouverte = true }, fermer() { this.ouverte = false } }
-  const libre = createSocket('udp4')
-  await new Promise((ok) => libre.bind(0, ok))
+  // Libre en TCP, comme il servira : un port libre en UDP peut y être déjà pris.
+  const libre = createServer()
+  await new Promise((ok) => libre.listen(0, ok))
   const portCourt = libre.address().port
-  libre.close()
+  await new Promise((ok) => libre.close(ok))
   const s = await demarrer({ annonce: fausse, portCourt })
   t.after(() => s.fermer())
   const statut = (base, hote) => new Promise((ok, non) => request(`${base}/`, { headers: { Host: hote } }, (r) => (r.resume(), ok(r.statusCode))).on('error', non).end())

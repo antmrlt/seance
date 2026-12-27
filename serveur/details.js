@@ -35,12 +35,19 @@ export function detailsSerie(s) {
   }
 }
 
+/** Les épisodes d'une série, sans les hors-série : titre, date, durée, résumé et image. */
+export const episodesSerie = (s) =>
+  (s.episodes ?? [])
+    .filter((e) => e.seasonNumber > 0)
+    .map((e) => ({ saison: e.seasonNumber, numero: e.episodeNumber, titre: e.title ?? '', date: e.airDateUtc ?? null, duree: e.runtime ?? 0, resume: e.overview ?? '', image: tvdb(e.image) }))
+    .sort((a, b) => a.saison - b.saison || a.numero - b.numero)
+
 const RIEN = { fond: '', resume: '', realisation: [], distribution: [], bandeAnnonce: '' }
 
 export function creerDetails({ films = 'https://api.radarr.video/v1/movie', series = 'https://skyhook.sonarr.tv/v1/tvdb/shows/en' } = {}) {
   const connus = new Map()
   /** type : film (numéro TMDB) ou serie (numéro TheTVDB). Une panne n'empêche pas la fiche de s'ouvrir, et n'est pas gardée. */
-  return async function details(type, id, demandee) {
+  async function details(type, id, demandee) {
     // Seuls les résumés de films changent avec la langue.
     const langue = type === 'film' && Object.hasOwn(PAYS, demandee ?? '') ? demandee : 'fr'
     const cle = `${type}:${id}:${langue}`
@@ -51,12 +58,19 @@ export function creerDetails({ films = 'https://api.radarr.video/v1/movie', seri
       if (!r.ok) return RIEN
       const lu = await r.json()
       const valeur = type === 'serie' ? detailsSerie(lu) : detailsFilm(lu, langue)
+      const episodes = type === 'serie' ? episodesSerie(lu) : null
       connus.delete(cle)
-      connus.set(cle, { date: Date.now(), valeur })
+      connus.set(cle, { date: Date.now(), valeur, episodes })
       if (connus.size > MAXIMUM) connus.delete(connus.keys().next().value)
       return valeur
     } catch {
       return RIEN
     }
   }
+  /** Les épisodes d'une saison, à part : une longue série en a des centaines. Liste vide si le service ne répond pas. */
+  details.saison = async (id, saison) => {
+    await details('serie', id)
+    return (connus.get(`serie:${id}:fr`)?.episodes ?? []).filter((e) => e.saison === saison)
+  }
+  return details
 }

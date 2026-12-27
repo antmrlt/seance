@@ -22,7 +22,7 @@ test('langues : réglage gardé, vérifié, et pris en compte dans l’état des
   assert.equal((await appel(s.base, 'PUT', 'reglages/langues', choix)).statut, 200)
   assert.deepEqual((await appel(s.base, 'GET', 'reglages/langues')).corps, choix)
   const film = (await appel(s.base, 'GET', 'etat')).corps.films.find((f) => f.id === 1)
-  assert.deepEqual([film.sousTitres.etat, film.sousTitres.langues, film.sousTitres.manquantes, film.sousTitres.filtre], ['ok', ['fre'], ['eng'], true])
+  assert.deepEqual([film.sousTitres.etat, film.sousTitres.langues, film.sousTitres.manquantes], ['ok', ['fre'], ['eng']])
 })
 
 test('script des sous-titres : les réglages de Séance, pas ceux de l’application de bureau', async (t) => {

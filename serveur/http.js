@@ -78,8 +78,8 @@ async function envoyer(req, res, chemin) {
   pipeline(createReadStream(chemin, { start: debut, end: fin }), res, () => {})
 }
 
-/** Réservé au PC : les mots de passe des programmes, le réglage de l'accès lui-même et le VPN. */
-const RESERVE = /^(systeme\/identifiants|acces|vpn)(\/|$)/
+/** Réservé au PC : les mots de passe des programmes, le réglage de l'accès lui-même, le VPN et les dossiers du disque. */
+const RESERVE = /^(systeme\/identifiants|acces|vpn|dossiers)(\/|$)/
 /** À confirmer même connecté : ce qui montre un mot de passe ou ouvre une autre porte. */
 const SENSIBLE = /^(GET systeme\/identifiants|PUT acces|POST acces\/code)$/
 
@@ -142,7 +142,8 @@ export function creerServeur(application, { porte = null, compte = null, domaine
           if (domaine && RESERVE.test(route)) return json(403, { erreur: 'À faire sur le serveur.' })
           if (SENSIBLE.test(`${req.method} ${route}`)) compte.exigerVerifiee(session)
         }
-        const corps = req.method === 'GET' ? undefined : await lireCorps(req)
+        // Un fichier de sous-titres voyage avec la demande.
+        const corps = req.method === 'GET' ? undefined : await lireCorps(req, /^films\/\d+\/pistes$/.test(route) ? 4_000_000 : undefined)
         return json(200, await application.traiter(req.method, route, corps, url.searchParams))
       }
       // Une vidéo à télécharger : un lien ordinaire, sans l'en-tête de l'interface, mais avec le code sur le réseau.

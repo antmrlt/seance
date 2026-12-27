@@ -18,7 +18,7 @@ mkdirSync(seance, { recursive: true })
 
 // ---- le contenu : seulement ce qui sert à faire tourner Séance ----
 for (const d of ['serveur', 'interface', 'outils', 'installation']) cpSync(join(racine, d), join(seance, d), { recursive: true, filter: (f) => !/[\\/]node_modules([\\/]|$)/.test(f) })
-for (const f of ['package.json', 'README.md']) cpSync(join(racine, f), join(seance, f))
+for (const f of ['package.json', 'README.md', 'LICENSE']) cpSync(join(racine, f), join(seance, f))
 if (!existsSync(join(seance, 'interface', 'index.html'))) throw new Error('Interface absente : lance npm run build.')
 
 /** Windows lit ces fichiers : .ps1 en UTF-8 avec BOM (PowerShell 5.1), .cmd en ASCII avec CRLF. */

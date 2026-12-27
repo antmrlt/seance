@@ -30,6 +30,8 @@ export function repere(v) {
   if (francais(v)) return v.langues.length > 1 ? 'VF + VO' : 'VF'
   return v.langues.length ? 'VO' : ''
 }
+/** « 1080p VF + VO · 9,8 Go » */
+export const libelle = (v) => `${[/^Épisode/.test(v.portee ?? '') && S(v.portee), v.resolution ? `${v.resolution}p` : v.qualite, repere(v)].filter(Boolean).join(' ')} · ${taille(v.taille)}`
 /** Le nom de version, sans les points ni le bruit technique de fin. */
 const lisible = (t) => t.replace(/\[[^\]]*\]$/, '').replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim()
 const solide = (v) => (v.pairs ?? 99) >= 3 && v.taille >= ((/^Épisode/.test(v.portee ?? '') ? MINIMUM_EPISODE : MINIMUM)[classeDe(v.resolution)] ?? 0)
@@ -70,6 +72,8 @@ const AUCUNE = { profil: '', profils: [], leger: false, langue: 'vo' }
 export function useVersions({ cible, prefs = AUCUNE, termine }) {
   const { agir, actualiser, confirmer } = useSeance()
   const { profil, profils, leger, langue } = prefs
+  /** { id, numero } : seulement les versions de cet épisode. */
+  const episode = cible?.episode
   const serie = cible?.type === 'serie'
   const [saison, setSaison] = useState(1)
   useEffect(() => {
@@ -113,7 +117,7 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
         return n
       })
 
-    const cle = `${cible.type === 'serie' ? `s${cible.tvdbId}.${saison}` : `f${cible.tmdbId}`}`
+    const cle = `${cible.type === 'serie' ? `s${cible.tvdbId}.${saison}.${cible.episode?.numero ?? ''}` : `f${cible.tmdbId}`}`
     const gardees = !deja && trouvees.get(cle)
     if (gardees && Date.now() - gardees.date < GARDE) {
       fusionner(gardees.liste, false)
@@ -127,7 +131,7 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
         if (fini()) return
         setSources({ total: actives.length, repondu: 0, pret: true })
         const titres = [cible.titre, cible.titreOriginal].filter((t, i, l) => t && /^[\p{Script=Latin}\d\s\p{P}\p{S}]+$/u.test(t) && l.indexOf(t) === i)
-        const params = new URLSearchParams([...titres.map((t) => ['titre', t]), cible.type === 'serie' ? ['saison', String(saison)] : ['annee', String(cible.annee || '')]])
+        const params = new URLSearchParams([...titres.map((t) => ['titre', t]), cible.type === 'serie' ? ['saison', String(saison)] : ['annee', String(cible.annee || '')], ...(cible.episode ? [['episode', String(cible.episode.numero)]] : [])])
         const route = cible.type === 'serie' ? 'versions/apercu-serie' : 'versions/apercu'
         const toutes = []
         let pannes = 0
@@ -154,7 +158,7 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
     if (deja)
       (async () => {
         try {
-          fusionner(await api('GET', cible.type === 'serie' ? `series/${deja}/versions?saison=${saison}` : `films/${deja}/versions`), true)
+          fusionner(await api('GET', cible.type === 'serie' ? `series/${deja}/versions?saison=${saison}${cible.episode ? `&episode=${cible.episode.id}` : ''}` : `films/${deja}/versions`), true)
           if (!fini()) setRadarr('ok')
         } catch (e) {
           if (fini()) return
@@ -178,12 +182,12 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
   const deja = serie ? cible?.serieId : cible?.filmId
   const logiciel = serie ? 'Sonarr' : 'Radarr'
   // Un fichier est déjà là (le film, ou des épisodes de cette saison) : choisir une version le remplace.
-  const remplace = serie ? Boolean(cible?.saisonsPleines?.includes(saison)) : Boolean(cible?.aFichier)
+  const remplace = episode ? Boolean(episode.aFichier) : serie ? Boolean(cible?.saisonsPleines?.includes(saison)) : Boolean(cible?.aFichier)
   const choisir = async (v) => {
-    if (remplace && !(await confirmer('Remplacer ta version ?', `Séance télécharge celle-ci, puis remplace ${serie ? 'les épisodes que tu as' : 'ton fichier actuel'}. L’ancien sera supprimé quand le nouveau sera prêt.`, 'Remplacer'))) return
+    if (remplace && !(await confirmer('Remplacer ta version ?', `Séance télécharge celle-ci, puis remplace ${episode ? 'l’épisode que tu as' : serie ? 'les épisodes que tu as' : 'ton fichier actuel'}. L’ancien sera supprimé quand le nouveau sera prêt.`, 'Remplacer'))) return
     setEnvoi(v.guid)
     const envoyer = () => {
-      if (serie) return deja ? api('POST', `series/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId, saison }) : api('POST', 'versions/choisir-serie', { tvdbId: cible.tvdbId, profil, langue, saison, guid: v.guid })
+      if (serie) return deja ? api('POST', `series/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId, saison, episode: episode?.id }) : api('POST', 'versions/choisir-serie', { tvdbId: cible.tvdbId, profil, langue, saison, guid: v.guid })
       return deja ? api('POST', `films/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId }) : api('POST', 'versions/choisir', { tmdbId: cible.tmdbId, profil, langue, guid: v.guid })
     }
     const ok = await agir(envoyer, deja ? 'Version choisie.' : `${cible.titre} ${serie ? 'ajoutée' : 'ajouté'} avec cette version.`)
@@ -242,7 +246,7 @@ export function PanneauVersions({ versions, page = null }) {
   const etatRadarr = { attente: ` · ${logiciel} vérifie chaque version selon tes réglages…`, ok: ' · vérifiées selon tes réglages', sans: ` · ${logiciel} vérifiera celle que tu choisis`, erreur: '' }[radarr]
   return (
     <div className={page ? 'versions-page' : 'dialogue-colonne'}>
-      {vue?.type === 'serie' && vue.saisons?.length > 1 && (
+      {!page && vue?.type === 'serie' && !vue.episode && vue.saisons?.length > 1 && (
         <div className="filtres versions-saisons" role="group" aria-label="Saison">
           {vue.saisons.map((n) => (
             <button key={n} type="button" className="pastille" aria-pressed={saison === n} onClick={() => setSaison(n)} disabled={Boolean(envoi)}>
@@ -322,11 +326,11 @@ export function PanneauVersions({ versions, page = null }) {
   )
 }
 
-/** Les versions dans une fenêtre, pour une saison d'une série déjà suivie. */
+/** Les versions dans une fenêtre : d'une saison d'une série déjà suivie, ou d'un épisode. */
 export function Versions({ cible, fermer, prefs = AUCUNE }) {
   const versions = useVersions({ cible, prefs, termine: () => fermer(true) })
   const { vue } = versions
-  const titre = vue ? (vue.type === 'serie' ? `Versions de ${vue.titre}` : `Versions de ${vue.titre}${vue.annee ? ` (${vue.annee})` : ''}`) : ''
+  const titre = vue ? (vue.episode ? `${vue.titre} : saison ${vue.saison}, épisode ${vue.episode.numero}` : vue.type === 'serie' ? `Versions de ${vue.titre}` : `Versions de ${vue.titre}${vue.annee ? ` (${vue.annee})` : ''}`) : ''
   return (
     <Dialogue ouvert={Boolean(cible)} fermer={() => fermer(false)} titre={titre} classe="dialogue-versions">
       <PanneauVersions versions={versions} />

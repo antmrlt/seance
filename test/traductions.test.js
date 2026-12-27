@@ -11,7 +11,7 @@ const connus = lireTextes()
 const SRC = new URL('../app/src/', import.meta.url)
 /** Noms propres et écritures qui sont les mêmes partout. */
 const PAREIL = new Set(['url(#schema-pointe)', 'AlloCiné', 'TMDB', 'TVDB', 'Radarr', 'Sonarr', 'Prowlarr', 'qBittorrent', 'Proton VPN', 'VPN', 'Internet', 'SRT Merger', 'Séance', 'Séance ', 'séance', 'SD', 'French', 'XXXX-XXXX-XXXX-XXXX',
-  'Nintendo DS', 'PSP', 'Wii', 'Xbox', 'Xbox 360', 'WiiWare', 'DLC Xbox 360', 'PS3', '3DS', 'PS Vita', 'Wii U', 'Xbox One', 'PS4', 'MP3', '0day', 'Mac', 'iOS', 'Android', 'martial arts', 'M', 'NFD', 'GET', 'POST', 'PUT', 'DELETE', 'M{0} {1}h1v1h-1z', '{0} S{1}E{2}', 'crispEdges'])
+  'Nintendo DS', 'PSP', 'Wii', 'Xbox', 'Xbox 360', 'WiiWare', 'DLC Xbox 360', 'PS3', '3DS', 'PS Vita', 'Wii U', 'Xbox One', 'PS4', 'MP3', '0day', 'Mac', 'iOS', 'Android', 'martial arts', 'M', 'NFD', 'GET', 'POST', 'PUT', 'DELETE', 'M{0} {1}h1v1h-1z', '{0} S{1}E{2}', 'crispEdges', 'SRT', 'ASS', 'PGS', 'DVD', 'E-AC3', 'AC3', 'DTS', 'TrueHD', 'AAC', 'FLAC', 'Opus', '.srt,.vtt'])
 /** Se lit comme une phrase : une majuscule, un accent, ou plusieurs mots. Le reste est du code. */
 const phrase = (t) => t.genre === 'jsx' || t.genre === 'attribut' ? /\p{L}{2}/u.test(t.cle) && !/^(true|false|[a-z][\w:-]*)$/.test(t.cle) : /^\p{Lu}/u.test(t.cle) || /[À-ÿ’…]/.test(t.cle) || /^\p{L}[\p{L}’]* \p{L}/u.test(t.cle)
 

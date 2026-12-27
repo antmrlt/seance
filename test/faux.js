@@ -189,6 +189,8 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (m === 'POST' && c === 'series') return { id: 77, ...corps }
     if (m !== 'GET') return {}
     if (c === 'series') return d.series
+    if (c === 'command') return d.commandes?.shift() ?? []
+    if (c === 'config/naming') return { id: 1, renameEpisodes: true, seriesFolderFormat: '{Series Title}', seasonFolderFormat: 'Season {season}', specialsFolderFormat: 'Specials' }
     if (c === 'notification') return [{ id: 1, name: 'srtmerger', fields: [{ name: 'path', value: join(media, 'outils', 'sous-titres.cmd') }] }]
     if (c === 'downloadclient') return [{ id: 1, name: 'qBittorrent', enable: true, fields: [{ name: 'host' }, { name: 'port' }, { name: 'username' }, { name: 'password' }] }]
     if (c === 'queue') return { records: d.fileSeries.map((q) => ({ ...q, series: d.series.find((x) => x.id === q.seriesId) })) }
@@ -244,7 +246,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   const details = await ecouter((req, url) => {
     const photo = (n) => `https://image.tmdb.org/t/p/h632/${n}.jpg`
     if (d.detailsEnPanne) return [500, 'Panne']
-    if (url.pathname.startsWith('/series/')) return [200, { images: [{ coverType: 'Fanart', url: 'https://artworks.thetvdb.com/banners/fond.jpg' }], actors: [{ name: 'Adam Scott', character: 'Mark', image: 'https://ailleurs.test/x.jpg' }] }]
+    if (url.pathname.startsWith('/series/')) return [200, { images: [{ coverType: 'Fanart', url: 'https://artworks.thetvdb.com/banners/fond.jpg' }], actors: [{ name: 'Adam Scott', character: 'Mark', image: 'https://ailleurs.test/x.jpg' }], episodes: [[0, 1], [2, 1], [1, 2], [1, 1]].map(([seasonNumber, episodeNumber]) => ({ seasonNumber, episodeNumber, title: `Titre ${episodeNumber}`, airDateUtc: '2020-01-01T00:00:00Z', runtime: 45, overview: 'Un résumé.', image: `https://${seasonNumber === 2 ? 'ailleurs.test' : 'artworks.thetvdb.com'}/e.jpg` })) }]
     return [200, {
       Images: [{ CoverType: 'Fanart', Url: 'https://image.tmdb.org/t/p/original/24Ov8wnusgnzXwjV1eDm0Lzo5da.jpg' }], YoutubeTrailerId: 'U2Qp5pL3ovA', Translations: [{ Language: 'fr-FR', Overview: 'Un comte s’installe à Wisborg, et la ville change.' }],
       Credits: { Crew: [{ Job: 'Director', Name: 'F. W. Murnau' }, { Job: 'Producer', Name: 'Un autre' }], Cast: Array.from({ length: 20 }, (_, i) => ({ Name: `Acteur ${i + 1}`, Character: `Rôle ${i + 1}`, Images: i ? [] : [{ CoverType: 'Headshot', Url: photo('a') }] })) }
@@ -292,7 +294,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
+  const config = { donnees: join(media, 'donnees'), media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)

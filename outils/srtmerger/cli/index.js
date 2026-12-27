@@ -4092,7 +4092,9 @@ async function main() {
 	}
 	return stopped ? 130 : failed ? 1 : notFound ? 3 : 0;
 }
-main().then((code) => process.exitCode = code, (e) => {
+// Added by Séance: outils/sous-titres.js also loads this file as a library.
+if (require.main === module) main().then((code) => process.exitCode = code, (e) => {
 	process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
 	process.exitCode = 1;
 });
+else module.exports = { probe, merge, runSubSearch, rankOptions, autoSync, loadSubtitleFile, getSubtitle, normalizeLang, outputVideoStreams, autoSubTitle, setLocale };

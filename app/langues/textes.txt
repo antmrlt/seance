@@ -254,6 +254,34 @@ Les sites où les films sont cherchés. N’ajoute que des sites dont tu as le d
 Aucune source pour l’instant. | No sources yet. | Ninguna fuente por ahora. | Noch keine Quellen.
 Retirer | Remove | Quitar | Entfernen
 
+# --- dossiers
+Enregistrer | Save | Guardar | Speichern
+Dossiers | Folders | Carpetas | Ordner
+Où Séance range tes films et tes séries. | Where Séance puts your films and series. | Dónde guarda Séance tus películas y series. | Wo Séance deine Filme und Serien ablegt.
+Dossier des films | Films folder | Carpeta de películas | Filmordner
+Dossier des séries | Series folder | Carpeta de series | Serienordner
+Changer le dossier des films | Change the films folder | Cambiar la carpeta de películas | Filmordner ändern
+Changer le dossier des séries | Change the series folder | Cambiar la carpeta de series | Serienordner ändern
+Chemin du dossier | Folder path | Ruta de la carpeta | Ordnerpfad
+Dossier parent | Parent folder | Carpeta superior | Übergeordneter Ordner
+Tes disques | Your drives | Tus discos | Deine Laufwerke
+Aucun dossier ici. | No folder here. | No hay carpetas aquí. | Hier ist kein Ordner.
+Déplacer aussi les films déjà là | Also move the films already there | Mover también las películas que ya están | Vorhandene Filme mitverschieben
+Déplacer aussi les séries déjà là | Also move the series already there | Mover también las series que ya están | Vorhandene Serien mitverschieben
+Vers un autre disque, ça peut prendre longtemps. | To another drive, this can take a long time. | A otro disco, puede tardar mucho. | Auf ein anderes Laufwerk kann das lange dauern.
+Ils restent où ils sont, et Séance les voit toujours. | They stay where they are, and Séance still sees them. | Se quedan donde están y Séance los sigue viendo. | Sie bleiben, wo sie sind, und Séance sieht sie weiterhin.
+Dossier changé. | Folder changed. | Carpeta cambiada. | Ordner geändert.
+Dossier changé. Le déplacement commence. | Folder changed. The move is starting. | Carpeta cambiada. Empieza el traslado. | Ordner geändert. Das Verschieben beginnt.
+Déplacement en cours… | Moving… | Moviendo… | Wird verschoben…
+Dossier introuvable | Folder not found | Carpeta no encontrada | Ordner nicht gefunden
+À régler depuis la machine où tourne Séance. | Set this from the machine running Séance. | Se ajusta desde la máquina donde funciona Séance. | Auf dem Gerät einstellen, auf dem Séance läuft.
+Les dossiers ne peuvent pas être lus. | The folders cannot be read. | No se pueden leer las carpetas. | Die Ordner können nicht gelesen werden.
+Les dossiers sont nommés comme Jellyfin le conseille. | Folders are named the way Jellyfin recommends. | Las carpetas tienen los nombres que recomienda Jellyfin. | Die Ordner heißen so, wie Jellyfin es empfiehlt.
+Ranger les séries pour Jellyfin | Organise series for Jellyfin | Ordenar las series para Jellyfin | Serien für Jellyfin ordnen
+Renommer les dossiers de tes séries ? | Rename your series folders? | ¿Cambiar el nombre de las carpetas de tus series? | Serienordner umbenennen?
+Sonarr ajoute l’année au dossier de chaque série et numérote les saisons « Season 01 ». Les épisodes eux-mêmes ne changent pas. | Sonarr adds the year to each series folder and numbers seasons “Season 01”. The episodes themselves do not change. | Sonarr añade el año a la carpeta de cada serie y numera las temporadas «Season 01». Los episodios no cambian. | Sonarr ergänzt das Jahr im Ordner jeder Serie und nummeriert die Staffeln „Season 01“. Die Folgen selbst ändern sich nicht.
+Sonarr range les séries pour Jellyfin. | Sonarr is organising the series for Jellyfin. | Sonarr está ordenando las series para Jellyfin. | Sonarr ordnet die Serien für Jellyfin.
+
 # --- saisons et versions
 en VF | in French | en francés | auf Französisch
 en VO | in the original language | en versión original | in Originalsprache
@@ -352,11 +380,6 @@ Ajoutés, Radarr relit le fichier | Added, Radarr is rereading the file | Añadi
 Fichier | File | Archivo | Datei
 , calés à {0} sur la voix | , {0} aligned with the voices | , ajustados a la voz al {0} | , zu {0} an die Stimmen angepasst
 ␣· manquant : {0} | ␣· missing: {0} | ␣· falta: {0} | ␣· fehlt: {0}
-Appliquer tes langues ? | Apply your languages? | ¿Aplicar tus idiomas? | Deine Sprachen anwenden?
-Les pistes des langues que tu n’as pas choisies seront retirées de ce fichier. | Tracks in languages you have not chosen will be removed from this file. | Se quitarán de este archivo las pistas de los idiomas que no has elegido. | Spuren in nicht gewählten Sprachen werden aus dieser Datei entfernt.
-Appliquer | Apply | Aplicar | Anwenden
-Recherche de sous-titres lancée. | Subtitle search started. | Búsqueda de subtítulos iniciada. | Untertitelsuche gestartet.
-Tes langues sont appliquées en arrière-plan. | Your languages are being applied in the background. | Tus idiomas se están aplicando en segundo plano. | Deine Sprachen werden im Hintergrund angewendet.
 Le film et son fichier ({0}) seront supprimés définitivement de ton PC. | The film and its file ({0}) will be permanently deleted from your PC. | La película y su archivo ({0}) se borrarán definitivamente de tu PC. | Der Film und seine Datei ({0}) werden endgültig von deinem PC gelöscht.
 Le film sera retiré de ta liste. | The film will be removed from your list. | La película se quitará de tu lista. | Der Film wird aus deiner Liste entfernt.
 Supprimer {0} ? | Delete {0}? | ¿Borrar {0}? | {0} löschen?
@@ -364,8 +387,6 @@ Supprimer | Delete | Borrar | Löschen
 Film supprimé. | Film deleted. | Película borrada. | Film gelöscht.
 VO {0} | Original: {0} | VO en {0} | Original: {0}
 Changer de version | Change version | Cambiar de versión | Version wechseln
-Chercher des sous-titres | Find subtitles | Buscar subtítulos | Untertitel suchen
-Appliquer mes langues | Apply my languages | Aplicar mis idiomas | Meine Sprachen anwenden
 Supprimer ce film | Delete this film | Borrar esta película | Diesen Film löschen
 Où en est ce film | Where this film is at | Cómo va esta película | Stand dieses Films
 Pour choisir le dossier : clic droit sur « Télécharger ici », puis « Enregistrer le lien sous… ». | To choose the folder: right-click “Download here”, then “Save link as…”. | Para elegir la carpeta: clic derecho en «Descargar aquí» y luego «Guardar enlace como…». | Ordner wählen: Rechtsklick auf „Hier herunterladen“, dann „Link speichern unter…“.
@@ -373,7 +394,6 @@ Versions sur tes sources | Versions on your sources | Versiones en tus fuentes |
 Ajoutée | Added | Añadida | Hinzugefügt
 Ajouté | Added | Añadida | Hinzugefügt
 Pas encore sorti | Not released yet | Aún sin estrenar | Noch nicht erschienen
-Ajouter {0}en {1} | Add {0}in {1} | Añadir {0}en {1} | {0}in {1} hinzufügen
 la saison {0}␣ | season {0}␣ | la temporada {0}␣ | Staffel {0}␣
 Ajouter | Add | Añadir | Hinzufügen
 Là | Here | Lista | Da
@@ -388,6 +408,23 @@ Annoncée | Announced | Anunciada | Angekündigt
 Chercher | Search | Buscar | Suchen
 Versions | Versions | Versiones | Versionen
 Suivie | Followed | Seguida | Verfolgt
+Les nouveaux épisodes de cette saison arrivent tout seuls. | New episodes of this season arrive on their own. | Los nuevos episodios de esta temporada llegan solos. | Neue Folgen dieser Staffel kommen von selbst.
+Télécharger la saison {0} | Download season {0} | Descargar la temporada {0} | Staffel {0} herunterladen
+Télécharger la saison␣ | Download season␣ | Descargar la temporada␣ | Staffel herunterladen:␣
+Télécharger l’épisode {0} | Download episode {0} | Descargar el episodio {0} | Folge {0} herunterladen
+Relancer la recherche de l’épisode {0} | Search again for episode {0} | Volver a buscar el episodio {0} | Folge {0} erneut suchen
+Ne plus chercher l’épisode {0} | Stop looking for episode {0} | Dejar de buscar el episodio {0} | Folge {0} nicht mehr suchen
+Ne plus chercher | Stop looking | Dejar de buscar | Nicht mehr suchen
+Recherche de l’épisode {0} lancée. | Search for episode {0} started. | Búsqueda del episodio {0} iniciada. | Suche nach Folge {0} gestartet.
+Épisode {0} arrêté. | Episode {0} stopped. | Episodio {0} parado. | Folge {0} angehalten.
+Chargement des épisodes… | Loading episodes… | Cargando los episodios… | Folgen werden geladen…
+La liste des épisodes n’est pas disponible pour l’instant. | The episode list is not available right now. | La lista de episodios no está disponible por ahora. | Die Folgenliste ist gerade nicht verfügbar.
+Ajouter en {0} | Add in {0} | Añadir en {0} | In {0} hinzufügen
+Versions de la saison | Season versions | Versiones de la temporada | Versionen der Staffel
+Versions de l’épisode {0} | Versions of episode {0} | Versiones del episodio {0} | Versionen von Folge {0}
+{0} : saison {1}, épisode {2} | {0}: season {1}, episode {2} | {0}: temporada {1}, episodio {2} | {0}: Staffel {1}, Folge {2}
+l’épisode que tu as | the episode you have | el episodio que tienes | die Folge, die du hast
+Versions de la saison␣ | Versions of season␣ | Versiones de la temporada␣ | Versionen von Staffel␣
 Aucun épisode annoncé. | No episode announced. | Ningún episodio anunciado. | Keine Folge angekündigt.
 Télécharger l’épisode {0} sur cet appareil | Download episode {0} to this device | Descargar el episodio {0} en este dispositivo | Folge {0} auf dieses Gerät laden
 Télécharger | Download | Descargar | Herunterladen
@@ -416,20 +453,24 @@ Bande-annonce | Trailer | Tráiler | Trailer
 Dans tes séries | In your series | En tus series | In deinen Serien
 Dans tes films | In your films | En tus películas | In deinen Filmen
 Pas encore diffusée | Not aired yet | Aún sin emitir | Noch nicht ausgestrahlt
-Rien trouvé. Essaie le titre original, ou ajoute l’année. | Nothing found. Try the original title, or add the year. | No se ha encontrado nada. Prueba con el título original o añade el año. | Nichts gefunden. Versuche den Originaltitel oder ergänze das Jahr.
 Films␣ | Films␣ | Películas␣ | Filme␣
 Séries␣ | Series␣ | Series␣ | Serien␣
-Séries indisponibles pour l’instant :␣ | Series unavailable right now:␣ | Series no disponibles por ahora:␣ | Serien derzeit nicht verfügbar:␣
 Tous | All | Todos | Alle
 Prêts | Ready | Listas | Bereit
 À régler | Needs attention | Por resolver | Zu klären
 Ajout récent | Recently added | Añadidas recientemente | Zuletzt hinzugefügt
 Titre | Title | Título | Titel
 Année | Year | Año | Jahr
-Chercher un film ou une série à ajouter | Search for a film or series to add | Buscar una película o serie para añadir | Film oder Serie zum Hinzufügen suchen
-Chercher un film ou une série | Search for a film or series | Buscar una película o serie | Film oder Serie suchen
 Effacer la recherche | Clear search | Borrar la búsqueda | Suche löschen
 Toute la bibliothèque␣ | The whole library␣ | Toda la biblioteca␣ | Die ganze Bibliothek␣
+Chercher un film | Search for a film | Buscar una película | Film suchen
+Chercher une série | Search for a series | Buscar una serie | Serie suchen
+Aucun film trouvé. Essaie le titre original, ou ajoute l’année. | No film found. Try the original title, or add the year. | No se ha encontrado ninguna película. Prueba con el título original o añade el año. | Kein Film gefunden. Versuche den Originaltitel oder ergänze das Jahr.
+Aucune série trouvée. Essaie le titre original, ou ajoute l’année. | No series found. Try the original title, or add the year. | No se ha encontrado ninguna serie. Prueba con el título original o añade el año. | Keine Serie gefunden. Versuche den Originaltitel oder ergänze das Jahr.
+Chercher dans les films | Search films | Buscar en las películas | In Filmen suchen
+Chercher dans les séries | Search series | Buscar en las series | In Serien suchen
+Films. Passer aux séries | Films. Switch to series | Películas. Cambiar a series | Filme. Zu Serien wechseln
+Séries. Passer aux films | Series. Switch to films | Series. Cambiar a películas | Serien. Zu Filmen wechseln
 Films ou séries | Films or series | Películas o series | Filme oder Serien
 Filtrer par état | Filter by status | Filtrar por estado | Nach Status filtern
 Filtrer mes séries | Filter my series | Filtrar mis series | Meine Serien filtern
@@ -897,7 +938,7 @@ Cette clé d’accès n’a pas été acceptée. | This passkey was not accepted
 Navigateur inconnu | Unknown browser | Navegador desconocido | Unbekannter Browser
 Ce mot de passe est trop long (256 caractères au plus). | This password is too long (256 characters at most). | Esta contraseña es demasiado larga (256 caracteres como máximo). | Dieses Passwort ist zu lang (höchstens 256 Zeichen).
 Ce mot de passe se devine trop facilement. | This password is too easy to guess. | Esta contraseña es demasiado fácil de adivinar. | Dieses Passwort ist zu leicht zu erraten.
-Le fichier du compte est abîmé. Voir « Mot de passe perdu » dans le README. | The account file is damaged. See “Mot de passe perdu” in the README. | El archivo de la cuenta está dañado. Consulta «Mot de passe perdu» en el README. | Die Kontodatei ist beschädigt. Siehe „Mot de passe perdu“ im README.
+Le fichier du compte est abîmé. Voir « Lost password » dans le README. | The account file is damaged. See “Lost password” in the README. | El archivo de la cuenta está dañado. Consulta «Lost password» en el README. | Die Kontodatei ist beschädigt. Siehe „Lost password“ im README.
 Crée d’abord le compte. | Create the account first. | Crea primero la cuenta. | Erstelle zuerst das Konto.
 Trop de demandes en même temps. Réessaie dans un instant. | Too many requests at once. Try again in a moment. | Demasiadas peticiones a la vez. Inténtalo en un momento. | Zu viele Anfragen gleichzeitig. Versuche es gleich noch einmal.
 Mot de passe ou code refusé. Un même code ne sert qu’une fois. | Password or code rejected. Each code only works once. | Contraseña o código rechazado. Cada código solo sirve una vez. | Passwort oder Code abgelehnt. Jeder Code gilt nur einmal.
@@ -954,6 +995,17 @@ Choisis au moins une saison. | Choose at least one season. | Elige al menos una 
 Aucun dossier de séries n’est réglé dans Sonarr. | No series folder is set in Sonarr. | No hay ninguna carpeta de series configurada en Sonarr. | In Sonarr ist kein Serienordner eingestellt.
 Le programme des séries est indisponible. | The series schedule is unavailable. | La programación de series no está disponible. | Das Serienprogramm ist nicht verfügbar.
 Cette série n’a pas encore d’épisode. | This series has no episodes yet. | Esta serie aún no tiene episodios. | Diese Serie hat noch keine Folgen.
+Donne un chemin complet, par exemple D:\Films. | Give a full path, for example D:\Films. | Indica una ruta completa, por ejemplo D:\Films. | Gib einen vollständigen Pfad an, zum Beispiel D:\Films.
+Choisis un dossier, pas un disque entier. | Choose a folder, not a whole drive. | Elige una carpeta, no un disco entero. | Wähle einen Ordner, kein ganzes Laufwerk.
+Les films et les séries doivent être dans deux dossiers séparés. | Films and series must be in two separate folders. | Las películas y las series deben estar en dos carpetas separadas. | Filme und Serien müssen in zwei getrennten Ordnern liegen.
+Ce dossier sert déjà à Windows ou à Séance. Choisis-en un autre. | Windows or Séance already uses this folder. Choose another one. | Windows o Séance ya usan esta carpeta. Elige otra. | Dieser Ordner wird schon von Windows oder Séance benutzt. Wähle einen anderen.
+Séance ne peut pas écrire dans ce dossier. | Séance cannot write to this folder. | Séance no puede escribir en esta carpeta. | Séance kann in diesen Ordner nicht schreiben.
+Séance ne peut pas ouvrir ce dossier. | Séance cannot open this folder. | Séance no puede abrir esta carpeta. | Séance kann diesen Ordner nicht öffnen.
+Un déplacement est déjà en cours. Attends qu’il finisse. | A move is already in progress. Wait for it to finish. | Ya hay un traslado en curso. Espera a que termine. | Es wird schon verschoben. Warte, bis es fertig ist.
+Il n’y a pas assez de place sur ce disque pour tout déplacer. | There is not enough space on this drive to move everything. | No hay espacio suficiente en este disco para mover todo. | Auf diesem Laufwerk ist nicht genug Platz, um alles zu verschieben.
+En Docker, le dossier des médias se règle avec le script d’installation. | With Docker, the media folder is set with the install script. | Con Docker, la carpeta de medios se elige con el script de instalación. | Mit Docker wird der Medienordner über das Installationsskript festgelegt.
+Choisis au moins un épisode. | Choose at least one episode. | Elige al menos un episodio. | Wähle mindestens eine Folge.
+Épisode introuvable. | Episode not found. | Episodio no encontrado. | Folge nicht gefunden.
 Cet épisode n’a pas de fichier. | This episode has no file. | Este episodio no tiene archivo. | Diese Folge hat keine Datei.
 Téléchargement impossible : {0} ne répond pas. | Could not download: {0} is not responding. | No se ha podido descargar: {0} no responde. | Download nicht möglich: {0} antwortet nicht.
 Téléchargement impossible : {0} répond {1}. | Could not download: {0} answered {1}. | No se ha podido descargar: {0} responde {1}. | Download nicht möglich: {0} antwortet mit {1}.
@@ -1061,3 +1113,74 @@ Le chemin de ta demande, du choix du titre au fichier rangé. Touche un élémen
 Les clés d’accès demandent une adresse avec un nom, en HTTPS. | Passkeys need an address with a name, over HTTPS. | Las claves de acceso necesitan una dirección con nombre, en HTTPS. | Passkeys brauchen eine Adresse mit Namen, über HTTPS.
 L’accès des autres appareils est coupé. Active-le dans Paramètres, partie Réseau et appareils, ou avec SEANCE_ACCES_RESEAU=1 dans .env. | Access for other devices is off. Turn it on in Settings, Network and devices, or with SEANCE_ACCES_RESEAU=1 in .env. | El acceso de otros dispositivos está cortado. Actívalo en Ajustes, Red y dispositivos, o con SEANCE_ACCES_RESEAU=1 en .env. | Der Zugriff für andere Geräte ist aus. Aktiviere ihn unter Einstellungen, Netzwerk und Geräte, oder mit SEANCE_ACCES_RESEAU=1 in .env.
 Demande refusée depuis {0} sur le port principal. Si c’est bien cet ordinateur, ajoute SEANCE_SOURCES={1} dans .env. | Request from {0} refused on the main port. If it really is this computer, add SEANCE_SOURCES={1} to .env. | Petición desde {0} rechazada en el puerto principal. Si es este ordenador, añade SEANCE_SOURCES={1} en .env. | Anfrage von {0} am Hauptport abgelehnt. Wenn es dieser Computer ist, füge SEANCE_SOURCES={1} in .env hinzu.
+
+# --- audio et sous-titres d’un film
+Changement en cours | Change in progress | Cambio en curso | Änderung läuft
+Audio et sous-titres | Audio and subtitles | Audio y subtítulos | Audio und Untertitel
+Les pistes n’ont pas pu être changées. Le film est resté comme avant. | The tracks could not be changed. The film is as it was before. | No se han podido cambiar las pistas. La película sigue como antes. | Die Spuren konnten nicht geändert werden. Der Film ist wie zuvor.
+Chinois | Chinese | Chino | Chinesisch
+Russe | Russian | Ruso | Russisch
+Polonais | Polish | Polaco | Polnisch
+Turc | Turkish | Turco | Türkisch
+Suédois | Swedish | Sueco | Schwedisch
+Danois | Danish | Danés | Dänisch
+Norvégien | Norwegian | Noruego | Norwegisch
+Finnois | Finnish | Finés | Finnisch
+Grec | Greek | Griego | Griechisch
+Hébreu | Hebrew | Hebreo | Hebräisch
+Hindi | Hindi | Hindi | Hindi
+Tchèque | Czech | Checo | Tschechisch
+Hongrois | Hungarian | Húngaro | Ungarisch
+Roumain | Romanian | Rumano | Rumänisch
+Ukrainien | Ukrainian | Ucraniano | Ukrainisch
+Langue inconnue | Unknown language | Idioma desconocido | Unbekannte Sprache
+mono | mono | mono | Mono
+stéréo | stereo | estéreo | Stereo
+Ce fichier de sous-titres ne peut pas être lu. | This subtitle file cannot be read. | No se puede leer este archivo de subtítulos. | Diese Untertiteldatei kann nicht gelesen werden.
+À ajouter | To add | Por añadir | Wird hinzugefügt
+Lecture du fichier… | Reading the file… | Leyendo el archivo… | Datei wird gelesen…
+Forcés : seulement quelques passages | Forced: only a few passages | Forzados: solo algunos pasajes | Erzwungen: nur einige Stellen
+Pour sourds et malentendants | For the deaf and hard of hearing | Para sordos | Für Hörgeschädigte
+Retirer ces pistes du fichier ? | Remove these tracks from the file? | ¿Quitar estas pistas del archivo? | Diese Spuren aus der Datei entfernen?
+Elles seront effacées définitivement : | They will be permanently deleted: | Se borrarán definitivamente: | Sie werden endgültig gelöscht:
+audio | audio | audio | Audio
+sous-titres | subtitles | subtítulos | Untertitel
+Le film est mis à jour en arrière-plan. Ça prend une minute ou deux. | The film is being updated in the background. It takes a minute or two. | La película se está actualizando en segundo plano. Tarda un minuto o dos. | Der Film wird im Hintergrund aktualisiert. Das dauert ein bis zwei Minuten.
+Retirer du fichier | Remove from the file | Quitar del archivo | Aus der Datei entfernen
+Retirer : {0} | Remove: {0} | Quitar: {0} | Entfernen: {0}
+Remettre | Put back | Restaurar | Zurücknehmen
+Audio | Audio | Audio | Audio
+La piste cochée est lue par défaut. | The selected track plays by default. | La pista marcada se reproduce por defecto. | Die ausgewählte Spur wird standardmäßig abgespielt.
+Ceux qui sont cochés s’affichent par défaut. | The selected ones show by default. | Los marcados se muestran por defecto. | Die ausgewählten werden standardmäßig angezeigt.
+Remplacer : {0} | Replace: {0} | Reemplazar: {0} | Ersetzen: {0}
+Ne pas ajouter | Don’t add | No añadir | Nicht hinzufügen
+Ne pas ajouter : {0} | Don’t add: {0} | No añadir: {0} | Nicht hinzufügen: {0}
+Ajouter des sous-titres | Add subtitles | Añadir subtítulos | Untertitel hinzufügen
+Langue des sous-titres | Subtitle language | Idioma de los subtítulos | Sprache der Untertitel
+Choisis une langue | Choose a language | Elige un idioma | Sprache auswählen
+Choisis une langue. | Choose a language. | Elige un idioma. | Wähle eine Sprache.
+déjà dans le film | already in the film | ya está en la película | schon im Film
+Chercher en ligne | Search online | Buscar en línea | Online suchen
+Utiliser mon fichier | Use my own file | Usar mi archivo | Eigene Datei verwenden
+{0} : {1}, calage sur les voix… | {0}: {1}, matching to the voices… | {0}: {1}, ajustando a las voces… | {0}: {1}, Abgleich mit den Stimmen…
+fichier trouvé | file found | archivo encontrado | Datei gefunden
+fichiers trouvés | files found | archivos encontrados | Dateien gefunden
+{0} : recherche sur une dizaine de sites… | {0}: searching about ten sites… | {0}: buscando en unos diez sitios… | {0}: etwa zehn Seiten werden durchsucht…
+La recherche n’a pas abouti. Réessaie dans un moment. | The search failed. Try again in a moment. | La búsqueda ha fallado. Inténtalo de nuevo en un momento. | Die Suche ist fehlgeschlagen. Versuche es gleich noch einmal.
+Les mieux calés sur les voix d’abord : | Best match to the voices first: | Primero los que mejor encajan con las voces: | Am besten zu den Stimmen passende zuerst:
+Aucun sous-titre trouvé dans cette langue. | No subtitles found in this language. | No se han encontrado subtítulos en este idioma. | Keine Untertitel in dieser Sprache gefunden.
+Calé à | In sync: | Sincronizado: | Synchron:
+Fait pour ce fichier | Made for this file | Hecho para este archivo | Für diese Datei gemacht
+Traduction automatique | Machine translation | Traducción automática | Maschinelle Übersetzung
+Prendre : {0} | Use: {0} | Usar: {0} | Nehmen: {0}
+Prendre | Use | Usar | Nehmen
+Voir les autres | Show the others | Ver los demás | Weitere anzeigen
+Retirer les autres langues | Remove other languages | Quitar los demás idiomas | Andere Sprachen entfernen
+Les pistes de ce fichier n’ont pas pu être lues. | The tracks in this file could not be read. | No se han podido leer las pistas de este archivo. | Die Spuren dieser Datei konnten nicht gelesen werden.
+Ce fichier est déjà en train de changer. Attends qu’il soit prêt. | This file is already being changed. Wait until it is ready. | Este archivo ya se está modificando. Espera a que esté listo. | Diese Datei wird gerade geändert. Warte, bis sie bereit ist.
+Ce fichier a changé entre-temps. Rouvre la fenêtre. | This file has changed in the meantime. Reopen the window. | Este archivo ha cambiado mientras tanto. Vuelve a abrir la ventana. | Diese Datei hat sich inzwischen geändert. Öffne das Fenster erneut.
+Garde au moins une piste audio. | Keep at least one audio track. | Conserva al menos una pista de audio. | Behalte mindestens eine Audiospur.
+Une seule piste peut être lue par défaut. | Only one track can play by default. | Solo una pista puede reproducirse por defecto. | Nur eine Spur kann standardmäßig abgespielt werden.
+Ce film a déjà des sous-titres dans cette langue. | This film already has subtitles in this language. | Esta película ya tiene subtítulos en este idioma. | Dieser Film hat bereits Untertitel in dieser Sprache.
+Ce sous-titre n’est plus disponible. Relance la recherche. | This subtitle is no longer available. Search again. | Este subtítulo ya no está disponible. Vuelve a buscar. | Dieser Untertitel ist nicht mehr verfügbar. Suche erneut.
+Rien à changer. | Nothing to change. | Nada que cambiar. | Nichts zu ändern.

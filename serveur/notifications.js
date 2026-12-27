@@ -21,6 +21,7 @@ export function notifier(titre, texte) {
 }
 
 export function texteDe(e) {
+  if (e.choix) return { merged: 'Les pistes que tu as choisies sont en place.', error: 'Les pistes n’ont pas pu être changées. Le film est resté comme avant.' }[e.etat] ?? ''
   if (e.etat === 'merged') return `Prêt, avec sous-titres (${Math.round((e.synchro ?? 0) * 100)} % calés sur la voix).`
   if (e.etat === 'nothing') return 'Prêt, déjà sous-titré.'
   if (e.etat === 'not-found') return 'Prêt, sans sous-titres : aucun n’était assez bien synchronisé.'

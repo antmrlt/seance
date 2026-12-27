@@ -13,6 +13,7 @@ Séance installs qBittorrent, Prowlarr, Radarr and Sonarr, links them together a
 ## What it does
 
 - **Search** for films and series, and choose the quality, the language (French or original) and the file size.
+- **Series** season by season: a whole season, or a single episode.
 - **Discover** current titles that your sources actually have, with their AlloCiné or TMDB rating.
 - **Arrivals** followed live, from search to subtitles, with pause and cancel.
 - **Subtitles** in your languages, synced to the voices and added to the file.
@@ -40,7 +41,7 @@ The file is not signed, and Windows may show a warning: choose “More info”, 
 
 Séance installs without administrator rights. Windows asks for permission for qBittorrent, which goes into Program Files.
 
-Films and series go into `C:\Media`. For another folder, download [Seance.zip](https://github.com/antmrlt/seance/releases/latest/download/Seance.zip), unzip it, then run this in that folder:
+Films and series go into `C:\Media`. To put them elsewhere, open **Settings**, under **Downloads**, then “Folders”. To move the downloads folder too, download [Seance.zip](https://github.com/antmrlt/seance/releases/latest/download/Seance.zip), unzip it, then run this in that folder:
 
 ```powershell
 & ".\Installer Seance.cmd" -Media D:\Media

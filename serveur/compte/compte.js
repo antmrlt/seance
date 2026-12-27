@@ -99,7 +99,7 @@ export function creerCompte({ donnees, exigerCode = false, cout = 2 ** 17, horlo
         // traité juste après
       }
       // Abîmé n'est pas absent : surtout ne pas proposer de créer un nouveau compte à la place.
-      if (!v?.motDePasse?.empreinte) throw new Erreur('Le fichier du compte est abîmé. Voir « Mot de passe perdu » dans le README.', 500)
+      if (!v?.motDePasse?.empreinte) throw new Erreur('Le fichier du compte est abîmé. Voir « Lost password » dans le README.', 500)
       cache = { marque, v }
     }
     return cache.v

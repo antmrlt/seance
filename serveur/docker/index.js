@@ -55,7 +55,7 @@ const imports = creerImports({
     sonarr: creerArr('Sonarr', `${config.sonarr}/api/v3`, config.configSonarr)
   }
 })
-const application = creerApplication({ ...config, donnees: DONNEES }, qb, systeme, acces, imports)
+const application = creerApplication(Object.assign(config, { donnees: DONNEES }), qb, systeme, acces, imports)
 
 const compte = creerCompte({ donnees: DONNEES, exigerCode: true, dire: (m) => console.log(m) })
 const serveur = creerServeur(application, { compte, admet: porteLocale({ port: config.port, portPublic, sources }) })

@@ -2,10 +2,11 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile, statfs } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
+import { creerDossiers, dedans, dossiersVideos } from './dossiers.js'
 import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
@@ -15,6 +16,7 @@ import { creerEssais } from './essais.js'
 import { creerVpn } from './vpn.js'
 import { creerSeries } from './series.js'
 import { AVEC_QUALITE, nomDeFilm } from './noms.js'
+import { creerSousTitres } from './soustitres.js'
 import { creerTitres } from './titres.js'
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -338,10 +340,10 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
 
   const source = (i) => ({ id: i.id, nom: i.name, active: i.enable, acces: i.privacy, langue: i.language, description: i.description ?? '' })
 
-  /** Le chemin d'une vidéo du dossier des médias, ou null : rien d'autre ne sort de Séance. */
+  /** Le chemin d'une vidéo des dossiers de films et de séries, ou null : rien d'autre ne sort de Séance. */
   function videoAdmise(brut) {
     const chemin = resolve(brut)
-    return chemin.toLowerCase().startsWith(resolve(config.media).toLowerCase() + sep) && /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i.test(chemin) ? chemin : null
+    return dossiersVideos(config).some((d) => dedans(chemin, d)) && /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i.test(chemin) ? chemin : null
   }
   // En Docker seulement : là, Séance sait quand les sous-titres d'un fichier sont finis.
   const livraisons = config.docker && imports && creerLivraisons({ films, series: () => series.liste(), sonarr, imports, journal, admise: videoAdmise })
@@ -434,6 +436,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     'GET avis/series/:id': ([id]) => avis.fiche('serie', id),
     'GET details/films/:id': ([id], _, params) => details('film', id, params.get('langue')),
     'GET details/series/:id': ([id]) => details('serie', id),
+    'GET details/series/:id/saisons/:n': ([id, n]) => details.saison(id, n),
     /** Les cartes de Découvrir. titres : « f » + numéro TMDB ou « s » + numéro TheTVDB, les plus en vue d'abord. */
     'POST avis/notes': async (_, { titres }) => avis.notes(Array.isArray(titres) ? titres.slice(0, 5000) : []),
 
@@ -459,15 +462,6 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       const m = await filmDe(id)
       ouvrirDossier('explorer.exe', [`/select,"${m.movieFile.path}"`], { windowsVerbatimArguments: true })
     },
-    'POST films/:id/sous-titres': async ([id]) => {
-      const m = await filmDe(id)
-      const chemin = resolve(m.movieFile.path)
-      if (!chemin.toLowerCase().startsWith(resolve(config.films).toLowerCase() + sep)) throw new Erreur('Ce film n’est pas dans le dossier des films.', 400)
-      const script = config.scriptSousTitres ?? join(config.outils, 'sous-titres.js')
-      if (!existsSync(script)) throw new Erreur('Le script de sous-titres est introuvable.', 400)
-      lancer(process.execPath, [script, chemin, String(id)], { windowsHide: true })
-    },
-
     'POST telechargements/:hash/pause': ([h]) => qb.pause(h).then(() => null),
     'POST telechargements/:hash/reprendre': ([h]) => qb.reprendre(h).then(() => null),
     /** Annuler arrête aussi la recherche du film : sinon Radarr repartirait aussitôt en chercher un autre. */
@@ -561,6 +555,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     },
     ...creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste }).routes,
     ...series.routes,
+    ...creerSousTitres({ config, filmDe, admise: videoAdmise, enCours: async (id) => { const e = (await lireSousTitres())[id]; return e?.etat === 'debut' && Date.now() - Date.parse(e.date) < 1800_000 }, oublier: () => films.oublier() }).routes,
+    ...creerDossiers({ config, radarr, sonarr, oublier: () => (films.oublier(), series.liste.oublier()) }).routes,
     ...systeme?.routes,
     ...acces?.routes,
     ...vpn?.routes
