@@ -22,8 +22,8 @@ function Fantomes() {
   )
 }
 
-/** Un résultat : affiche, ligne d'infos, repère, et l'ajout en un clic (ou le choix des saisons). */
-function Resultat({ r, connu, ajoute, ajouter }) {
+/** Un résultat : affiche, ligne d'infos et repère. L'affiche ouvre la fiche, où se fait l'ajout. */
+function Resultat({ r, connu, ajoute }) {
   const { telechargementDe, ouvrirFiche, ouvrirTitre } = useSeance()
   const serie = r.type === 'serie'
   const repere = serie ? [r.saisons.length ? saisons(r.saisons.length) : '', STATUTS[r.statut]].filter(Boolean).join(' · ') : repereLangue(r.langue)
@@ -35,33 +35,15 @@ function Resultat({ r, connu, ajoute, ajouter }) {
       <h3>{r.titre}</h3>
       <p className="resultat-infos">{ligneInfos(serie ? { ...r, saisons: null } : r)}</p>
       {connu ? (
-        <>
-          <p className={`etat ${connu.etat === 'pret' ? 'pret' : 'route'}`}>
-            {serie ? 'Dans tes séries' : 'Dans tes films'} · {minuscule(texteEtat(connu, telechargementDe(connu)))}
-          </p>
-          <div className="resultat-actions">
-            <button type="button" className="bouton discret petit" onClick={() => ouvrirFiche(connu)}>
-              Voir la fiche
-            </button>
-          </div>
-        </>
+        <p className={`etat ${connu.etat === 'pret' ? 'pret' : 'route'}`}>
+          {serie ? 'Dans tes séries' : 'Dans tes films'} · {minuscule(texteEtat(connu, telechargementDe(connu)))}
+        </p>
       ) : ajoute ? (
         <p className="etat route">
           <Icone nom="coche" taille={16} /> {serie ? 'Ajoutée' : 'Ajouté'}
         </p>
       ) : (
-        <>
-          <p className={`resultat-repere ${r.sorti === false ? 'souci' : ''}`}>{r.sorti === false ? (serie ? 'Pas encore diffusée' : 'Pas encore sorti') : repere || '\u00a0'}</p>
-          <div className="resultat-actions">
-            <button type="button" className="bouton ambre petit" onClick={() => ajouter(r)} aria-label={`Ajouter ${r.titre}`}>
-              <Icone nom="plus" taille={16} />
-              Ajouter
-            </button>
-            <button type="button" className="bouton discret petit" onClick={() => ouvrirTitre(r)} aria-label={`Voir la fiche de ${r.titre}`}>
-              Fiche
-            </button>
-          </div>
-        </>
+        <p className={`resultat-repere ${r.sorti === false ? 'souci' : ''}`}>{r.sorti === false ? (serie ? 'Pas encore diffusée' : 'Pas encore sorti') : repere || '\u00a0'}</p>
       )}
     </article>
   )
@@ -69,7 +51,7 @@ function Resultat({ r, connu, ajoute, ajouter }) {
 
 /** Les films et les séries trouvés, chacun dans sa section ; celle qui correspond le mieux passe en premier. */
 export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) {
-  const { etat, ajouter, estAjoute } = useSeance()
+  const { etat, estAjoute } = useSeance()
 
   if (erreur)
     return (
@@ -97,7 +79,7 @@ export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) 
       </h2>
       <div className="grille" aria-busy={chargement}>
         {films.map((r) => (
-          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={estAjoute(r)} ajouter={ajouter} />
+          <Resultat key={r.tmdbId} r={r} connu={mesFilms.get(r.tmdbId)} ajoute={estAjoute(r)} />
         ))}
       </div>
     </section>
@@ -112,13 +94,7 @@ export function Resultats({ resultats, chargement, erreur, reessayer, q = '' }) 
       ) : (
         <div className="grille" aria-busy={chargement}>
           {series.map((r) => (
-            <Resultat
-              key={r.tvdbId}
-              r={r}
-              connu={mesSeries.get(r.tvdbId)}
-              ajoute={estAjoute(r)}
-              ajouter={ajouter}
-            />
+            <Resultat key={r.tvdbId} r={r} connu={mesSeries.get(r.tvdbId)} ajoute={estAjoute(r)} />
           ))}
         </div>
       )}

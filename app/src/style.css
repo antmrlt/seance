@@ -310,7 +310,6 @@ select { padding-right: 8px; }
 .resultat-infos, .resultat-repere { font-size: 13px; color: var(--texte-3); }
 .resultat-repere { color: var(--texte-2); }
 .resultat .etat { white-space: normal; display: flex; gap: 4px; align-items: center; }
-.resultat-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .resultat.fantome .affiche, .ligne-fantome { animation: pulse 1.4s ease-in-out infinite; }
 .ligne-fantome { display: block; height: 12px; margin-top: 12px; border-radius: 2px; background: var(--surface-2); }
 .ligne-fantome.courte { width: 60%; margin-top: 8px; }

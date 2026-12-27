@@ -415,10 +415,7 @@ Bande-annonce | Trailer | Tráiler | Trailer
 {0}. Ouvrir la fiche | {0}. Open details | {0}. Abrir la ficha | {0}. Details öffnen
 Dans tes séries | In your series | En tus series | In deinen Serien
 Dans tes films | In your films | En tus películas | In deinen Filmen
-Voir la fiche | View details | Ver la ficha | Details ansehen
 Pas encore diffusée | Not aired yet | Aún sin emitir | Noch nicht ausgestrahlt
-Voir la fiche de {0} | View details for {0} | Ver la ficha de {0} | Details zu {0} ansehen
-Fiche | Details | Ficha | Details
 Rien trouvé. Essaie le titre original, ou ajoute l’année. | Nothing found. Try the original title, or add the year. | No se ha encontrado nada. Prueba con el título original o añade el año. | Nichts gefunden. Versuche den Originaltitel oder ergänze das Jahr.
 Films␣ | Films␣ | Películas␣ | Filme␣
 Séries␣ | Series␣ | Series␣ | Serien␣
