@@ -135,6 +135,13 @@ test('le plus léger : la plus petite version acceptée et assez partagée, sino
 test('lire un nom de version', () => {
   assert.deepEqual(analyser('Film.2020.TRUEFRENCH.720p.WEBRip.x264'), { resolution: 720, origine: 'WEBRip', langues: ['French'], qualite: '720p WEBRip', vostfr: false })
   assert.equal(analyser('Film 2020 2160p UHD BluRay REMUX').qualite, '2160p Remux')
+  // « MULTi » ne promet le français que si le nom n'annonce pas d'autres langues.
+  assert.deepEqual(analyser('Eternity.2025.1080p.ITA-ENG.MULTI.WEBRip.x265.AAC').langues, ['Italian', 'English'])
+  assert.deepEqual(analyser('Zootopia.2.2025.MULTi.1080p.WEB').langues, ['French', 'English'])
+  assert.deepEqual(analyser('Film.2020.MULTi.VFF.ENG.ITA.1080p').langues, ['French', 'English'])
+  assert.deepEqual(analyser('The.Italian.Job.2003.MULTi.1080p').langues, ['French', 'English'])
+  assert.deepEqual(analyser('Dark.S01.MULTi.GERMAN.ENG.1080p').langues, ['German', 'English'])
+  assert.deepEqual(analyser('Film.2020.MULTi.FR.SPA.1080p').langues, ['French', 'English'])
   assert.ok(correspond('Nosferatu.1922.1080p', ['Nosferatu'], 1922))
   assert.ok(!correspond('Nosferatu.the.Vampyre.1979', ['Nosferatu'], 1922))
   assert.ok(!correspond('The Lego Movie 2 2019', ['The Lego Movie'], 2014))

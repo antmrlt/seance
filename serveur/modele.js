@@ -262,12 +262,28 @@ const ORIGINES = [[/\bremux\b/i, 'Remux'], [/\b(blu-?ray|bdrip|brrip|bdr)\b/i, '
 /** Tailles en dessous desquelles une version est sûrement fausse ou très dégradée. */
 const MINIMUM = { 2160: 2000 * Mo, 1080: 800 * Mo, 720: 400 * Mo }
 
+const FRANCAIS = /\b(truefrench|french|vff|vfq|vfi|vf2?)\b/i
+/** Les langues écrites en toutes lettres ou en abrégé, hors français. */
+const AUTRES_LANGUES = [[/\b(ita|italian)\b/i, 'Italian'], [/\b(spa|esp|spanish|castellano|latino)\b/i, 'Spanish'], [/\b(ger|deu|german|deutsch)\b/i, 'German'], [/\b(por|portuguese|dublado)\b/i, 'Portuguese'], [/\b(rus|russian)\b/i, 'Russian'], [/\b(hin|hindi)\b/i, 'Hindi'], [/\b(jpn|japanese)\b/i, 'Japanese'], [/\b(kor|korean)\b/i, 'Korean']]
+/**
+ * « MULTi » veut dire français et anglais chez les équipes françaises, mais « ITA-ENG MULTI » n'a pas de français.
+ * On ne lit qu'après l'année ou la saison : « The Italian Job » n'est pas en italien.
+ */
+function languesDe(t) {
+  if (!/\bmulti\b/i.test(t)) return FRANCAIS.test(t) ? ['French'] : []
+  const debut = [...t.matchAll(/\b(19\d\d|20\d\d|s\d\d(e\d+)?)\b/gi)].at(-1)
+  const suite = debut ? t.slice(debut.index) : t
+  const autres = AUTRES_LANGUES.filter(([r]) => r.test(suite)).map(([, l]) => l)
+  if (!autres.length || FRANCAIS.test(suite) || /\b(fr|fra|fre)\b/i.test(suite)) return ['French', 'English']
+  return /\b(eng?|english)\b/i.test(suite) ? [...autres, 'English'] : autres
+}
+
 /** Ce qu'un nom de version dit de lui-même : résolution, origine, langues. */
 export function analyser(titre) {
   const t = String(titre ?? '').replace(/[._[\]()]/g, ' ')
   const resolution = RESOLUTIONS.find(([r]) => r.test(t))?.[1] ?? 0
   const origine = ORIGINES.find(([r]) => r.test(t))?.[1] ?? ''
-  const langues = /\bmulti\b/i.test(t) ? ['French', 'English'] : /\b(truefrench|french|vff|vfq|vfi|vf2?)\b/i.test(t) ? ['French'] : []
+  const langues = languesDe(t)
   const qualite = origine === 'Cam' ? 'Filmé en salle' : [resolution ? (resolution === 480 ? 'SD' : `${resolution}p`) : '', origine].filter(Boolean).join(' ')
   return { resolution, origine, langues, qualite, vostfr: /\bvostfr\b/i.test(t) }
 }
