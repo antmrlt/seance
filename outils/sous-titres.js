@@ -63,18 +63,24 @@ async function verrouiller() {
 async function appeler(app, chemin, corps) {
   const config = fs.readFileSync(app.config || path.join(process.env.ProgramData ?? 'C:\\ProgramData', app.dossier, 'config.xml'), 'utf8')
   const cle = /<ApiKey>([^<]+)</.exec(config)?.[1]
-  const r = await fetch(`${app.url}/${chemin}`, {
-    method: corps ? 'POST' : 'GET',
-    headers: { 'X-Api-Key': cle, 'Content-Type': 'application/json' },
-    body: corps && JSON.stringify(corps),
-    signal: AbortSignal.timeout(20000)
-  })
+  const demander = () =>
+    fetch(`${app.url}/${chemin}`, {
+      method: corps ? 'POST' : 'GET',
+      headers: { 'X-Api-Key': cle, 'Content-Type': 'application/json' },
+      body: corps && JSON.stringify(corps),
+      signal: AbortSignal.timeout(20000)
+    })
+  // Un long traitement laisse à Radarr le temps de fermer la connexion gardée ouverte : la première demande échoue
+  // alors, la suivante en ouvre une neuve.
+  const r = await demander().catch(() => pause(500).then(demander))
   if (!r.ok) throw new Error(`${app.dossier} a répondu ${r.status}`)
   return r
 }
 
 /** Radarr ou Sonarr relit le dossier : le fichier a changé de taille, et parfois d'extension. */
-const actualiser = (app, id) => appeler(app, 'command', app.commande(id))
+const actualiser = (app, id) =>
+  // Le film a déjà ses sous-titres : Radarr absent n'en fait pas un échec, il relira le dossier plus tard.
+  appeler(app, 'command', app.commande(id)).catch((e) => log(`${app.dossier} n'a pas été prévenu : ${e.message}`))
 
 /** Les options de langues pour srtmerger, d'après les réglages de Séance. */
 async function options(app, id) {

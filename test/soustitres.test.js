@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -109,6 +110,40 @@ module.exports = {
   await demander()
   assert.equal(suivi().at(-1), 'error')
   assert.equal(readFileSync(film_, 'utf8'), 'video')
+})
+
+test('script : un ajout réussi le reste, même si Radarr a fermé la connexion entre-temps ou ne répond plus', async (t) => {
+  const d = mkdtempSync(join(tmpdir(), 'seance-lent-'))
+  t.after(() => rmSync(d, { recursive: true, force: true }))
+  mkdirSync(join(d, 'srtmerger', 'cli'), { recursive: true })
+  copyFileSync(new URL('../outils/sous-titres.js', import.meta.url), join(d, 'sous-titres.js'))
+  // Un ajout qui dure : le script est bloqué pendant que Radarr ferme la connexion.
+  writeFileSync(join(d, 'srtmerger', 'cli', 'index.js'), `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 900)
+console.log(JSON.stringify({ status: 'merged', added: [{ language: 'fre', source: 'X', sync: 1, offset: 0 }], missing: [], output: process.argv[2] }))`)
+  writeFileSync(join(d, 'config.xml'), '<ApiKey>cle</ApiKey>')
+  const film = join(d, 'Film.mkv')
+  writeFileSync(film, 'x')
+  const recus = []
+  let coupe = false
+  const radarr = createServer((req, res) => {
+    recus.push(`${req.method} ${req.url}`)
+    if (coupe && req.method === 'POST') return req.socket.destroy()
+    res.end('{}')
+    if (req.method === 'GET') setTimeout(() => req.socket.destroy(), 250)
+  })
+  // Comme Radarr : la durée de vie de la connexion n'est pas annoncée.
+  radarr.keepAliveTimeout = 0
+  await new Promise((ok) => radarr.listen(0, '127.0.0.1', ok))
+  t.after(() => radarr.close())
+  const lancer = async () => {
+    rmSync(join(d, 'sous-titres.jsonl'), { force: true })
+    await promisify(execFile)(process.execPath, [join(d, 'sous-titres.js'), film, '7', 'radarr'], { env: { ...process.env, SEANCE_OUTILS: d, SEANCE_RADARR: `http://127.0.0.1:${radarr.address().port}`, SEANCE_CONFIG_RADARR: join(d, 'config.xml') } })
+    return readFileSync(join(d, 'sous-titres.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).etat)
+  }
+  assert.deepEqual(await lancer(), ['debut', 'merged'])
+  assert.ok(recus.includes('POST /api/v3/command'), 'Radarr est prévenu')
+  coupe = true
+  assert.deepEqual(await lancer(), ['debut', 'merged'])
 })
 
 test('fiche et notification après un choix de pistes', () => {
