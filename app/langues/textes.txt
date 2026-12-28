@@ -758,6 +758,13 @@ téléchargement terminé | finished download | descarga terminada | fertigen Do
 téléchargements terminés | finished downloads | descargas terminadas | fertige Downloads
 Déjà rangés dans tes films, ils ne servent plus qu’au partage, qui s’arrêtera. Tes films ne sont pas touchés. Concerne : {0}. | Already filed in your films, they are only used for sharing, which will stop. Your films are not touched. Concerns: {0}. | Ya guardadas en tus películas, solo sirven para compartir, y eso se detendrá. Tus películas no se tocan. Afecta a: {0}. | Bereits bei deinen Filmen abgelegt, dienen sie nur noch dem Teilen, das dann endet. Deine Filme bleiben unberührt. Betrifft: {0}.
 Téléchargements terminés supprimés. | Finished downloads deleted. | Descargas terminadas borradas. | Fertige Downloads gelöscht.
+Supprimer les téléchargements une fois rangés | Delete downloads once filed | Borrar las descargas una vez guardadas | Downloads nach dem Einsortieren löschen
+Sans partage ensuite. Certains sites privés exigent de partager. | No sharing afterwards. Some private sites require sharing. | Después no se comparten. Algunos sitios privados exigen compartir. | Danach wird nicht mehr geteilt. Manche privaten Seiten verlangen das Teilen.
+Supprimer les téléchargements une fois rangés ? | Delete downloads once filed? | ¿Borrar las descargas una vez guardadas? | Downloads nach dem Einsortieren löschen?
+Quelques minutes après le rangement, Séance les retire de qBittorrent, et le partage s’arrête. Ceux déjà rangés sont concernés aussi. Tes films et tes séries ne sont pas touchés. | A few minutes after filing, Séance removes them from qBittorrent and sharing stops. This includes those already filed. Your films and series are not touched. | Unos minutos después de guardarlas, Séance las quita de qBittorrent y se dejan de compartir. También las que ya están guardadas. Tus películas y series no se tocan. | Ein paar Minuten nach dem Einsortieren entfernt Séance sie aus qBittorrent, und das Teilen endet. Das gilt auch für bereits einsortierte. Deine Filme und Serien bleiben unberührt.
+Suppression automatique activée. | Automatic deletion on. | Borrado automático activado. | Automatisches Löschen an.
+Suppression automatique désactivée. | Automatic deletion off. | Borrado automático desactivado. | Automatisches Löschen aus.
+Réglage invalide. | Invalid setting. | Ajuste no válido. | Ungültige Einstellung.
 ␣libres␣ | ␣free␣ | ␣libres␣ | ␣frei␣
 sur␣ | of␣ | de␣ | von␣
 Espace disque occupé | Disk space used | Espacio en disco ocupado | Belegter Speicherplatz

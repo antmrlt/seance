@@ -7,6 +7,7 @@ import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
 import { creerDossiers, dedans, dossiersVideos } from './dossiers.js'
+import { creerMenageAuto } from './menage.js'
 import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
 import { creerRemplacements } from './remplacement.js'
@@ -310,6 +311,22 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   const fileSeries = () => series.file().catch(() => [])
   const tousImportes = async () => new Set([...(await importes()), ...(await series.importes().catch(() => []))])
 
+  /**
+   * Pour le ménage automatique, personne ne relit la liste : l'historique est lu avant la file (un rangement en cours
+   * y est encore), et un service qui ne répond pas, ou une file trop longue pour être lue en entier, ne supprime rien.
+   */
+  async function rangees() {
+    const lire = async (categorie, historique, queue) => {
+      historique.oublier()
+      const ranges = await historique()
+      const enFile = await queue()
+      return enFile.length >= 200 ? [] : menage(await qb.torrents(categorie), enFile, ranges)
+    }
+    const r = await Promise.allSettled([lire(config.categorie, importes, file), lire(config.categorieSeries, series.importes, series.file)])
+    return r.flatMap((x) => x.value ?? [])
+  }
+  const menageAuto = creerMenageAuto({ dossier: config.donnees, rangees, supprimer: qb.supprimer, patience: config.patienceMenage })
+
   async function etat() {
     const [f, l, s, q, st, disque, fs, ls, sys] = await Promise.allSettled([file(), films(), sources(), etatQb(), lireSousTitres(), statfs(config.media), series.file(), series.liste(), systeme?.resume() ?? null])
     const connexion = q.status === 'fulfilled' ? q.value : 'eteint'
@@ -330,7 +347,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       sources: s.status === 'fulfilled' ? s.value.length : null,
       vitesse: transfert ? { actuelle: transfert.dl_info_speed, limite: transfert.dl_rate_limit } : null,
       disque: disque.status === 'fulfilled' ? { libre: disque.value.bavail * disque.value.bsize, total: disque.value.blocks * disque.value.bsize } : null,
-      menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer },
+      menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer, auto: menageAuto.actif() },
       systeme: sys.status === 'fulfilled' ? sys.value : null,
       docker: Boolean(config.docker),
       jellyfin: Boolean(config.docker?.jellyfin),
@@ -499,6 +516,11 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       return { nombre: choisis.length }
     },
 
+    'PUT menage': async (_, { auto }) => {
+      if (typeof auto !== 'boolean') throw new Erreur('Réglage invalide.', 400)
+      menageAuto.regler(auto)
+    },
+
     'GET sources': async () => {
       const [l, statuts] = await Promise.all([prowlarr('GET', 'indexer'), prowlarr('GET', 'indexerstatus').catch(() => [])])
       const enPanne = new Map(statuts.map((s) => [s.indexerId, s.disabledTill]))
@@ -586,6 +608,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     fichier,
     remplacements,
     titres,
+    menage: menageAuto,
     vpn,
     async traiter(methode, chemin, corps, params) {
       for (const r of table) {

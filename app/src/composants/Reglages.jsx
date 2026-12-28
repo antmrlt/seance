@@ -105,6 +105,11 @@ export function EspaceDisque() {
       if (!(await confirmer(`Supprimer ${accord(m.elements.length, 'téléchargement terminé', 'téléchargements terminés')} ?`, `Déjà rangés dans tes films, ils ne servent plus qu’au partage, qui s’arrêtera. Tes films ne sont pas touchés. Concerne : ${noms}.`, 'Supprimer'))) return false
       await api('POST', 'menage', { hashes: m.elements.map((e) => e.hash) })
     }, 'Téléchargements terminés supprimés.')
+  const regler = (auto) =>
+    agir(async () => {
+      if (auto && !(await confirmer('Supprimer les téléchargements une fois rangés ?', 'Quelques minutes après le rangement, Séance les retire de qBittorrent, et le partage s’arrête. Ceux déjà rangés sont concernés aussi. Tes films et tes séries ne sont pas touchés.', 'Activer'))) return false
+      await api('PUT', 'menage', { auto })
+    }, auto ? 'Suppression automatique activée.' : 'Suppression automatique désactivée.')
   return (
     <>
       {d ? (
@@ -124,6 +129,13 @@ export function EspaceDisque() {
           Libérer {taille(m.taille)}
         </button>
       )}
+      <label className="interrupteur">
+        <input type="checkbox" role="switch" checked={m.auto} onChange={(e) => regler(e.target.checked)} />
+        <span>
+          Supprimer les téléchargements une fois rangés
+          <small>Sans partage ensuite. Certains sites privés exigent de partager.</small>
+        </span>
+      </label>
     </>
   )
 }

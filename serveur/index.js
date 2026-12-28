@@ -53,6 +53,7 @@ serveur.on('listening', () => {
   // Les programmes qui doivent rester lancés démarrent avec Séance, et sont relancés s'ils s'arrêtent.
   systeme.surveiller()
   application.titres.surveiller()
+  application.menage.surveiller()
   if (process.platform === 'win32') {
     montrerIcone({
       ouvrir: () => void detacher(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [`http://127.0.0.1:${config.port}/`]),
