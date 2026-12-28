@@ -12,8 +12,10 @@ let retenir = false
 export const suivre = (oui) => (retenir = oui)
 
 const tactile = () => Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches)
+/** Un compte limité à son appareil : ce qu'il demande y arrive toujours, le serveur ne le garde pas. */
+export const surAppareil = (etat) => Boolean(etat?.utilisateur && !etat.utilisateur.admin && etat.utilisateur.droit === 'appareil')
 /** En Docker seulement. Sans choix de ta part : oui sur un ordinateur, si Jellyfin n'est pas là pour regarder. */
-export const actif = (etat) => Boolean(etat?.docker) && (localStorage.getItem(CHOIX) ?? (etat.jellyfin || tactile() ? 'non' : 'oui')) === 'oui'
+export const actif = (etat) => Boolean(etat?.docker) && (surAppareil(etat) || (localStorage.getItem(CHOIX) ?? (etat.jellyfin || tactile() ? 'non' : 'oui')) === 'oui')
 
 /** Allumé ou éteint, on repart de zéro : jamais tout un arriéré d'un coup. */
 export function choisir(oui) {

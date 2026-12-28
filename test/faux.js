@@ -195,6 +195,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     if (c === 'downloadclient') return [{ id: 1, name: 'qBittorrent', enable: true, fields: [{ name: 'host' }, { name: 'port' }, { name: 'username' }, { name: 'password' }] }]
     if (c === 'queue') return { records: d.fileSeries.map((q) => ({ ...q, series: d.series.find((x) => x.id === q.seriesId) })) }
     if (c === 'history') return { records: d.historiqueSeries ?? [] }
+    if (c === 'history/series') return d.rangementsSeries ?? []
     if (c === 'episodefile') return Object.values(d.fichiersEpisodes ?? {}).filter((x) => x.seriesId === +url.searchParams.get('seriesId'))
     const un = /^episode\/(\d+)$/.exec(c)
     if (un) {
@@ -305,8 +306,8 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
   const acces = creerAcces({ donnees: join(media, 'acces'), port: portTelephone, annonce, portCourt, reseau: pareFeu, ecoute: '127.0.0.1' })
   const enConteneur = docker && commeDocker({ d, config, media, docker, sources: { radarr: adresse(radarr), sonarr: adresse(sonarr) }, cle })
   const application = creerApplication(config, qb, programmes?.systeme, acces, enConteneur?.imports)
-  await acces.demarrer(application)
   const compte = reglages && creerCompte({ donnees: join(media, 'compte'), cout: 1024, ...reglages })
+  await acces.demarrer(application, compte || null)
   const seance = creerServeur(application, compte ? { compte } : { sansCompte: true })
   await new Promise((ok) => seance.listen(port, '127.0.0.1', ok))
   const internet = domaine && creerServeur(application, { compte, domaine })

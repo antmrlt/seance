@@ -57,7 +57,7 @@ const imports = creerImports({
 })
 const application = creerApplication(Object.assign(config, { donnees: DONNEES }), qb, systeme, acces, imports)
 
-const compte = creerCompte({ donnees: DONNEES, exigerCode: true, dire: (m) => console.log(m) })
+const compte = creerCompte({ donnees: DONNEES, exigerCode: true, appareilPossible: true, dire: (m) => console.log(m) })
 const serveur = creerServeur(application, { compte, admet: porteLocale({ port: config.port, portPublic, sources }) })
 if (domaine) creerServeur(application, { compte, domaine }).listen(PORT_RELAIS, '0.0.0.0', () => console.log(`Séance : https://${domaine}`))
 serveur.listen(config.port, '0.0.0.0', async () => {
@@ -67,12 +67,13 @@ serveur.listen(config.port, '0.0.0.0', async () => {
   imports.surveiller()
   application.titres.surveiller()
   application.menage.surveiller()
+  application.demandes.surveiller()
   if (!acces) {
     if (accesReseau) console.log('SEANCE_ACCES_RESEAU est ignoré : avec SEANCE_DOMAINE, on entre par le compte.')
     return
   }
   try {
-    await acces.demarrer(application)
+    await acces.demarrer(application, compte)
     // Serveur sans écran : l'accès s'active depuis .env, et le code se lit avec serveur/docker/code.js.
     if (accesReseau) {
       await acces.routes['PUT acces'](null, { actif: true })

@@ -691,7 +691,7 @@ Retirer cette clé d’accès ? | Remove this passkey? | ¿Quitar esta clave de 
 Clé d’accès retirée. | Passkey removed. | Clave de acceso quitada. | Passkey entfernt.
 Compte | Account | Cuenta | Konto
 Se déconnecter | Sign out | Cerrar sesión | Abmelden
-Créé le␣ | Created on␣ | Creada el␣ | Erstellt am␣
+. Créé le␣ | . Created on␣ | . Creada el␣ | . Erstellt am␣
 . Pour entrer : le mot de passe | . To get in: your password | . Para entrar: la contraseña | . Zum Anmelden: das Passwort
 ␣et un code du téléphone | ␣and a phone code | ␣y un código del teléfono | ␣und ein Handycode
 , ou une clé d’accès | , or a passkey | , o una clave de acceso | oder ein Passkey
@@ -1191,3 +1191,58 @@ Une seule piste peut être lue par défaut. | Only one track can play by default
 Ce film a déjà des sous-titres dans cette langue. | This film already has subtitles in this language. | Esta película ya tiene subtítulos en este idioma. | Dieser Film hat bereits Untertitel in dieser Sprache.
 Ce sous-titre n’est plus disponible. Relance la recherche. | This subtitle is no longer available. Search again. | Este subtítulo ya no está disponible. Vuelve a buscar. | Dieser Untertitel ist nicht mehr verfügbar. Suche erneut.
 Rien à changer. | Nothing to change. | Nada que cambiar. | Nichts zu ändern.
+
+# --- comptes
+Ses téléchargements | Their downloads | Sus descargas | Downloads
+Sur le serveur | On the server | En el servidor | Auf dem Server
+Sur son appareil | On their device | En su dispositivo | Auf dem eigenen Gerät
+Le serveur télécharge le film, l’envoie à son navigateur, puis le supprime. Ce qui était déjà sur le serveur y reste. | The server downloads the film, sends it to their browser, then deletes it. What was already on the server stays there. | El servidor descarga la película, la envía a su navegador y luego la borra. Lo que ya estaba en el servidor se queda. | Der Server lädt den Film herunter, schickt ihn an den Browser und löscht ihn dann. Was schon auf dem Server war, bleibt dort.
+Ce qu’il demande reste sur le serveur, pour tout le monde. | What they request stays on the server, for everyone. | Lo que pide se queda en el servidor, para todos. | Was angefragt wird, bleibt für alle auf dem Server.
+␣« Sur son appareil » demande Séance en Docker. | ␣“On their device” requires Séance in Docker. | ␣«En su dispositivo» requiere Séance en Docker. | ␣„Auf dem eigenen Gerät“ erfordert Séance in Docker.
+« Sur son appareil » demande Séance en Docker. | “On their device” requires Séance in Docker. | «En su dispositivo» requiere Séance en Docker. | „Auf dem eigenen Gerät“ erfordert Séance in Docker.
+Modifier | Edit | Modificar | Bearbeiten
+Compte modifié. | Account updated. | Cuenta modificada. | Konto geändert.
+Compte ajouté. | Account added. | Cuenta añadida. | Konto hinzugefügt.
+Compte retiré. | Account removed. | Cuenta eliminada. | Konto entfernt.
+Compte ajouté | Account added | Cuenta añadida | Konto hinzugefügt
+Compte retiré | Account removed | Cuenta eliminada | Konto entfernt
+Droits du compte changés | Account rights changed | Permisos de la cuenta cambiados | Kontorechte geändert
+Nouveau mot de passe donné au compte | New password given to the account | Nueva contraseña dada a la cuenta | Neues Passwort für das Konto vergeben
+Modifier le compte | Edit account | Modificar la cuenta | Konto bearbeiten
+Ajouter un compte | Add an account | Añadir una cuenta | Konto hinzufügen
+Nouveau mot de passe (facultatif) | New password (optional) | Nueva contraseña (opcional) | Neues Passwort (optional)
+S’il l’a oublié. Il sera déconnecté partout, et son code du téléphone et ses clés d’accès seront retirés. | If they forgot it. They will be signed out everywhere, and their phone code and passkeys will be removed. | Si la ha olvidado. Se cerrará su sesión en todas partes y se quitarán su código del teléfono y sus claves de acceso. | Falls es vergessen wurde. Das Konto wird überall abgemeldet, Handycode und Passkeys werden entfernt.
+12 caractères au moins. Donne-le-lui : il pourra le changer. | At least 12 characters. Give it to them: they can change it. | Al menos 12 caracteres. Dásela: podrá cambiarla. | Mindestens 12 Zeichen. Gib es weiter: Es lässt sich später ändern.
+Comptes | Accounts | Cuentas | Konten
+Mon compte | My account | Mi cuenta | Mein Konto
+Seul l’administrateur touche aux réglages, aux sources et aux comptes. Les autres cherchent, demandent et téléchargent. | Only the administrator changes settings, sources and accounts. The others search, request and download. | Solo el administrador cambia los ajustes, las fuentes y las cuentas. Los demás buscan, piden y descargan. | Nur der Administrator ändert Einstellungen, Quellen und Konten. Die anderen suchen, fragen an und laden herunter.
+Retirer le compte {0} ? | Remove the account {0}? | ¿Quitar la cuenta {0}? | Konto {0} entfernen?
+Il est déconnecté partout et ne peut plus entrer. Ce qu’il a demandé reste sur le serveur. | It is signed out everywhere and can no longer get in. What it requested stays on the server. | Se cierra su sesión en todas partes y ya no puede entrar. Lo que pidió se queda en el servidor. | Es wird überall abgemeldet und kommt nicht mehr hinein. Was angefragt wurde, bleibt auf dem Server.
+Toi | You | Tú | Du
+Administrateur | Administrator | Administrador | Administrator
+Télécharge sur son appareil | Downloads to their device | Descarga en su dispositivo | Lädt auf das eigene Gerät
+Télécharge sur le serveur | Downloads to the server | Descarga en el servidor | Lädt auf den Server
+vu le {0} | seen {0} | visto el {0} | gesehen am {0}
+jamais connecté | never signed in | nunca ha entrado | nie angemeldet
+Facultatif tant qu’il n’y a qu’un compte. | Optional while there is only one account. | Opcional mientras solo haya una cuenta. | Optional, solange es nur ein Konto gibt.
+Code à 6 chiffres, si tu l’as activé | 6-digit code, if you turned it on | Código de 6 cifras, si lo has activado | 6-stelliger Code, falls aktiviert
+C’est le compte administrateur : il règle tout, et ajoute les autres comptes. | This is the administrator account: it changes every setting and adds the other accounts. | Es la cuenta de administrador: lo ajusta todo y añade las demás cuentas. | Das ist das Administratorkonto: Es ändert alle Einstellungen und fügt die anderen Konten hinzu.
+Code d’accès | Access code | Código de acceso | Zugangscode
+Affiché là où tourne Séance. Avec Docker : docker compose exec seance node serveur/docker/code.js | Shown where Séance runs. With Docker: docker compose exec seance node serveur/docker/code.js | Aparece donde se ejecuta Séance. Con Docker: docker compose exec seance node serveur/docker/code.js | Wird dort angezeigt, wo Séance läuft. Mit Docker: docker compose exec seance node serveur/docker/code.js
+Ce film ne fait que passer par le serveur : supprimé une fois envoyé à qui l’a demandé. | This film is only passing through the server: deleted once sent to whoever requested it. | Esta película solo pasa por el servidor: se borra una vez enviada a quien la pidió. | Dieser Film ist nur vorübergehend auf dem Server: Er wird gelöscht, sobald er verschickt ist.
+Cette série ne fait que passer par le serveur : supprimé une fois envoyé à qui l’a demandé. | This series is only passing through the server: deleted once sent to whoever requested it. | Esta serie solo pasa por el servidor: se borra una vez enviada a quien la pidió. | Diese Serie ist nur vorübergehend auf dem Server: Sie wird gelöscht, sobald sie verschickt ist.
+Le garder sur le serveur | Keep it on the server | Conservarla en el servidor | Auf dem Server behalten
+Gardé sur le serveur. | Kept on the server. | Se conserva en el servidor. | Bleibt auf dem Server.
+Ce que tu demandes arrive ici dès que c’est prêt, puis disparaît du serveur. Garde Séance ouverte dans ce navigateur, ou rouvre-la plus tard. | What you request arrives here as soon as it is ready, then disappears from the server. Keep Séance open in this browser, or reopen it later. | Lo que pides llega aquí en cuanto está listo y luego desaparece del servidor. Deja Séance abierta en este navegador, o vuelve a abrirla más tarde. | Was du anfragst, kommt hier an, sobald es bereit ist, und verschwindet dann vom Server. Lass Séance in diesem Browser offen oder öffne es später wieder.
+Avec un compte | With an account | Con una cuenta | Mit einem Konto
+Puis connecte-toi | Then sign in | Luego inicia sesión | Melde dich dann an
+Avec ton compte, ou un autre ajouté dans Paramètres, partie Comptes. Ce réseau n’est pas chiffré : n’active cet accès que chez toi, et n’y utilise pas un mot de passe qui sert ailleurs. | With your account, or another one added in Settings, Accounts. This connection is not encrypted: only turn this on at home, and do not use a password you use elsewhere. | Con tu cuenta, u otra añadida en Ajustes, Cuentas. Esta conexión no está cifrada: actívala solo en casa y no uses una contraseña que uses en otro sitio. | Mit deinem Konto oder einem anderen, hinzugefügt unter Einstellungen, Konten. Diese Verbindung ist nicht verschlüsselt: Aktiviere sie nur zu Hause und verwende kein Passwort, das du anderswo nutzt.
+Réservé à l’administrateur. | Administrator only. | Solo para el administrador. | Nur für den Administrator.
+Quelqu’un d’autre a demandé ce titre : seul l’administrateur peut le changer. | Someone else requested this title: only the administrator can change it. | Otra persona pidió este título: solo el administrador puede cambiarlo. | Jemand anderes hat diesen Titel angefragt: Nur der Administrator kann ihn ändern.
+Choisis un nom de 2 à 30 lettres ou chiffres. | Choose a name of 2 to 30 letters or digits. | Elige un nombre de 2 a 30 letras o cifras. | Wähle einen Namen mit 2 bis 30 Buchstaben oder Ziffern.
+Nom, mot de passe ou code refusé. Un même code ne sert qu’une fois. | Name, password or code rejected. Each code only works once. | Nombre, contraseña o código rechazado. Cada código solo sirve una vez. | Name, Passwort oder Code abgelehnt. Jeder Code gilt nur einmal.
+Ce nom est déjà pris. | This name is already taken. | Este nombre ya está en uso. | Dieser Name ist schon vergeben.
+Ce compte n’existe plus. | This account no longer exists. | Esta cuenta ya no existe. | Dieses Konto gibt es nicht mehr.
+Le compte administrateur ne se change pas ici. | The administrator account cannot be changed here. | La cuenta de administrador no se cambia aquí. | Das Administratorkonto lässt sich hier nicht ändern.
+Vingt comptes au plus. | Twenty accounts at most. | Veinte cuentas como máximo. | Höchstens zwanzig Konten.
+Droit inconnu. | Unknown right. | Permiso desconocido. | Unbekanntes Recht.

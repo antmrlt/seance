@@ -6,7 +6,7 @@ import { Icone } from './Icone.jsx'
 
 /** L'action la plus utile pour un film, montrée au survol. */
 export function ActionPrincipale({ film, telechargement, petit = true }) {
-  const { agir, etat } = useSeance()
+  const { admin, agir, etat } = useSeance()
   const classe = `bouton ${petit ? 'petit' : ''}`
   if (film.etat === 'pret' || (film.type === 'serie' && film.fichiers > 0 && film.etat !== 'telechargement'))
     // Depuis un autre appareil, ou avec Séance dans Docker, ouvrir un dossier sur le PC ne sert à rien : on propose de télécharger le film.
@@ -23,14 +23,14 @@ export function ActionPrincipale({ film, telechargement, petit = true }) {
         Ouvrir le dossier
       </button>
     )
-  if (telechargement?.hash && telechargement.etape === 'telechargement')
+  if (admin && telechargement?.hash && telechargement.etape === 'telechargement')
     return (
       <button type="button" className={`${classe} discret`} onClick={() => agir(() => api('POST', `telechargements/${telechargement.hash}/${telechargement.enPause ? 'reprendre' : 'pause'}`))}>
         <Icone nom={telechargement.enPause ? 'lecture' : 'pause'} taille={16} />
         {telechargement.enPause ? 'Reprendre' : 'Mettre en pause'}
       </button>
     )
-  if (film.etat === 'introuvable' || film.etat === 'arrete')
+  if (film.gerable !== false && (film.etat === 'introuvable' || film.etat === 'arrete'))
     return (
       <button type="button" className={`${classe} discret`} onClick={() => agir(() => api('POST', `${chemin(film)}/${film.id}/chercher`, {}), 'Recherche relancée.')}>
         <Icone nom="relancer" taille={16} />

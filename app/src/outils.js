@@ -4,6 +4,8 @@ import { noter } from './livraisons.js'
 
 /** Ouverte ailleurs que sur le PC (le téléphone) : ce qui n'agit que sur le PC est masqué. */
 export const DISTANT = !['127.0.0.1', 'localhost'].includes(globalThis.location?.hostname ?? 'localhost')
+/** Ouverte à Internet, en HTTPS : le VPN, les dossiers et l'accès réseau ne s'y règlent pas, même pour l'administrateur. */
+export const SUR_INTERNET = DISTANT && globalThis.location?.protocol === 'https:'
 
 /** Demande de confirmer son identité ; renvoie false si on renonce. Donné par App. */
 let confirmeur = null

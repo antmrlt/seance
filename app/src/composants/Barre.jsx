@@ -5,7 +5,7 @@ import { Logo } from './Logo.jsx'
 
 /** Le logo à gauche, le menu en une ligne de texte centrée, les paramètres à droite. */
 export function Barre({ page }) {
-  const { etat } = useSeance()
+  const { etat, admin } = useSeance()
   const n = etat ? arrivees(etat).length : 0
 
   const lien = (cle, href, texte, extra) => (
@@ -25,8 +25,8 @@ export function Barre({ page }) {
         {lien('decouvrir', '#/decouvrir', 'Découvrir')}
         <span className="point" aria-hidden="true">·</span>
         {lien('arrivees', '#/arrivees', 'Arrivées', n > 0 && <span className="compte">{n}</span>)}
-        <span className="point" aria-hidden="true">·</span>
-        {lien('sources', '#/sources', 'Sources')}
+        {admin && <span className="point" aria-hidden="true">·</span>}
+        {admin && lien('sources', '#/sources', 'Sources')}
       </nav>
       <div className="barre-droite">
         <a className="bouton-icone" href="#/parametres" aria-label="Paramètres" title="Paramètres" aria-current={page === 'parametres' ? 'page' : undefined}>

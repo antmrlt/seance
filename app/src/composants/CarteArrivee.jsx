@@ -7,7 +7,7 @@ import { Icone } from './Icone.jsx'
 
 /** Un film en route : où il en est, en clair, et de quoi le mettre en pause ou l'annuler. */
 export function CarteArrivee({ arrivee, detaillee = false }) {
-  const { agir, confirmer, ouvrirFiche } = useSeance()
+  const { admin, agir, confirmer, ouvrirFiche } = useSeance()
   const { film, telechargement: t, etapes, texte, bloque } = arrivee
   const courante = etapes.find((e) => e.etat === 'encours' || e.etat === 'bloque')
   const serie = film.type === 'serie'
@@ -34,12 +34,12 @@ export function CarteArrivee({ arrivee, detaillee = false }) {
             {film.titre} {serie ? t?.episode && <span className="arrivee-episode">{S(t.episode)}</span> : film.annee > 0 && <span className="texte-second">{film.annee}</span>}
           </h3>
           <div className="arrivee-actions">
-            {t?.hash && t.etape === 'telechargement' && (
+            {admin && t?.hash && t.etape === 'telechargement' && (
               <button type="button" className="bouton-icone" aria-label={t.enPause ? `Reprendre ${nom}` : `Mettre ${nom} en pause`} onClick={() => agir(() => api('POST', `telechargements/${t.hash}/${t.enPause ? 'reprendre' : 'pause'}`))}>
                 <Icone nom={t.enPause ? 'lecture' : 'pause'} />
               </button>
             )}
-            {t && (
+            {t && (film.gerable ?? admin) && (
               <button type="button" className="bouton-icone danger" aria-label={`Annuler ${nom}`} onClick={annuler}>
                 <Icone nom="effacer" />
               </button>

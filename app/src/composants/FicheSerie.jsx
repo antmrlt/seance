@@ -24,7 +24,7 @@ const premiere = (s) => {
 
 /** f : la série si elle est dans ta liste. s : la même, ou ce qu'on en sait avant de l'ajouter. */
 function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
-  const { etat, agir, confirmer, prefs, telechargementDe } = useSeance()
+  const { admin, etat, agir, confirmer, prefs, telechargementDe } = useSeance()
   const [saison, setSaison] = useState(() => premiere(s))
   const [etats, setEtats] = useState(null)
   const [fenetre, setFenetre] = useState(null)
@@ -109,7 +109,7 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
           )
         }
         fin={
-          f && (
+          f?.gerable && (
             <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer cette série" title="Supprimer">
               <Icone nom="corbeille" />
             </button>
@@ -135,6 +135,16 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
                 </div>
               ))}
             </dl>
+            {f.passage && (
+              <p className="texte-second">
+                Cette série ne fait que passer par le serveur : supprimé une fois envoyé à qui l’a demandé.{' '}
+                {admin && (
+                  <button type="button" className="lien-bouton" onClick={() => agir(() => api('POST', `series/${f.id}/garder`), 'Gardé sur le serveur.')}>
+                    Le garder sur le serveur
+                  </button>
+                )}
+              </p>
+            )}
           </section>
         )}
         <Saisons
@@ -147,10 +157,10 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
           lien={f && (DISTANT || etat?.docker) ? (e) => `/fichier/series/${id}/${e.id}` : null}
           prendreSaison={prendreSaison}
           prendreEpisode={prendreEpisode}
-          arreterEpisode={(e) => action(() => api('PUT', `series/${id}/episodes/${e.id}`, { suivi: false }), `Épisode ${e.numero} arrêté.`)}
-          suivre={f ? (oui) => action(() => api('PUT', `series/${id}/saisons/${saison}`, { suivie: oui }), oui ? `Saison ${saison} suivie : Sonarr la cherche.` : `Saison ${saison} arrêtée.`) : null}
-          versionsEpisode={versionsEpisode}
-          versions={f ? () => setFenetre({ type: 'serie', serieId: id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) }) : null}
+          arreterEpisode={f && !f.gerable ? null : (e) => action(() => api('PUT', `series/${id}/episodes/${e.id}`, { suivi: false }), `Épisode ${e.numero} arrêté.`)}
+          suivre={f?.gerable ? (oui) => action(() => api('PUT', `series/${id}/saisons/${saison}`, { suivie: oui }), oui ? `Saison ${saison} suivie : Sonarr la cherche.` : `Saison ${saison} arrêtée.`) : null}
+          versionsEpisode={f && !f.gerable ? null : versionsEpisode}
+          versions={f?.gerable ? () => setFenetre({ type: 'serie', serieId: id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) }) : null}
         />
         {cible && (
           <section className="film-section" aria-labelledby="film-versions">

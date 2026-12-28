@@ -1,5 +1,5 @@
 // L'accès depuis le téléphone : un second port (7911), ouvert au réseau local seulement quand on l'active,
-// protégé par un code saisi une fois. Le port du PC (127.0.0.1) ne change pas et ne demande rien.
+// protégé par les comptes. Le code affiché sur le PC ne sert qu'à y créer le premier compte.
 // Quand c'est possible, on l'ouvre aussi à l'adresse http://seance.local (nom.js, port 80).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -66,6 +66,7 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
   const nouveauCode = () => String(randomInt(0, 100_000_000)).padStart(8, '0')
 
   let application = null
+  let compte = null
   let serveur = null
   /** Le même, sur le port court, pour une adresse sans numéro. null si ce port est pris. */
   let court = null
@@ -90,7 +91,7 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
     annonce?.fermer()
   }
   function ecouter(p) {
-    const s = creerServeur(application, { porte })
+    const s = creerServeur(application, { porte, compte })
     return new Promise((ok, non) => {
       s.once('error', (e) => non(new Erreur(e.code === 'EADDRINUSE' ? `Le port ${p} est pris par un autre programme.` : e.message)))
       s.listen(p, ecoute, () => ok(s))
@@ -184,8 +185,9 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
     routes,
     fermer,
     /** Au lancement de Séance : rouvre le port si l'accès était activé. */
-    async demarrer(app) {
+    async demarrer(app, comptes = null) {
       application = app
+      compte = comptes
       if (!lire().actif) return
       void profils()
       await ouvrir()

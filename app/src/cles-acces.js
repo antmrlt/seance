@@ -31,7 +31,7 @@ export async function creerCle() {
       publicKey: {
         challenge: enOctets(o.defi),
         rp: { id: o.rpId, name: o.nom },
-        user: { id: enOctets(o.utilisateur), name: 'seance', displayName: o.nom },
+        user: { id: enOctets(o.utilisateur), name: o.compte, displayName: o.compte },
         pubKeyCredParams: o.algorithmes.map((alg) => ({ type: 'public-key', alg })),
         excludeCredentials: o.exclure.map((id) => ({ type: 'public-key', id: enOctets(id) })),
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },

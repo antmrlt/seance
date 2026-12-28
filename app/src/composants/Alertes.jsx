@@ -12,7 +12,7 @@ const RAISONS = {
 
 /** Un service en panne : le problème et sa solution sur la même ligne. Rien quand tout va bien. */
 export function Alertes({ panne, page }) {
-  const { etat, agir, redemarre } = useSeance()
+  const { etat, admin, agir, redemarre } = useSeance()
   const l = []
   const services = () => (location.hash = '#/parametres/services')
   if (redemarre) l.push({ texte: 'Séance redémarre…', calme: true })
@@ -50,7 +50,7 @@ export function Alertes({ panne, page }) {
         <p key={a.texte} className={`alerte${a.calme ? ' calme' : ''}`}>
           {a.calme ? <Roue /> : <Icone nom="alerte" />}
           <span>{a.texte}</span>
-          {a.bouton && (
+          {admin && a.bouton && (
             <Bouton className="bouton discret petit" onClick={a.action}>
               {a.bouton}
             </Bouton>

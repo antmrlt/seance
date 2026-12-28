@@ -9,19 +9,35 @@ import { Schema } from '../composants/Schema.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
 import { Vpn } from '../composants/Vpn.jsx'
 import { changerInterface, CODE, INTERFACES } from '../langue.js'
-import { DISTANT } from '../outils.js'
+import { SUR_INTERNET } from '../outils.js'
 import { Preferences } from '../preferences.jsx'
 import { Compte } from './Compte.jsx'
+import { Comptes } from './Comptes.jsx'
 import { Services } from './Services.jsx'
 
 function Telechargements() {
-  const { etat, prefs } = useSeance()
+  const { admin, etat, prefs } = useSeance()
   if (!etat) return <p className="texte-second">Chargement…</p>
   return (
     <>
       <Reglage titre="Ce que Séance choisit" aide="La version prise quand tu ajoutes un film ou une série. Propre à cet appareil.">
         <Preferences {...prefs} />
       </Reglage>
+      {admin && <ReglagesServeur />}
+      {etat.docker && (
+        <Reglage titre="Sur cet appareil">
+          <SurCetAppareil />
+        </Reglage>
+      )}
+    </>
+  )
+}
+
+/** Ce qui vaut pour tout le monde : l'administrateur seulement. */
+function ReglagesServeur() {
+  const { etat } = useSeance()
+  return (
+    <>
       <Reglage titre="Vitesse maximale" aide={etat.vitesse ? 'En Mo/s, pour tous les téléchargements.' : ''}>
         {etat.vitesse ? <ChoixVitesse /> : <p className="texte-second">Connecte qBittorrent pour régler la vitesse.</p>}
       </Reglage>
@@ -31,11 +47,6 @@ function Telechargements() {
       <Reglage titre="Espace disque" aide="Les téléchargements terminés déjà rangés dans tes films ne servent plus qu’au partage.">
         <EspaceDisque />
       </Reglage>
-      {etat.docker && (
-        <Reglage titre="Sur cet appareil">
-          <SurCetAppareil />
-        </Reglage>
-      )}
       {etat.services.qbittorrent !== 'ok' && (
         <Reglage titre="qBittorrent" aide="Il ne répond pas : rien ne peut se télécharger.">
           <QBittorrent />
@@ -51,7 +62,7 @@ const NOTES = [
 ]
 
 function Affichage() {
-  const { prefs } = useSeance()
+  const { admin, prefs } = useSeance()
   return (
     <>
       <Reglage titre="Langue de Séance" aide="Les menus, les boutons et les messages. Propre à cet appareil.">
@@ -73,16 +84,18 @@ function Affichage() {
         </div>
         <p className="texte-tertiaire">{prefs.notes === 'tmdb' ? 'Pour les séries, la note vient de TheTVDB.' : 'La note des spectateurs.'}</p>
       </Reglage>
-      <Reglage titre="Titres et noms des fichiers" aide="Radarr renomme aussi les films déjà là.">
-        <Noms />
-      </Reglage>
+      {admin && (
+        <Reglage titre="Titres et noms des fichiers" aide="Radarr renomme aussi les films déjà là.">
+          <Noms />
+        </Reglage>
+      )}
     </>
   )
 }
 
 function Reseau() {
   const { etat } = useSeance()
-  if (DISTANT) return <p className="texte-second">Le VPN et l’accès des autres appareils se règlent depuis le PC où tourne Séance.</p>
+  if (SUR_INTERNET) return <p className="texte-second">Le VPN et l’accès des autres appareils se règlent depuis le PC où tourne Séance.</p>
   return (
     <>
       <Vpn occupe={Boolean(etat?.systeme?.activites?.some((a) => a.nom === 'qbittorrent'))} />
@@ -98,15 +111,19 @@ const PARTIES = [
   ['reseau', 'Réseau et appareils', Reseau],
   ['schema', 'Schéma', Schema],
   ['services', 'Services', Services],
-  ['compte', 'Compte', Compte]
+  ['comptes', 'Comptes', Comptes],
+  ['compte', 'Mon compte', Compte]
 ]
+/** Les parties qu'un compte ordinaire voit aussi. */
+const POUR_TOUS = ['telechargements', 'affichage', 'compte']
 /** #/services et #/compte : les adresses d'avant, que l'installeur et des favoris utilisent encore. */
-const partieDe = (chemin) => PARTIES.find(([cle]) => chemin === `#/parametres/${cle}` || chemin === `#/${cle}`) ?? PARTIES[0]
+const partieDe = (chemin, parties) => parties.find(([cle]) => chemin === `#/parametres/${cle}` || chemin === `#/${cle}`) ?? parties[0]
 
 /** Tout ce qui se règle, une partie à la fois. */
 export function Parametres() {
-  const { avecCompte } = useSeance()
-  const [ouverte, titre, Contenu] = partieDe(useChemin())
+  const { admin, avecCompte } = useSeance()
+  const parties = PARTIES.filter(([cle]) => (admin || POUR_TOUS.includes(cle)) && (avecCompte || !['compte', 'comptes'].includes(cle)))
+  const [ouverte, titre, Contenu] = partieDe(useChemin(), parties)
   const menu = useRef(null)
   // Une autre partie commence en haut ; « Précédent », lui, retrouve sa position.
   useEffect(() => {
@@ -120,7 +137,7 @@ export function Parametres() {
         <h1>Paramètres</h1>
       </div>
       <nav ref={menu} className="parametres-menu" aria-label="Paramètres">
-        {PARTIES.filter(([cle]) => cle !== 'compte' || avecCompte).map(([cle, nom]) => (
+        {parties.map(([cle, nom]) => (
           <a key={cle} href={`#/parametres/${cle}`} aria-current={cle === ouverte ? 'page' : undefined}>
             {nom}
           </a>
@@ -128,7 +145,7 @@ export function Parametres() {
       </nav>
       <div className="parametres-contenu">
         {/* Services et Compte ont leur titre à côté de leur bouton principal. */}
-        {!['services', 'compte'].includes(ouverte) && (
+        {!['services', 'compte', 'comptes'].includes(ouverte) && (
           <div className="ecran-tete">
             <h2>{titre}</h2>
           </div>

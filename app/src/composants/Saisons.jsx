@@ -79,9 +79,11 @@ function Episode({ e, lien, demander, arreter, versions, occupe }) {
               <Icone nom="relancer" taille={16} />
               Relancer
             </button>
-            <button type="button" className="bouton-icone" onClick={arreter} disabled={occupe} aria-label={`Ne plus chercher l’épisode ${e.numero}`} title="Ne plus chercher">
-              <Icone nom="effacer" taille={16} />
-            </button>
+            {arreter && (
+              <button type="button" className="bouton-icone" onClick={arreter} disabled={occupe} aria-label={`Ne plus chercher l’épisode ${e.numero}`} title="Ne plus chercher">
+                <Icone nom="effacer" taille={16} />
+              </button>
+            )}
           </>
         )}
         {e.etat === 'ignore' && (
@@ -155,7 +157,7 @@ export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien,
       ) : eps.length ? (
         <ol className="episodes">
           {eps.map((e) => (
-            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e)} arreter={() => arreterEpisode(e)} versions={() => versionsEpisode(e)} occupe={occupe} />
+            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e)} arreter={arreterEpisode && (() => arreterEpisode(e))} versions={versionsEpisode && (() => versionsEpisode(e))} occupe={occupe} />
           ))}
         </ol>
       ) : (

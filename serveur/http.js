@@ -1,7 +1,8 @@
 // Serveur de l'interface et de son API. Trois portes, et aucune sans contrôle :
 //  - celle du PC, qui n'écoute que sur 127.0.0.1, demande le compte (compte/compte.js) ;
 //  - celle d'Internet, derrière un relais HTTPS (docker-compose.internet.yml), demande le compte ;
-//  - celle du téléphone (acces.js), sur le réseau local, demande le code affiché sur le PC.
+//  - celle du réseau local (acces.js) demande un compte. Le code affiché sur le PC ne sert qu'à créer le premier.
+// Ce que chaque compte peut faire est dans droits.js.
 import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -51,7 +52,7 @@ async function lireCorps(req, max = 200_000) {
 }
 
 /** Envoie une vidéo à enregistrer sur l'appareil. Les reprises (Range) marchent : un film pèse des gigaoctets. */
-async function envoyer(req, res, chemin) {
+async function envoyer(req, res, chemin, suivi) {
   const infos = await stat(chemin).catch(() => null)
   if (!infos?.isFile()) throw Object.assign(new Error('Le fichier est introuvable sur le PC.'), { statut: 404 })
   const nom = basename(chemin)
@@ -75,10 +76,12 @@ async function envoyer(req, res, chemin) {
   res.writeHead(entetes['Content-Range'] ? 206 : 200, { ...entetes, 'Content-Length': fin - debut + 1 })
   if (req.method === 'HEAD' || !infos.size) return res.end()
   // Un téléchargement interrompu par l'appareil n'est pas une erreur.
-  pipeline(createReadStream(chemin, { start: debut, end: fin }), res, () => {})
+  const noter = suivi?.debuter(infos)
+  const flux = createReadStream(chemin, { start: debut, end: fin })
+  pipeline(flux, res, (e) => noter?.({ debut, fin, lus: flux.bytesRead, complet: !e }))
 }
 
-/** Réservé au PC : les mots de passe des programmes, le réglage de l'accès lui-même, le VPN et les dossiers du disque. */
+/** Jamais depuis Internet : les mots de passe des programmes, le réglage de l'accès lui-même, le VPN et les dossiers du disque. */
 const RESERVE = /^(systeme\/identifiants|acces|vpn|dossiers)(\/|$)/
 /** À confirmer même connecté : ce qui montre un mot de passe ou ouvre une autre porte. */
 const SENSIBLE = /^(GET systeme\/identifiants|PUT acces|POST acces\/code)$/
@@ -97,7 +100,7 @@ function lireRelais(req, domaine) {
 const memeOrigine = (req, origine) => [undefined, origine].includes(req.headers.origin) && [undefined, 'same-origin'].includes(req.headers['sec-fetch-site'])
 
 /**
- * compte : demande d'être connecté. porte : la porte du téléphone, avec son code. Il faut l'un des deux ; seuls les
+ * compte : demande d'être connecté. porte : la porte du réseau local ; seule, elle demande son code. Il faut l'un des deux ; seuls les
  * tests et la démonstration, sur de fausses données, s'en passent en le disant (sansCompte).
  * domaine : ce serveur est derrière le relais HTTPS, à cette adresse.
  * admet : remplace la vérification de l'adresse demandée quand le navigateur n'est pas sur la même machine que le serveur (Docker).
@@ -121,7 +124,8 @@ export function creerServeur(application, { porte = null, compte = null, domaine
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-seance'] !== '1') return json(403, { erreur: 'Accès refusé.' })
         const route = url.pathname.slice(5)
-        if (porte) {
+        let utilisateur = null
+        if (porte && !compte) {
           if (route === 'connexion' && req.method === 'POST') {
             res.setHeader('Set-Cookie', porte.connexion(req, (await lireCorps(req)).code))
             return json(200, null)
@@ -131,8 +135,17 @@ export function creerServeur(application, { porte = null, compte = null, domaine
         }
         if (compte) {
           if (req.method !== 'GET' && !memeOrigine(req, client.origine)) return json(403, { erreur: 'Accès refusé.' })
-          if (/^(session|compte)(\/|$)/.test(route)) {
-            const r = await compte.traiter(client, req.method, route, req.method === 'GET' ? undefined : await lireCorps(req, 20_000))
+          if (/^(session|comptes?)(\/|$)/.test(route)) {
+            const corps = req.method === 'GET' ? undefined : await lireCorps(req, 20_000)
+            // Sur le réseau, le premier venu ne devient pas administrateur : il faut le code d'accès, ou un appareil qui l'a déjà donné.
+            if (porte && !compte.existe()) {
+              client.autorise = porte.connecte(req)
+              if (route === 'compte/creer' && !client.autorise) {
+                porte.connexion(req, corps.installation)
+                client.autorise = true
+              }
+            }
+            const r = await compte.traiter(client, req.method, route, corps)
             if (r.cookies.length) res.setHeader('Set-Cookie', r.cookies)
             return json(200, r.corps)
           }
@@ -140,19 +153,22 @@ export function creerServeur(application, { porte = null, compte = null, domaine
           const session = compte.session(client, req.method === 'GET' && route === 'livraisons')
           if (!session) return json(401, { erreur: 'Connecte-toi.', mode: 'compte' })
           if (domaine && RESERVE.test(route)) return json(403, { erreur: 'À faire sur le serveur.' })
-          if (SENSIBLE.test(`${req.method} ${route}`)) compte.exigerVerifiee(session)
+          utilisateur = compte.utilisateur(client)
+          if (SENSIBLE.test(`${req.method} ${route}`) && utilisateur.admin) compte.exigerVerifiee(session)
         }
         // Un fichier de sous-titres voyage avec la demande.
         const corps = req.method === 'GET' ? undefined : await lireCorps(req, /^films\/\d+\/pistes$/.test(route) ? 4_000_000 : undefined)
-        return json(200, await application.traiter(req.method, route, corps, url.searchParams))
+        return json(200, await application.traiter(req.method, route, corps, url.searchParams, utilisateur))
       }
       // Une vidéo à télécharger : un lien ordinaire, sans l'en-tête de l'interface, mais avec le code sur le réseau.
       const video = ['GET', 'HEAD'].includes(req.method) && /^\/fichier\/(films|series)\/(\d+)(?:\/(\d+))?$/.exec(url.pathname)
       if (video) {
-        if (porte && !porte.connecte(req)) return json(401, { erreur: 'Saisis d’abord le code dans Séance.' })
+        if (porte && !compte && !porte.connecte(req)) return json(401, { erreur: 'Saisis d’abord le code dans Séance.' })
         if (compte && !compte.session(client)) return json(401, { erreur: 'Connecte-toi d’abord dans Séance.' })
         if (![undefined, 'same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return json(403, { erreur: 'Accès refusé.' })
-        return await envoyer(req, res, await application.fichier(video[1], Number(video[2]), Number(video[3] ?? 0)))
+        const [type, id, episode] = [video[1], Number(video[2]), Number(video[3] ?? 0)]
+        const suivi = compte && application.demandes.envoi(compte.utilisateur(client), type, id, episode)
+        return await envoyer(req, res, await application.fichier(type, id, episode), suivi)
       }
       // Seuls les fichiers de l'interface, d'un type connu, sont servis : rien au-dessus du dossier.
       let chemin = null

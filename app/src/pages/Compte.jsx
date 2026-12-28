@@ -21,11 +21,15 @@ const EVENEMENTS = {
   secours: 'Codes de secours renouvelés',
   'cle-ajoutee': 'Clé d’accès ajoutée',
   'cle-retiree': 'Clé d’accès retirée',
-  effacement: 'Compte précédent effacé'
+  effacement: 'Compte précédent effacé',
+  'compte-ajoute': 'Compte ajouté',
+  'compte-retire': 'Compte retiré',
+  'compte-droit': 'Droits du compte changés',
+  'compte-mdp': 'Nouveau mot de passe donné au compte'
 }
 
 function Formulaire({ ouvert, fermer, titre, bouton, envoyer, reussite, pret, children }) {
-  const { agir } = useSeance()
+  const { agir, etat } = useSeance()
   const [envoi, setEnvoi] = useState(false)
   return (
     <Dialogue ouvert={ouvert} fermer={fermer} titre={titre} classe="dialogue-etroit">
@@ -37,7 +41,7 @@ function Formulaire({ ouvert, fermer, titre, bouton, envoyer, reussite, pret, ch
           setEnvoi(false)
         }}
       >
-        <Identifiant />
+        <Identifiant nom={etat?.utilisateur?.nom} />
         {children}
         <div className="boutons">
           <button type="submit" className="bouton ambre" disabled={envoi || !pret}>
@@ -153,7 +157,7 @@ export function Compte() {
           Se déconnecter
         </button>
       </div>
-      <p className="texte-second ecran-intro">Créé le {jour.format(c.cree)}. Pour entrer : le mot de passe{c.codes && ' et un code du téléphone'}{c.cles.length > 0 && ', ou une clé d’accès'}.</p>
+      <p className="texte-second ecran-intro">{c.nom} · {c.admin ? 'Administrateur' : c.droit === 'appareil' ? 'Télécharge sur son appareil' : 'Télécharge sur le serveur'}. Créé le {jour.format(c.cree)}. Pour entrer : le mot de passe{c.codes && ' et un code du téléphone'}{c.cles.length > 0 && ', ou une clé d’accès'}.</p>
 
       <ul className="sources">
         <Ligne titre="Mot de passe" texte="Séance n’en garde qu’une empreinte.">
@@ -230,7 +234,7 @@ export function Compte() {
               {e.detail && ` : ${e.detail}`}
             </span>
             <small>
-              {e.appareil} · {e.ip}
+              {e.compte && `${e.compte} · `}{e.appareil} · {e.ip}
             </small>
           </li>
         ))}

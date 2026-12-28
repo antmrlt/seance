@@ -4,7 +4,7 @@ import { Bouton, Roue } from '../composants/Bouton.jsx'
 import { Dialogue } from '../composants/Dialogue.jsx'
 import { Icone } from '../composants/Icone.jsx'
 import { S } from '../langue.js'
-import { api, DISTANT } from '../outils.js'
+import { api, DISTANT, SUR_INTERNET } from '../outils.js'
 
 /** La liste des programmes, relue toutes les 2 secondes (chaque seconde pendant une opération). */
 function useSysteme() {
@@ -312,7 +312,7 @@ export function Services() {
                 Tout vérifier et mettre à jour
               </Bouton>
             )}
-            {!DISTANT && (
+            {!SUR_INTERNET && (
               <button type="button" className="bouton discret petit" onClick={() => setIds(true)}>
                 Identifiants
               </button>

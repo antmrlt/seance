@@ -88,7 +88,16 @@ docker compose exec qbittorrent curl -s https://api.ipify.org
 
 ## From a phone or another PC
 
-In **Settings**, under **Network and devices**, turn on “Other devices”, scan the QR code and enter the 8-digit code. Both devices must be on the same network.
+In **Settings**, under **Network and devices**, turn on “Other devices”, scan the QR code and sign in with an account. Both devices must be on the same network. This connection is not encrypted: use it at home only, with a password you do not use elsewhere.
+
+## Accounts
+
+The first account is the administrator: it changes every setting and adds the others in **Settings**, under **Accounts**. If you create it from another device, Séance asks for the 8-digit access code (with Docker: `docker compose exec seance node serveur/docker/code.js`).
+
+Other accounts search, request and download. For each one, choose where its downloads go:
+
+- **On the server**: they stay there, for everyone.
+- **On their device** (Docker only): the server downloads the film, sends it to their browser, then deletes it a few minutes after it has been fully received. What was already on the server stays there.
 
 ![The Network and devices page](docs/network.jpg)
 
@@ -130,7 +139,7 @@ On Windows, go to Settings, Apps, Séance. qBittorrent, Prowlarr, Radarr, Sonarr
 
 ## Lost password
 
-From the machine running Séance, this command deletes the account so you can create a new one. Films and settings stay as they are.
+From the machine running Séance, this command deletes all accounts so you can create a new administrator. If another account lost its password, the administrator can give it a new one instead. Films and settings stay as they are.
 
 With Docker:
 

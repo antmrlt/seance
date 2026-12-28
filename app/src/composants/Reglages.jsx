@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { actif, choisir } from '../livraisons.js'
+import { actif, choisir, surAppareil } from '../livraisons.js'
 import { accord, api, debit, taille } from '../outils.js'
 import { Bouton } from './Bouton.jsx'
 import { ConnexionQb } from './ConnexionQb.jsx'
@@ -35,6 +35,7 @@ export function ChoixVitesse() {
 export function SurCetAppareil() {
   const { etat } = useSeance()
   const [oui, setOui] = useState(() => actif(etat))
+  if (surAppareil(etat)) return <p className="texte-second">Ce que tu demandes arrive ici dès que c’est prêt, puis disparaît du serveur. Garde Séance ouverte dans ce navigateur, ou rouvre-la plus tard.</p>
   return (
     <label className="interrupteur">
       <input

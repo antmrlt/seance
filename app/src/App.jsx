@@ -238,7 +238,9 @@ export function App() {
     [agir]
   )
 
-  const valeur = { etat, actualiser, dire, confirmer, agir, prefs, ajouter, estAjoute, ouvrirFiche, ouvrirTitre, estArrive, parFilm, telechargementDe, avecCompte, quitter, redemarre, redemarrer }
+  /** Sans comptes (démonstration), tout est permis. */
+  const admin = !etat?.utilisateur || etat.utilisateur.admin
+  const valeur = { admin, etat, actualiser, dire, confirmer, agir, prefs, ajouter, estAjoute, ouvrirFiche, ouvrirTitre, estArrive, parFilm, telechargementDe, avecCompte, quitter, redemarre, redemarrer }
 
   if (aConnecter === 'code') return <Connexion connecte={actualiser} />
   if (aConnecter) return <Entree connecte={actualiser} />
@@ -252,8 +254,8 @@ export function App() {
         {page === 'bibliotheque' && <Bibliotheque />}
         {page === 'decouvrir' && <Decouvrir />}
         {page === 'arrivees' && <Arrivees />}
-        {page === 'sources' && <Sources />}
-        {page === 'ajout-source' && <AjoutSource />}
+        {page === 'sources' && (admin ? <Sources /> : <Bibliotheque />)}
+        {page === 'ajout-source' && (admin ? <AjoutSource /> : <Bibliotheque />)}
         {page === 'parametres' && <Parametres />}
       </main>
       {directe && fiche && !panne && !(etat && !lue) && (

@@ -2,7 +2,16 @@ import { useMemo, useState } from 'react'
 import { encode } from 'uqr'
 
 /** Pour les gestionnaires de mots de passe, qui rangent un mot de passe sous un identifiant. */
-export const Identifiant = () => <input className="invisible" type="text" name="username" autoComplete="username" value="seance" readOnly tabIndex={-1} aria-hidden="true" />
+export const Identifiant = ({ nom = 'seance' }) => <input className="invisible" type="text" name="username" autoComplete="username" value={nom} readOnly tabIndex={-1} aria-hidden="true" />
+
+/** Le nom du compte, à la connexion ou à la création. */
+export const Nom = ({ valeur, changer, aide, ...reste }) => (
+  <label className="champ">
+    Nom
+    <input type="text" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={30} value={valeur} onChange={(e) => changer(e.target.value)} {...reste} />
+    {aide && <small>{aide}</small>}
+  </label>
+)
 
 export function MotDePasse({ titre, valeur, changer, nouveau = false, aide, ...reste }) {
   const [vu, setVu] = useState(false)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { clesPossibles, signerParCle } from '../cles-acces.js'
 import { api } from '../outils.js'
-import { Code, Identifiant, MotDePasse } from './Identite.jsx'
+import { Code, MotDePasse, Nom } from './Identite.jsx'
 import { Logo } from './Logo.jsx'
 
 /** Une action de formulaire : le bouton attend, l'erreur s'affiche sous les champs. */
@@ -29,8 +29,9 @@ const Rester = ({ valeur, changer }) => (
   </label>
 )
 
-/** codes : le code du téléphone est activé. */
-function Connexion({ cle, codes, connecte }) {
+/** codes : le code du téléphone est activé. plusieurs : il y a plusieurs comptes, et peut-être pas sur celui-ci. */
+function Connexion({ cle, codes, plusieurs, connecte }) {
+  const [nom, setNom] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
   const [code, setCode] = useState('')
   const [rester, setRester] = useState(false)
@@ -40,7 +41,7 @@ function Connexion({ cle, codes, connecte }) {
     e.preventDefault()
     void envoyer(async () => {
       try {
-        await api('POST', 'session/ouvrir', { motDePasse, code, rester })
+        await api('POST', 'session/ouvrir', { nom: nom.trim() || undefined, motDePasse, code, rester })
       } catch (x) {
         setCode('')
         throw x
@@ -64,19 +65,21 @@ function Connexion({ cle, codes, connecte }) {
           <p className="entree-ou">ou avec le mot de passe</p>
         </>
       )}
-      <Identifiant />
-      <MotDePasse titre="Mot de passe" valeur={motDePasse} changer={setMotDePasse} autoFocus={!avecCle} />
-      {codes && <Code valeur={code} changer={setCode} secours />}
+      <Nom valeur={nom} changer={setNom} required={plusieurs} autoFocus={!avecCle} aide={plusieurs ? undefined : 'Facultatif tant qu’il n’y a qu’un compte.'} />
+      <MotDePasse titre="Mot de passe" valeur={motDePasse} changer={setMotDePasse} />
+      {codes && <Code titre={plusieurs ? 'Code à 6 chiffres, si tu l’as activé' : undefined} valeur={code} changer={setCode} secours required={!plusieurs} />}
       <Rester valeur={rester} changer={setRester} />
       {erreur && <p className="souci" role="alert">{erreur}</p>}
-      <button type="submit" className={`bouton large ${avecCle ? '' : 'ambre'}`} disabled={envoi || !motDePasse || (codes && code.replace(/\W/g, '').length < 6)}>
+      <button type="submit" className={`bouton large ${avecCle ? '' : 'ambre'}`} disabled={envoi || !motDePasse || (plusieurs && !nom.trim()) || (codes && !plusieurs && code.replace(/\W/g, '').length < 6)}>
         {envoi ? 'Vérification…' : 'Se connecter'}
       </button>
     </form>
   )
 }
 
-function Creation({ avecCode, connecte }) {
+/** reseau : depuis un autre appareil, le code est celui de l'accès réseau. */
+function Creation({ avecCode, reseau, connecte }) {
+  const [nom, setNom] = useState('')
   // L'assistant d'installation donne le code dans son lien, après le # : il ne part pas sur le réseau.
   const [installation, setInstallation] = useState(() => /^#installation=([\w-]{1,24})$/.exec(location.hash)?.[1] ?? '')
   useEffect(() => {
@@ -92,7 +95,7 @@ function Creation({ avecCode, connecte }) {
     if ([...motDePasse].length < 12) return setErreur('Choisis un mot de passe d’au moins 12 caractères.')
     if (motDePasse !== encore) return setErreur('Les deux mots de passe sont différents.')
     void envoyer(async () => {
-      await api('POST', 'compte/creer', { installation, motDePasse, rester })
+      await api('POST', 'compte/creer', { installation, nom, motDePasse, rester })
       await connecte()
     })
   }
@@ -100,20 +103,20 @@ function Creation({ avecCode, connecte }) {
   return (
     <form onSubmit={creer}>
       <h1>Crée ton compte</h1>
-      <p className="texte-second">Il protège Séance partout où tu l’ouvres.</p>
-      <Identifiant />
+      <p className="texte-second">C’est le compte administrateur : il règle tout, et ajoute les autres comptes.</p>
       {avecCode && (
         <label className="champ">
-          Code d’installation
-          <input className="champ-code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="XXXX-XXXX-XXXX-XXXX" required autoFocus value={installation} onChange={(e) => setInstallation(e.target.value)} />
-          <small>Sur le serveur : docker compose exec seance node serveur/compte/secours.js</small>
+          {reseau ? 'Code d’accès' : 'Code d’installation'}
+          <input className="champ-code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder={reseau ? '0000 0000' : 'XXXX-XXXX-XXXX-XXXX'} required autoFocus value={installation} onChange={(e) => setInstallation(e.target.value)} />
+          <small>{reseau ? 'Affiché là où tourne Séance. Avec Docker : docker compose exec seance node serveur/docker/code.js' : 'Sur le serveur : docker compose exec seance node serveur/compte/secours.js'}</small>
         </label>
       )}
-      <MotDePasse titre="Mot de passe" nouveau valeur={motDePasse} changer={setMotDePasse} autoFocus={!avecCode} aide="12 caractères au moins. Une phrase, ou celui que propose ton gestionnaire." />
+      <Nom valeur={nom} changer={setNom} required autoFocus={!avecCode} />
+      <MotDePasse titre="Mot de passe" nouveau valeur={motDePasse} changer={setMotDePasse} aide="12 caractères au moins. Une phrase, ou celui que propose ton gestionnaire." />
       <MotDePasse titre="Encore une fois" nouveau valeur={encore} changer={setEncore} />
       <Rester valeur={rester} changer={setRester} />
       {erreur && <p className="souci" role="alert">{erreur}</p>}
-      <button type="submit" className="bouton ambre large" disabled={envoi || !motDePasse || !encore}>
+      <button type="submit" className="bouton ambre large" disabled={envoi || !nom.trim() || !motDePasse || !encore}>
         {envoi ? 'Création…' : 'Créer mon compte'}
       </button>
     </form>
@@ -137,7 +140,7 @@ export function Entree({ connecte }) {
           </button>
         </div>
       ) : (
-        s && (s.etape === 'creer' ? <Creation avecCode={s.code} connecte={connecte} /> : <Connexion cle={s.cle} codes={s.codes} connecte={connecte} />)
+        s && (s.etape === 'creer' ? <Creation avecCode={s.code} reseau={s.reseau} connecte={connecte} /> : <Connexion cle={s.cle} codes={s.codes} plusieurs={Boolean(s.plusieurs)} connecte={connecte} />)
       )}
     </main>
   )

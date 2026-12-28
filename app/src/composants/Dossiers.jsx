@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { api, DISTANT, taille } from '../outils.js'
+import { api, SUR_INTERNET, taille } from '../outils.js'
 import { Bouton } from './Bouton.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 import { Icone } from './Icone.jsx'
@@ -96,12 +96,12 @@ export function Dossiers() {
   const lire = useCallback(() => api('GET', 'dossiers').then(setD, () => setD(false)), [])
   const bouge = Boolean(d && (d.films.deplacement || d.series.deplacement))
   useEffect(() => {
-    if (DISTANT) return
+    if (SUR_INTERNET) return
     void lire()
     const minuteur = bouge && setInterval(lire, 3000)
     return () => clearInterval(minuteur)
   }, [lire, bouge])
-  if (DISTANT) return <p className="texte-second">À régler depuis la machine où tourne Séance.</p>
+  if (SUR_INTERNET) return <p className="texte-second">À régler depuis la machine où tourne Séance.</p>
   if (d === false) return <p className="texte-second">Les dossiers ne peuvent pas être lus.</p>
   if (!d) return <p className="texte-second">Chargement…</p>
 

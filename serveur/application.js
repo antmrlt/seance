@@ -7,6 +7,8 @@ import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
 import { creerDossiers, dedans, dossiersVideos } from './dossiers.js'
+import { creerDemandes } from './demandes.js'
+import { estAdmin, verifierDroit } from './droits.js'
 import { creerMenageAuto } from './menage.js'
 import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
@@ -327,7 +329,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
   const menageAuto = creerMenageAuto({ dossier: config.donnees, rangees, supprimer: qb.supprimer, patience: config.patienceMenage })
 
-  async function etat() {
+  async function etat(_, __, ___, u) {
     const [f, l, s, q, st, disque, fs, ls, sys] = await Promise.allSettled([file(), films(), sources(), etatQb(), lireSousTitres(), statfs(config.media), series.file(), series.liste(), systeme?.resume() ?? null])
     const connexion = q.status === 'fulfilled' ? q.value : 'eteint'
     let torrents = null
@@ -339,19 +341,23 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     const enCours = new Set(records.map((r) => r.movieId))
     const seriesEnCours = new Set(recordsSeries.map((r) => r.seriesId))
     const aSupprimer = torrents && f.status === 'fulfilled' ? menage(torrents, [...records, ...recordsSeries], await tousImportes().catch(() => new Set())) : []
+    const admin = estAdmin(u)
+    /** Ce que ce compte peut en faire, et si le titre ne fait que passer par le serveur. */
+    const droits = (type) => (x) => ({ ...x, gerable: demandes.gerable(u, type, x.id), passage: demandes.passage(type, x.id) })
     return {
+      utilisateur: u ? { nom: u.nom, admin: u.admin, droit: u.droit } : null,
       services: { radarr: f.status === 'fulfilled', prowlarr: s.status === 'fulfilled', qbittorrent: connexion, sonarr: fs.status === 'fulfilled' },
       telechargements: [...telechargements(records, torrents), ...telechargementsSeries(recordsSeries, torrents)],
-      films: l.status === 'fulfilled' ? l.value.map((m) => film(m, enCours, st.value ?? {}, choix)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)) : null,
-      series: ls.status === 'fulfilled' && fs.status === 'fulfilled' ? ls.value.map((x) => serie(x, seriesEnCours)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)) : null,
+      films: l.status === 'fulfilled' ? l.value.map((m) => film(m, enCours, st.value ?? {}, choix)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)).map(droits('films')) : null,
+      series: ls.status === 'fulfilled' && fs.status === 'fulfilled' ? ls.value.map((x) => serie(x, seriesEnCours)).sort((a, b) => b.ajoute.localeCompare(a.ajoute)).map(droits('series')) : null,
       sources: s.status === 'fulfilled' ? s.value.length : null,
       vitesse: transfert ? { actuelle: transfert.dl_info_speed, limite: transfert.dl_rate_limit } : null,
       disque: disque.status === 'fulfilled' ? { libre: disque.value.bavail * disque.value.bsize, total: disque.value.blocks * disque.value.bsize } : null,
-      menage: { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer, auto: menageAuto.actif() },
-      systeme: sys.status === 'fulfilled' ? sys.value : null,
+      menage: !admin ? null : { nombre: aSupprimer.length, taille: aSupprimer.reduce((a, t) => a + t.taille, 0), elements: aSupprimer, auto: menageAuto.actif() },
+      systeme: admin && sys.status === 'fulfilled' ? sys.value : null,
       docker: Boolean(config.docker),
       jellyfin: Boolean(config.docker?.jellyfin),
-      vpn: vpn?.resume() ?? null
+      vpn: (admin && vpn?.resume()) || null
     }
   }
 
@@ -369,6 +375,26 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   const avis = creerAvis({ dossier: config.donnees, ...config.avis })
 
   const titres = creerTitres({ radarr, journal, imports, admise: videoAdmise, apres: () => films.oublier() })
+
+  const demandes = creerDemandes({
+    dossier: config.donnees,
+    radarr,
+    sonarr,
+    films,
+    series: () => series.liste(),
+    fileFilms: file,
+    fileSeries: series.file,
+    torrents: torrentsConnus,
+    supprimerTorrents: qb.supprimer,
+    admise: videoAdmise,
+    oublier: () => (films.oublier(), series.liste.oublier()),
+    patience: config.patienceEnvoi
+  })
+  /** Le titre qu'apporte un téléchargement de la file, ou 0. */
+  const titreDe = async (type, id) => {
+    const q = (await (type === 'films' ? file() : series.file())).find((x) => x.id === id)
+    return (type === 'films' ? q?.movieId : q?.seriesId) ?? 0
+  }
 
   const routes = {
     'GET etat': etat,
@@ -516,6 +542,9 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       return { nombre: choisis.length }
     },
 
+    /** Un titre demandé par un compte limité à son appareil : finalement, il reste sur le serveur. */
+    'POST films/:id/garder': ([id]) => demandes.garder('films', id),
+    'POST series/:id/garder': ([id]) => demandes.garder('series', id),
     'PUT menage': async (_, { auto }) => {
       if (typeof auto !== 'boolean') throw new Erreur('Réglage invalide.', 400)
       menageAuto.regler(auto)
@@ -609,11 +638,18 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     remplacements,
     titres,
     menage: menageAuto,
+    demandes,
     vpn,
-    async traiter(methode, chemin, corps, params) {
+    /** utilisateur : qui le demande, null s'il n'y a pas de comptes (démonstration, tests). */
+    async traiter(methode, chemin, corps, params, utilisateur = null) {
       for (const r of table) {
         const m = r.methode === methode && r.motif.exec(chemin)
-        if (m) return (await r.action(r.convertir(m.slice(1)), corps ?? {}, params)) ?? null
+        if (!m) continue
+        await verifierDroit(utilisateur, methode, chemin, params, { gerable: demandes.gerable, titreDe })
+        const noter = await demandes.preparer(utilisateur, methode, chemin, corps)
+        const reponse = (await r.action(r.convertir(m.slice(1)), corps ?? {}, params, utilisateur)) ?? null
+        noter?.(reponse)
+        return reponse
       }
       throw new Erreur('Adresse inconnue.', 404)
     }

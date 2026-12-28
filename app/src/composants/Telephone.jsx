@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
-import { accord, api } from '../outils.js'
-import { Bouton, Roue } from './Bouton.jsx'
+import { api } from '../outils.js'
+import { Roue } from './Bouton.jsx'
 import { Chemin, CheminFantome, Partie } from './Chemin.jsx'
 import { Qr } from './Identite.jsx'
 
 /** Ouvrir Séance depuis un téléphone ou un autre PC, sur le même réseau. Réglé seulement depuis ce PC. */
 export function Telephone() {
-  const { agir, confirmer, etat } = useSeance()
+  const { agir, etat } = useSeance()
   const docker = etat?.docker
   const [a, setA] = useState(null)
-  /** Ce qu'on vient de demander : 'activer', 'couper' ou 'code'. */
+  /** Ce qu'on vient de demander : 'activer' ou 'couper'. */
   const [envoi, setEnvoi] = useState('')
   useEffect(() => {
     const lire = () => api('GET', 'acces').then(setA, () => {})
@@ -33,9 +33,6 @@ export function Telephone() {
   }
   const basculer = () => faire(a.actif ? 'couper' : 'activer', () => api('PUT', 'acces', { actif: !a.actif }), a.actif ? 'Accès coupé.' : 'Accès activé.')
   const change = envoi === 'activer' || envoi === 'couper'
-  const nouveauCode = async () => {
-    if (await confirmer('Changer le code ?', 'Les téléphones déjà connectés devront saisir le nouveau code.', 'Changer le code')) await faire('code', () => api('POST', 'acces/code'), 'Code changé.')
-  }
 
   const adresse = a.actif ? (a.nom ?? a.adresses[0]) : null
   const autres = a.actif ? a.adresses.filter((x) => x !== adresse) : []
@@ -61,7 +58,7 @@ export function Telephone() {
         points={[
           { icone: 'ordinateur', nom: docker ? 'Le serveur' : 'Ce PC', detail: 'Séance tourne ici' },
           { icone: 'wifi', nom: 'Ton réseau', detail: 'Wi-Fi ou câble', ton: a.actif ? '' : 'eteint' },
-          { icone: 'telephone', nom: 'Téléphone ou PC', detail: !a.actif ? 'Accès coupé' : a.appareils ? accord(a.appareils, 'appareil autorisé', 'appareils autorisés') : 'Aucun pour l’instant', ton: a.actif && !bloque ? '' : 'eteint' }
+          { icone: 'telephone', nom: 'Téléphone ou PC', detail: a.actif ? 'Avec un compte' : 'Accès coupé', ton: a.actif && !bloque ? '' : 'eteint' }
         ]}
         traits={!a.actif ? ['eteint', 'eteint'] : !a.enEcoute ? ['coupe', 'eteint'] : a.reseauPublic ? ['', 'coupe'] : ['', '']}
       />
@@ -85,12 +82,9 @@ export function Telephone() {
               </dd>
             </div>
             <div>
-              <dt>Puis saisis ce code</dt>
-              <dd className="appairage-code">
-                <code>{`${a.code.slice(0, 4)} ${a.code.slice(4)}`}</code>
-                <Bouton className="bouton discret petit" encours={envoi === 'code'} disabled={change} onClick={() => void nouveauCode()}>
-                  Changer le code
-                </Bouton>
+              <dt>Puis connecte-toi</dt>
+              <dd>
+                <small>Avec ton compte, ou un autre ajouté dans Paramètres, partie Comptes. Ce réseau n’est pas chiffré : n’active cet accès que chez toi, et n’y utilise pas un mot de passe qui sert ailleurs.</small>
               </dd>
             </div>
           </dl>

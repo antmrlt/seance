@@ -54,6 +54,7 @@ serveur.on('listening', () => {
   systeme.surveiller()
   application.titres.surveiller()
   application.menage.surveiller()
+  application.demandes.surveiller()
   if (process.platform === 'win32') {
     montrerIcone({
       ouvrir: () => void detacher(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [`http://127.0.0.1:${config.port}/`]),
@@ -71,6 +72,6 @@ serveur.on('listening', () => {
     void application.traiter('POST', 'systeme/installer').catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} installation : ${e.message}\n`))
   }
   // Le téléphone, si l'accès est activé. Un port pris n'empêche pas Séance de tourner sur le PC.
-  acces.demarrer(application).catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} téléphone : ${e.message}\n`))
+  acces.demarrer(application, compte).catch((e) => appendFileSync(join(DONNEES, 'seance.log'), `${new Date().toISOString()} téléphone : ${e.message}\n`))
 })
 serveur.listen(config.port, '127.0.0.1')

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { clesPossibles, signerParCle } from '../cles-acces.js'
+import { useSeance } from '../App.jsx'
 import { api } from '../outils.js'
 import { Dialogue } from './Dialogue.jsx'
 import { Code, Identifiant, MotDePasse } from './Identite.jsx'
 
 /** Avant un réglage sensible : une page restée ouverte, ou une session volée, ne suffit pas. */
 export function ConfirmerIdentite({ demande, fermer }) {
+  const { etat } = useSeance()
   const [motDePasse, setMotDePasse] = useState('')
   const [code, setCode] = useState('')
   const [erreur, setErreur] = useState('')
@@ -51,7 +53,7 @@ export function ConfirmerIdentite({ demande, fermer }) {
           void confirmer(async () => ({ motDePasse, code }))
         }}
       >
-        <Identifiant />
+        <Identifiant nom={etat?.utilisateur?.nom} />
         <MotDePasse titre="Mot de passe" valeur={motDePasse} changer={setMotDePasse} autoFocus={!cle} />
         {codes && <Code valeur={code} changer={setCode} secours />}
         {erreur && <p className="souci champ" role="alert">{erreur}</p>}

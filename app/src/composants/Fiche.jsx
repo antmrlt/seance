@@ -32,7 +32,7 @@ function VersionsDuFilm({ f }) {
 }
 
 function Contenu({ f, fermer }) {
-  const { etat, agir, confirmer, parFilm } = useSeance()
+  const { admin, etat, agir, confirmer, parFilm } = useSeance()
   // Un film déjà là : ses versions ne sont cherchées que si on veut en changer.
   const [changer, setChanger] = useState(false)
   const [pistes, setPistes] = useState(false)
@@ -46,7 +46,7 @@ function Contenu({ f, fermer }) {
     const details = `${st.source ? `, ${st.source}` : ''}${st.synchro ? `, calés à ${pct(st.synchro)} sur la voix` : ''}`
     infos.push(['Sous-titres', st.choix && st.etat === 'encours' ? 'Changement en cours' : st.langues.length || st.autres.length ? `${liste([...st.langues, ...st.autres])}${details}${st.manquantes.length ? ` · manquant : ${minuscule(liste(st.manquantes))}` : ''}` : SOUS_TITRES[st.etat]])
   }
-  const avecVersions = ['introuvable', 'arrete'].includes(f.etat) || (f.etat === 'pret' && changer)
+  const avecVersions = f.gerable && (['introuvable', 'arrete'].includes(f.etat) || (f.etat === 'pret' && changer))
 
   const supprimer = () =>
     agir(async () => {
@@ -64,13 +64,13 @@ function Contenu({ f, fermer }) {
       actions={
         <>
           <ActionPrincipale film={f} telechargement={t} petit={false} />
-          {f.etat === 'pret' && !changer && (
+          {f.gerable && f.etat === 'pret' && !changer && (
             <button type="button" className="bouton discret" onClick={() => setChanger(true)}>
               <Icone nom="liste" taille={16} />
               Changer de version
             </button>
           )}
-          {st && st.etat !== 'encours' && (
+          {f.gerable && st && st.etat !== 'encours' && (
             <button type="button" className="bouton discret" onClick={() => setPistes(true)}>
               <Icone nom="soustitres" taille={16} />
               Audio et sous-titres
@@ -78,11 +78,11 @@ function Contenu({ f, fermer }) {
           )}
         </>
       }
-      fin={
+      fin={f.gerable && (
         <button type="button" className="bouton discret danger seul" onClick={supprimer} aria-label="Supprimer ce film" title="Supprimer">
           <Icone nom="corbeille" />
         </button>
-      }
+      )}
     >
       <section className="film-section" aria-label="Où en est ce film">
         {arrivee && (
@@ -99,6 +99,16 @@ function Contenu({ f, fermer }) {
             </div>
           ))}
         </dl>
+        {f.passage && (
+          <p className="texte-second">
+            Ce film ne fait que passer par le serveur : supprimé une fois envoyé à qui l’a demandé.{' '}
+            {admin && (
+              <button type="button" className="lien-bouton" onClick={() => agir(() => api('POST', `films/${f.id}/garder`), 'Gardé sur le serveur.')}>
+                Le garder sur le serveur
+              </button>
+            )}
+          </p>
+        )}
         {st?.rate && <p className="souci">Les pistes n’ont pas pu être changées. Le film est resté comme avant.</p>}
         {DISTANT && st && <p className="astuce-telecharger">Pour choisir le dossier : clic droit sur « Télécharger ici », puis « Enregistrer le lien sous… ».</p>}
       </section>
