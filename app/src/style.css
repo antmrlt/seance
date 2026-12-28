@@ -563,17 +563,21 @@ a.avis:hover dt { text-decoration: underline; }
 
 /* Les versions sur la fiche : des lignes, on en choisit une, le bouton suit. */
 .versions-page .versions { gap: 0; border-top: 1px solid var(--trait-2); }
-.versions-page .versions > li { display: flex; align-items: center; border-bottom: 1px solid var(--trait-2); }
+.versions-page .versions > li { position: relative; display: flex; align-items: center; border-bottom: 1px solid var(--trait-2); }
 .versions-page .versions > li.prise { background: rgb(240 166 64 / 0.1); }
-/* Repliée, la place des boutons est nulle ; elle s'ouvre en glissant depuis la droite. */
+/* Les boutons se posent sur la taille et les sources, qui s'effacent : ni la ligne ni les voisines ne bougent. */
+.versions-page { --place: 128px; }
+.versions-page.deux { --place: 288px; }
 .versions-page .versions > li { transition: background-color 0.28s; }
-.version-actions { --place: 148px; flex: none; width: 0; overflow: hidden; opacity: 0; transition: width 0.28s var(--doux), opacity 0.2s; }
-.version-actions.deux { --place: 312px; }
-.version-actions.ouvert { width: var(--place); opacity: 1; }
-.version-actions > .paire { width: var(--place); padding: 4px 16px 4px 4px; }
+.version-actions { position: absolute; right: 16px; width: var(--place); opacity: 0; pointer-events: none; transform: translateX(10px); transition: opacity 0.2s, transform 0.28s var(--doux); }
+.ouverte > .version-actions { opacity: 1; pointer-events: auto; transform: none; }
+.versions-page :is(.version-taille, .version-pairs) { transition: opacity 0.2s; }
+.ouverte :is(.version-taille, .version-pairs) { opacity: 0; }
+.ouverte :is(.version-titre, .version-refus) { padding-right: calc(var(--place) + 20px); }
+.version-rappel { color: var(--texte); }
 .versions-page .version {
   flex: 1; min-width: 0; padding: 12px 16px; border-radius: 0; background: none; box-shadow: none; font-size: 15px;
-  grid-template-columns: 18px minmax(0, 1fr) 104px 84px;
+  grid-template-columns: 18px minmax(0, 1fr) max(104px, var(--place) - 104px) 84px;
   grid-template-areas: 'rond qualite pairs taille' 'rond titre titre titre' 'rond refus refus refus';
   gap: 2px 20px;
 }
@@ -903,14 +907,16 @@ a.bouton { text-decoration: none; }
   .film-tete .boutons > .bouton { flex: 1 1 auto; }
   .film-section h3 { font-size: 24px; line-height: 32px; }
   .acteurs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
-  .versions-page .versions > li { flex-wrap: wrap; }
-  .version-actions, .version-actions.ouvert { flex: 1 1 100%; width: auto; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s var(--doux), opacity 0.2s; }
-  .version-actions.ouvert { grid-template-rows: 1fr; }
-  .version-actions > .paire { width: auto; min-height: 0; overflow: hidden; padding: 0 4px; }
-  .version-actions .bouton { min-height: 44px; margin: 4px 0 12px; }
+  /* Pas la place pour les mots : les icônes seules, le nom reste pour les lecteurs d'écran. */
+  .versions-page { --place: 44px; }
+  .versions-page.deux { --place: 96px; }
+  .version-actions { right: 4px; }
+  .version-actions .bouton { min-height: 44px; padding: 0; gap: 0; font-size: 0; }
+  .version-actions .bouton svg { width: 20px; height: 20px; }
+  .ouverte :is(.version-titre, .version-refus) { padding-right: 0; }
   .film-tete .boutons > .paire, .episode-action > .paire { flex: 1 1 100%; }
   .film-tete .paire > .bouton { padding: 0 12px; }
-  .versions-page .version { flex-basis: 100%; padding: 12px 4px; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-areas: 'rond qualite taille' 'rond titre pairs' 'rond refus refus'; gap: 2px 12px; }
+  .versions-page .version { padding: 12px 4px; grid-template-columns: 18px minmax(0, 1fr) minmax(var(--place), auto); grid-template-areas: 'rond qualite taille' 'rond titre pairs' 'rond refus refus'; gap: 2px 12px; }
   /* Peu de hauteur : les filtres défilent avec les versions. */
   .dialogue-versions .versions-corps { flex: none; overflow: visible; }
 }

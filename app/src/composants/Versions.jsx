@@ -224,7 +224,7 @@ export function PanneauVersions({ versions, page = null }) {
   const montrees = page && !toutes ? acceptees.slice(0, PREMIERES) : acceptees
 
   const ligne = (v, i) => (
-    <li key={v.guid} className={page?.prise === v ? 'prise' : ''} style={{ '--i': Math.min(i, 12) }}>
+    <li key={v.guid} className={page?.prise === v ? `prise ${page.bouton ? 'ouverte' : ''}` : ''} style={{ '--i': Math.min(i, 12) }}>
       <button type="button" className={`version ${v.refus ? 'refusee' : ''} ${v === conseil ? 'conseillee' : ''}`} aria-pressed={page ? page.prise === v : undefined} onClick={() => (page ? page.prendre(v) : choisir(v))} disabled={Boolean(envoi)}>
         <span className="version-qualite">
           <strong>{S(v.qualite) || 'Qualité inconnue'}</strong>
@@ -239,14 +239,21 @@ export function PanneauVersions({ versions, page = null }) {
         <span className="version-pairs">{v.pairs === null ? '' : accord(v.pairs, 'source', 'sources', entier(v.pairs))}</span>
         {page ? <span className="version-rond" aria-hidden="true" /> : <span className="version-choisir">{envoi === v.guid ? 'Envoi…' : 'Choisir'}</span>}
         <span className="version-titre">
+          {page?.bouton && page.prise === v && (
+            <span className="version-rappel">
+              {taille(v.taille)}
+              {v.pairs !== null && ` · ${accord(v.pairs, 'source', 'sources', entier(v.pairs))}`}
+              {' · '}
+            </span>
+          )}
           {lisible(v.titre)}
           {v.source && <span className="texte-tertiaire"> · {v.source}</span>}
         </span>
         {v.refus && <span className="version-refus">{S(v.refus)}</span>}
       </button>
-      {/* Toujours là, repliés : ils s'ouvrent et se referment en glissant. */}
+      {/* Les boutons prennent la place de la taille, qui passe sous le titre : la ligne ne bouge pas. */}
       {page && (
-        <div className={`version-actions ${page.ici && peutIci(etat) ? 'deux' : ''} ${page.bouton && page.prise === v ? 'ouvert' : ''}`} ref={(el) => el && (el.inert = !(page.bouton && page.prise === v))}>
+        <div className="version-actions" ref={(el) => el && (el.inert = !(page.bouton && page.prise === v))}>
           <div className="paire">
               <button type="button" className="bouton ambre petit" onClick={() => choisir(v)} disabled={Boolean(envoi) || v.actuelle}>
                 <Icone nom={page.ici ? 'plus' : 'coche'} taille={16} />
@@ -261,7 +268,7 @@ export function PanneauVersions({ versions, page = null }) {
 
   const etatRadarr = { attente: ` · ${logiciel} vérifie chaque version selon tes réglages…`, ok: ' · vérifiées selon tes réglages', sans: ` · ${logiciel} vérifiera celle que tu choisis`, erreur: '' }[radarr]
   return (
-    <div className={page ? 'versions-page' : 'dialogue-colonne'}>
+    <div className={page ? `versions-page ${page.ici && peutIci(etat) ? 'deux' : ''}` : 'dialogue-colonne'}>
       {!page && vue?.type === 'serie' && !vue.episode && vue.saisons?.length > 1 && (
         <div className="filtres versions-saisons" role="group" aria-label="Saison">
           {vue.saisons.map((n) => (
