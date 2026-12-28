@@ -244,18 +244,16 @@ export function PanneauVersions({ versions, page = null }) {
         </span>
         {v.refus && <span className="version-refus">{S(v.refus)}</span>}
       </button>
-      {/* La place des boutons est gardée sur chaque ligne : choisir une version ne décale rien. */}
+      {/* Toujours là, repliés : ils s'ouvrent et se referment en glissant. */}
       {page && (
-        <div className={`version-actions paire ${page.ici && peutIci(etat) ? 'deux' : ''}`}>
-          {page.bouton && page.prise === v && (
-            <>
+        <div className={`version-actions ${page.ici && peutIci(etat) ? 'deux' : ''} ${page.bouton && page.prise === v ? 'ouvert' : ''}`} ref={(el) => el && (el.inert = !(page.bouton && page.prise === v))}>
+          <div className="paire">
               <button type="button" className="bouton ambre petit" onClick={() => choisir(v)} disabled={Boolean(envoi) || v.actuelle}>
                 <Icone nom={page.ici ? 'plus' : 'coche'} taille={16} />
                 {envoi === v.guid ? 'Envoi…' : page.verbe}
               </button>
               {page.ici && <BoutonIci petit prendre={() => choisir(v, true)} disabled={Boolean(envoi)} />}
-            </>
-          )}
+          </div>
         </div>
       )}
     </li>

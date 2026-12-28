@@ -563,12 +563,14 @@ a.avis:hover dt { text-decoration: underline; }
 
 /* Les versions sur la fiche : des lignes, on en choisit une, le bouton suit. */
 .versions-page .versions { gap: 0; border-top: 1px solid var(--trait-2); }
-.versions-page .versions > li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--trait-2); }
+.versions-page .versions > li { display: flex; align-items: center; border-bottom: 1px solid var(--trait-2); }
 .versions-page .versions > li.prise { background: rgb(240 166 64 / 0.1); }
-.version-actions { flex: none; width: 128px; margin-right: 16px; }
-.version-actions.deux { width: 292px; }
-.version-actions > .bouton { animation: version-action 0.15s ease-out; }
-@keyframes version-action { from { opacity: 0; } }
+/* Repliée, la place des boutons est nulle ; elle s'ouvre en glissant depuis la droite. */
+.versions-page .versions > li { transition: background-color 0.28s; }
+.version-actions { --place: 148px; flex: none; width: 0; overflow: hidden; opacity: 0; transition: width 0.28s var(--doux), opacity 0.2s; }
+.version-actions.deux { --place: 312px; }
+.version-actions.ouvert { width: var(--place); opacity: 1; }
+.version-actions > .paire { width: var(--place); padding: 4px 16px 4px 4px; }
 .versions-page .version {
   flex: 1; min-width: 0; padding: 12px 16px; border-radius: 0; background: none; box-shadow: none; font-size: 15px;
   grid-template-columns: 18px minmax(0, 1fr) 104px 84px;
@@ -902,9 +904,10 @@ a.bouton { text-decoration: none; }
   .film-section h3 { font-size: 24px; line-height: 32px; }
   .acteurs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
   .versions-page .versions > li { flex-wrap: wrap; }
-  .version-actions, .version-actions.deux { flex: 1 1 100%; width: auto; margin: 0 4px 12px; }
-  .version-actions:empty { display: none; }
-  .version-actions > .bouton { min-height: 44px; }
+  .version-actions, .version-actions.ouvert { flex: 1 1 100%; width: auto; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s var(--doux), opacity 0.2s; }
+  .version-actions.ouvert { grid-template-rows: 1fr; }
+  .version-actions > .paire { width: auto; min-height: 0; overflow: hidden; padding: 0 4px; }
+  .version-actions .bouton { min-height: 44px; margin: 4px 0 12px; }
   .film-tete .boutons > .paire, .episode-action > .paire { flex: 1 1 100%; }
   .film-tete .paire > .bouton { padding: 0 12px; }
   .versions-page .version { flex-basis: 100%; padding: 12px 4px; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-areas: 'rond qualite taille' 'rond titre pairs' 'rond refus refus'; gap: 2px 12px; }
