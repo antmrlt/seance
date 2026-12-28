@@ -14,13 +14,17 @@ export const suivre = (oui) => (retenir = oui)
 const tactile = () => Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches)
 /** Un compte limité à son appareil : ce qu'il demande y arrive toujours, le serveur ne le garde pas. */
 export const surAppareil = (etat) => Boolean(etat?.utilisateur && !etat.utilisateur.admin && etat.utilisateur.droit === 'appareil')
+/** Au moment de demander, choisir « ici » : le serveur l'envoie puis le supprime. Un compte limité à son appareil n'a pas à choisir. */
+export const peutIci = (etat) => Boolean(etat?.docker && etat.utilisateur && !surAppareil(etat))
 /** En Docker seulement. Sans choix de ta part : oui sur un ordinateur, si Jellyfin n'est pas là pour regarder. */
 export const actif = (etat) => Boolean(etat?.docker) && (surAppareil(etat) || (localStorage.getItem(CHOIX) ?? (etat.jellyfin || tactile() ? 'non' : 'oui')) === 'oui')
 
-/** Allumé ou éteint, on repart de zéro : jamais tout un arriéré d'un coup. */
+/** Allumé ou éteint, on repart de zéro : jamais tout un arriéré d'un coup. Ce qui est demandé « ici » reste attendu. */
 export function choisir(oui) {
   localStorage.setItem(CHOIX, oui ? 'oui' : 'non')
-  localStorage.removeItem(CLE)
+  const v = lire()
+  for (const l of [v.films, v.series]) for (const id of Object.keys(l)) if (!l[id].ici) delete l[id]
+  ecrire(v)
   suivre(oui)
 }
 
@@ -46,12 +50,19 @@ function ecrire(v) {
  * (les nouvelles) ; episodes { épisode: date de la demande } pour ceux pris un par un ; recus { épisode: date d'enregistrement }.
  */
 export function noter(methode, chemin, corps, reponse, t = Date.now()) {
-  if (!retenir || methode === 'GET') return
+  if (methode === 'GET') return
+  const ici = corps?.ici === true
   const [route, requete] = chemin.split('?')
   const quoi = `${methode} ${route}`
   const v = lire()
-  const film = (id) => id && (v.films[id] = { t })
-  const serie = (id) => (v.series[id] ??= { saisons: {}, suite: null, recus: {} })
+  const titre = /^(films|series)\/(\d+)/.exec(route)
+  if (!retenir && !ici && !(titre ? v[titre[1]][titre[2]]?.ici : methode === 'DELETE')) return
+  const film = (id) => id && (v.films[id] = { t, ...((ici || v.films[id]?.ici) && { ici: true }) })
+  const serie = (id) => {
+    const s = (v.series[id] ??= { saisons: {}, suite: null, recus: {} })
+    if (ici) s.ici = true
+    return s
+  }
   const episode = (id, e) => ((serie(id).episodes ??= {})[e] = t)
   let m
   if (quoi === 'POST films' || quoi === 'POST versions/choisir') film(reponse?.id)

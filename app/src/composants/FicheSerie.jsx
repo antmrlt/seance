@@ -4,6 +4,7 @@ import { LOCALE, S } from '../langue.js'
 import { arrivees, texteEtat } from '../modele.js'
 import { accord, api, genre, langue, saisons as nbSaisons, taille, DISTANT } from '../outils.js'
 import { ActionPrincipale } from './Carte.jsx'
+import { BoutonIci } from './BoutonIci.jsx'
 import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
@@ -58,18 +59,21 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
     charger()
     return ok
   }
-  const reglages = { taille: prefs.leger ? 'leger' : undefined }
+  /** ici : envoyé sur cet appareil dès que c'est prêt, puis supprimé du serveur. */
+  const reglagesPour = (ici) => ({ taille: prefs.leger ? 'leger' : undefined, ici: ici === true || undefined })
   /** Une série pas encore dans ta liste s'y ajoute avec ce qu'on lui demande, rien de plus. */
   const ajouterAvec = async (quoi, texte) => {
-    if (await action(() => api('POST', 'series', { tvdbId: s.tvdbId, profil: prefs.profil, langue: prefs.langue, ...reglages, ...quoi }), texte)) marquer(s)
+    if (await action(() => api('POST', 'series', { tvdbId: s.tvdbId, profil: prefs.profil, langue: prefs.langue, ...quoi }), texte)) marquer(s)
   }
-  const prendreSaison = () => {
+  const prendreSaison = (ici) => {
+    const reglages = reglagesPour(ici)
     const texte = `Recherche de la saison ${saison} lancée.`
-    return f ? action(() => api('POST', `series/${id}/saisons/${saison}/chercher`, reglages), texte) : ajouterAvec({ saisons: [saison] }, texte)
+    return f ? action(() => api('POST', `series/${id}/saisons/${saison}/chercher`, reglages), texte) : ajouterAvec({ ...reglages, saisons: [saison] }, texte)
   }
-  const prendreEpisode = (e) => {
+  const prendreEpisode = (e, ici) => {
+    const reglages = reglagesPour(ici)
     const texte = `Recherche de l’épisode ${e.numero} lancée.`
-    return f ? action(() => api('POST', `series/${id}/episodes/${e.id}/chercher`, reglages), texte) : ajouterAvec({ episodes: [{ saison, numero: e.numero }] }, texte)
+    return f ? action(() => api('POST', `series/${id}/episodes/${e.id}/chercher`, reglages), texte) : ajouterAvec({ ...reglages, episodes: [{ saison, numero: e.numero }] }, texte)
   }
   const versionsEpisode = (e) =>
     setFenetre({ type: 'serie', serieId: f?.id, tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison, saisons: [saison], episode: { id: e.id, numero: e.numero, aFichier: e.etat === 'pret' } })
@@ -102,10 +106,13 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
               <Icone nom="coche" taille={16} /> {'Ajoutée'}
             </span>
           ) : (
+            <>
             <button type="button" className="bouton ambre" onClick={() => (voulue ? choix.choisir(voulue) : ajouter(s))} disabled={bloque || occupe || Boolean(choix.envoi)}>
               <Icone nom="plus" taille={16} />
               {choix.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : voulue ? `Ajouter en ${libelle(voulue)}` : 'Ajouter la série'}
             </button>
+            <BoutonIci prendre={() => (voulue ? choix.choisir(voulue, true) : ajouter(s, true))} disabled={bloque || occupe || Boolean(choix.envoi)} />
+            </>
           )
         }
         fin={
@@ -165,7 +172,7 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
         {cible && (
           <section className="film-section" aria-labelledby="film-versions">
             <h3 id="film-versions">Versions de la saison {saison}</h3>
-            <PanneauVersions versions={choix} page={{ prise: voulue, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue) }} />
+            <PanneauVersions versions={choix} page={{ prise: voulue, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue), ici: true }} />
           </section>
         )}
       </GrandEcran>

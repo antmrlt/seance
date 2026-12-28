@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LOCALE } from '../langue.js'
 import { accord, api, dureeFilm, pct, taille } from '../outils.js'
+import { BoutonIci } from './BoutonIci.jsx'
 import { Icone } from './Icone.jsx'
 
 const jour = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -34,7 +35,7 @@ function Image({ url }) {
   return <span className="episode-image">{url && !rate && <img src={url} alt="" loading="lazy" decoding="async" onError={() => setRate(true)} />}</span>
 }
 
-function Episode({ e, lien, demander, arreter, versions, occupe }) {
+function Episode({ e, lien, demander, demanderIci, arreter, versions, occupe }) {
   const nom = e.titre || `Épisode ${e.numero}`
   return (
     <li className={`episode ${e.etat}`}>
@@ -87,10 +88,13 @@ function Episode({ e, lien, demander, arreter, versions, occupe }) {
           </>
         )}
         {e.etat === 'ignore' && (
-          <button type="button" className="bouton petit" onClick={demander} disabled={occupe} aria-label={`Télécharger l’épisode ${e.numero}`}>
-            <Icone nom="telecharger" taille={16} />
-            Télécharger
-          </button>
+          <>
+            <button type="button" className="bouton petit" onClick={demander} disabled={occupe} aria-label={`Télécharger l’épisode ${e.numero}`}>
+              <Icone nom="telecharger" taille={16} />
+              Télécharger
+            </button>
+            <BoutonIci petit prendre={demanderIci} disabled={occupe} />
+          </>
         )}
         {e.etat === 'avenir' && <span className="episode-etat">À venir</span>}
       </div>
@@ -145,10 +149,13 @@ export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien,
             </button>
           )}
           {(aPrendre > 0 || (!eps.length && !chargement)) && (
-            <button type="button" className="bouton ambre" onClick={prendreSaison} disabled={occupe}>
-              <Icone nom="telecharger" taille={16} />
-              Télécharger la saison {saison}
-            </button>
+            <>
+              <button type="button" className="bouton ambre" onClick={() => prendreSaison(false)} disabled={occupe}>
+                <Icone nom="telecharger" taille={16} />
+                Télécharger la saison {saison}
+              </button>
+              <BoutonIci prendre={() => prendreSaison(true)} disabled={occupe} />
+            </>
           )}
         </div>
       </div>
@@ -157,7 +164,7 @@ export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien,
       ) : eps.length ? (
         <ol className="episodes">
           {eps.map((e) => (
-            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e)} arreter={arreterEpisode && (() => arreterEpisode(e))} versions={versionsEpisode && (() => versionsEpisode(e))} occupe={occupe} />
+            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e, false)} demanderIci={() => prendreEpisode(e, true)} arreter={arreterEpisode && (() => arreterEpisode(e))} versions={versionsEpisode && (() => versionsEpisode(e))} occupe={occupe} />
           ))}
         </ol>
       ) : (

@@ -23,7 +23,7 @@ function Droit({ valeur, changer, appareilPossible }) {
       <small>
         {valeur === 'appareil'
           ? 'Le serveur télécharge le film, l’envoie à son navigateur, puis le supprime. Ce qui était déjà sur le serveur y reste.'
-          : 'Ce qu’il demande reste sur le serveur, pour tout le monde.'}
+          : 'Ce qu’il ajoute reste sur le serveur, pour tout le monde. Il peut aussi choisir « Télécharger ici », film par film.'}
         {!appareilPossible && ' « Sur son appareil » demande Séance en Docker.'}
       </small>
     </div>

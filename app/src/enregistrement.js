@@ -20,8 +20,9 @@ function telecharger(url) {
 }
 
 export function useEnregistrement(etat, dire) {
-  const oui = actif(etat)
-  suivre(oui)
+  suivre(actif(etat))
+  // Même sans le réglage : ce qu'on a demandé « ici » doit arriver.
+  const oui = Boolean(etat?.docker)
   /** Combien de fichiers cette page a déjà enregistrés : dès le deuxième, le navigateur peut demander une autorisation. */
   const envoyes = useRef(0)
 

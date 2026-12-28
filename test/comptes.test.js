@@ -186,6 +186,22 @@ test('deux appareils attendent le même film : il part quand les deux l’ont', 
   assert.equal(m.supprime(/^movie\/99/), true)
 })
 
+test('l’administrateur demande un film « ici » : envoyé puis supprimé ; sans le dire, il reste', async (t) => {
+  for (const ici of [true, undefined]) {
+    const m = await monde(t)
+    assert.equal((await m.chef.appel('POST', 'films', { tmdbId: 5, profil: '4', ici })).statut, 200)
+    m.s.d.films.push({ ...m.s.d.films[2], id: 99, tmdbId: 5, title: 'Demande' })
+    m.s.arriverFilm(99)
+    m.s.application.films.oublier()
+    await m.chef.appel('POST', 'qbittorrent/connexion', { utilisateur: 'admin', motDePasse: 'bon' })
+    // Relancer la recherche ne change pas où il va.
+    assert.equal((await m.chef.appel('POST', 'films/99/chercher', {})).statut, 200)
+    await recevoir(m.chef, '/fichier/films/99')
+    await m.plusTard()
+    assert.equal(m.supprime(/^movie\/99/), Boolean(ici))
+  }
+})
+
 test('« sur son appareil » refusé hors Docker', async (t) => {
   const { chef } = await monde(t, { docker: null, compte: { appareilPossible: false } })
   assert.equal((await chef.appel('POST', 'comptes', { nom: 'Lea', motDePasse: MDP2, droit: 'appareil' })).statut, 400)

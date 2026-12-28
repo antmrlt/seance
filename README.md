@@ -96,7 +96,7 @@ The first account is the administrator: it changes every setting and adds the ot
 
 Other accounts search, request and download. For each one, choose where its downloads go:
 
-- **On the server**: they stay there, for everyone.
+- **On the server**: they stay there, for everyone. With Docker, “Download here” sends a single title to the device instead, as below.
 - **On their device** (Docker only): the server downloads the film, sends it to their browser, then deletes it a few minutes after it has been fully received. What was already on the server stays there.
 
 ![The Network and devices page](docs/network.jpg)

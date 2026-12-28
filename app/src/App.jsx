@@ -178,12 +178,12 @@ export function App() {
   const marquer = useCallback((s) => setAjoutes((x) => new Set(x).add(ficheDe(s))), [])
   const estAjoute = useCallback((s) => ajoutes.has(ficheDe(s)), [ajoutes])
   /** Un film part tout de suite ; pour une série, on demande d'abord les saisons. */
-  const ajouter = (s) => {
+  const ajouter = (s, ici = false) => {
     if (s.type === 'serie') return setSaisons({ tvdbId: s.tvdbId, titre: s.titre, saisons: Array.isArray(s.saisons) ? s.saisons : undefined })
     return agir(async () => {
-      await api('POST', 'films', { tmdbId: s.tmdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined })
+      await api('POST', 'films', { tmdbId: s.tmdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined, ici: ici || undefined })
       marquer(s)
-    }, prefs.leger ? `${s.titre} ajouté. Séance prendra la version la plus légère.` : `${s.titre} ajouté.`)
+    }, ici ? `${s.titre} arrivera ici dès que c’est prêt, puis disparaîtra du serveur.` : prefs.leger ? `${s.titre} ajouté. Séance prendra la version la plus légère.` : `${s.titre} ajouté.`)
   }
 
   // La fiche ouverte est dans l'adresse. Un titre pas encore ajouté garde sa fiche même une fois ajouté.

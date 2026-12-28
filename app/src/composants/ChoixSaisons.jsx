@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSeance } from '../App.jsx'
 import { accord, api } from '../outils.js'
 import { nomProfil } from '../preferences.jsx'
+import { BoutonIci } from './BoutonIci.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 
 const LANGUE = { vf: 'en VF', vo: 'en VO', tous: 'toutes langues' }
@@ -44,11 +45,11 @@ export function ChoixSaisons({ cible, prefs, fermer }) {
       else s.add(n)
       return s
     })
-  const ajouter = async () => {
+  const ajouter = async (ici) => {
     setEnvoi(true)
     const ok = await agir(
-      () => api('POST', 'series', { tvdbId: vue.tvdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined, saisons: [...choisies] }),
-      `${vue.titre} ajoutée : ${accord(choisies.size, 'saison', 'saisons')} en route.`
+      () => api('POST', 'series', { tvdbId: vue.tvdbId, profil: prefs.profil, langue: prefs.langue, taille: prefs.leger ? 'leger' : undefined, saisons: [...choisies], ici: ici || undefined }),
+      ici ? `${vue.titre} arrivera ici dès que c’est prêt, puis disparaîtra du serveur.` : `${vue.titre} ajoutée : ${accord(choisies.size, 'saison', 'saisons')} en route.`
     )
     setEnvoi(false)
     if (ok) fermer(true)
@@ -92,9 +93,10 @@ export function ChoixSaisons({ cible, prefs, fermer }) {
         {[profil && nomProfil(profil.nom), LANGUE[prefs.langue], prefs.leger ? 'le plus léger' : 'meilleure qualité'].filter(Boolean).join(' · ')}
       </p>
       <div className="boutons">
-        <button type="button" className="bouton ambre" onClick={ajouter} disabled={envoi || !saisons || (saisons.length > 0 && !choisies.size)}>
+        <button type="button" className="bouton ambre" onClick={() => ajouter(false)} disabled={envoi || !saisons || (saisons.length > 0 && !choisies.size)}>
           {envoi ? 'Ajout…' : saisons?.length ? `Ajouter ${accord(choisies.size, 'saison', 'saisons')}` : 'Ajouter la série'}
         </button>
+        <BoutonIci prendre={() => ajouter(true)} disabled={envoi || !saisons || (saisons.length > 0 && !choisies.size)} />
         <button type="button" className="bouton discret" onClick={() => fermer(false)}>
           Annuler
         </button>

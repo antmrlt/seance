@@ -1197,7 +1197,7 @@ Ses téléchargements | Their downloads | Sus descargas | Downloads
 Sur le serveur | On the server | En el servidor | Auf dem Server
 Sur son appareil | On their device | En su dispositivo | Auf dem eigenen Gerät
 Le serveur télécharge le film, l’envoie à son navigateur, puis le supprime. Ce qui était déjà sur le serveur y reste. | The server downloads the film, sends it to their browser, then deletes it. What was already on the server stays there. | El servidor descarga la película, la envía a su navegador y luego la borra. Lo que ya estaba en el servidor se queda. | Der Server lädt den Film herunter, schickt ihn an den Browser und löscht ihn dann. Was schon auf dem Server war, bleibt dort.
-Ce qu’il demande reste sur le serveur, pour tout le monde. | What they request stays on the server, for everyone. | Lo que pide se queda en el servidor, para todos. | Was angefragt wird, bleibt für alle auf dem Server.
+Ce qu’il ajoute reste sur le serveur, pour tout le monde. Il peut aussi choisir « Télécharger ici », film par film. | What they add stays on the server, for everyone. They can also choose “Download here”, film by film. | Lo que añade se queda en el servidor, para todos. También puede elegir «Descargar aquí», película por película. | Was hinzugefügt wird, bleibt für alle auf dem Server. „Hier herunterladen“ lässt sich auch für einzelne Filme wählen.
 ␣« Sur son appareil » demande Séance en Docker. | ␣“On their device” requires Séance in Docker. | ␣«En su dispositivo» requiere Séance en Docker. | ␣„Auf dem eigenen Gerät“ erfordert Séance in Docker.
 « Sur son appareil » demande Séance en Docker. | “On their device” requires Séance in Docker. | «En su dispositivo» requiere Séance en Docker. | „Auf dem eigenen Gerät“ erfordert Séance in Docker.
 Modifier | Edit | Modificar | Bearbeiten
@@ -1246,3 +1246,5 @@ Ce compte n’existe plus. | This account no longer exists. | Esta cuenta ya no 
 Le compte administrateur ne se change pas ici. | The administrator account cannot be changed here. | La cuenta de administrador no se cambia aquí. | Das Administratorkonto lässt sich hier nicht ändern.
 Vingt comptes au plus. | Twenty accounts at most. | Veinte cuentas como máximo. | Höchstens zwanzig Konten.
 Droit inconnu. | Unknown right. | Permiso desconocido. | Unbekanntes Recht.
+{0} arrivera ici dès que c’est prêt, puis disparaîtra du serveur. | {0} will arrive here as soon as it is ready, then disappear from the server. | {0} llegará aquí en cuanto esté listo y luego desaparecerá del servidor. | {0} kommt hier an, sobald es bereit ist, und verschwindet dann vom Server.
+Arrive sur cet appareil dès que c’est prêt, puis disparaît du serveur. | Arrives on this device as soon as it is ready, then disappears from the server. | Llega a este dispositivo en cuanto está listo y luego desaparece del servidor. | Kommt auf diesem Gerät an, sobald es bereit ist, und verschwindet dann vom Server.

@@ -1,4 +1,4 @@
-// Qui a demandé quoi, et ce qui ne fait que passer par le serveur. Un compte limité à son appareil demande un film : le
+// Qui a demandé quoi, et ce qui ne fait que passer par le serveur. Demandé « ici » (toujours, pour un compte limité à son appareil), le
 // serveur le télécharge, l'envoie, puis le supprime. Jamais avant que chaque appareil qui l'attend l'ait reçu en
 // entier, et jamais ce qui était déjà là ou ce que quelqu'un d'autre garde sur le serveur.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -12,10 +12,11 @@ const plein = (o) => Object.keys(o).length > 0
 const minuscules = (l) => [...new Set(l.map((h) => (h ?? '').toLowerCase()).filter(Boolean))]
 
 /**
+ * appareilPossible  Séance sait quand un fichier est définitif (Docker) : on peut demander « ici »
  * torrents  () => les torrents connus, ou null si qBittorrent n'est pas joignable
  * oublier   les listes de films et de séries ont changé
  */
-export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilms, fileSeries, torrents, supprimerTorrents, admise, oublier = () => {}, patience = PATIENCE }) {
+export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilms, fileSeries, torrents, supprimerTorrents, admise, appareilPossible = true, oublier = () => {}, patience = PATIENCE }) {
   const fichier = dossier && join(dossier, 'demandes.json')
   /**
    * neuf : le compte qui a fait venir ce titre. qui : tous ceux qui l'ont demandé. passage : à supprimer après envoi.
@@ -53,12 +54,13 @@ export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilm
   }
 
   /** neuf : le titre n'était pas dans la liste. episodes : ceux d'une série déjà là que personne n'attendait. */
-  function noter(type, id, u, { neuf = false, episodes = [] } = {}) {
+  function noter(type, id, u, { neuf = false, episodes = [], ici } = {}) {
     if (!u || !id) return
     const vide = { neuf: neuf ? u.id : null, qui: [], passage: false, attend: {}, recu: {}, partiel: {}, faits: [] }
     const e = (v[type][id] = neuf ? vide : (v[type][id] ?? vide))
     if (!e.qui.includes(u.id)) e.qui.push(u.id)
-    if (!surAppareil(u)) {
+    // Relancer ou changer de version ne dit pas où : ça reste où il l'avait demandé.
+    if (!surAppareil(u) && !(appareilPossible && (ici ?? Boolean(e.attend[u.id])))) {
       // Demandé pour le serveur : il reste.
       e.passage = false
       e.attend = {}
@@ -76,26 +78,27 @@ export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilm
   /** Avant une demande : l'état des lieux. Renvoie ce qu'il faut noter une fois la demande acceptée. */
   async function preparer(u, methode, route, corps) {
     if (!u || methode === 'GET') return null
+    const ajout = /^(films|series|versions\/choisir(-serie)?)$/.test(route)
+    const ici = corps?.ici === true || (ajout ? false : undefined)
     const quoi = `${methode} ${route}`
     if (quoi === 'POST films' || quoi === 'POST versions/choisir') {
       const deja = (await films()).find((m) => m.tmdbId === Number(corps?.tmdbId))
-      return (r) => noter('films', r?.id, u, { neuf: !deja })
+      return (r) => noter('films', r?.id, u, { neuf: !deja, ici })
     }
     const film = /^POST films\/(\d+)\/(?:versions|chercher)$/.exec(quoi) ?? /^PUT films\/(\d+)\/pistes$/.exec(quoi)
     if (film) return () => noter('films', Number(film[1]), u)
-    const ajout = quoi === 'POST series' || quoi === 'POST versions/choisir-serie'
     const m = /^(?:POST|PUT) series\/(\d+)\/(?:(saisons|episodes)\/(\d+)(?:\/chercher)?|versions|chercher)$/.exec(quoi)
     if (!ajout && !m) return null
     if (methode === 'PUT' && corps?.suivie !== true && corps?.suivi !== true) return null
     const deja = ajout ? (await series()).find((s) => s.tvdbId === Number(corps?.tvdbId)) : { id: Number(m[1]) }
-    if (!deja) return (r) => noter('series', r?.id, u, { neuf: true })
+    if (!deja) return (r) => noter('series', r?.id, u, { neuf: true, ici })
     const saisons = m?.[2] === 'saisons' ? [Number(m[3])] : (corps?.saisons ?? [corps?.saison]).map(Number)
     const voulu = (e) =>
       m?.[2] === 'episodes' ? e.id === Number(m[3]) : Array.isArray(corps?.episodes) ? corps.episodes.some((x) => x?.saison === e.seasonNumber && x?.numero === e.episodeNumber) : saisons.includes(e.seasonNumber)
     const connue = v.series[deja.id]
     // Un épisode déjà là, ou que le serveur attendait déjà, reste au serveur.
     const libres = (await sonarr('GET', `episode?seriesId=${deja.id}`)).filter((e) => voulu(e) && ((!e.hasFile && !e.monitored) || (connue?.passage && attendu(connue, e.id).length)))
-    return () => noter('series', deja.id, u, { episodes: libres.map((e) => e.id) })
+    return () => noter('series', deja.id, u, { episodes: libres.map((e) => e.id), ici })
   }
 
   const versionDe = async (chemin) => {
@@ -104,12 +107,12 @@ export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilm
   }
 
   /**
-   * Un fichier part vers l'appareil de ce compte. null si ça ne change rien. Reçu en entier : un envoi qui va jusqu'au
+   * Un fichier part vers l'appareil de ce compte. null si ce n'est pas lui qui l'attend. Reçu en entier : un envoi qui va jusqu'au
    * dernier octet, commencé au début ou là où le précédent s'était arrêté (reprise du navigateur).
    */
   function envoi(u, type, id, episode = 0) {
     const e = v[type][id]
-    if (!surAppareil(u) || !e?.passage || !veut(e, u.id, episode)) return null
+    if (!u || !e?.passage || !veut(e, u.id, episode)) return null
     const cle = `${type}:${id}`
     return {
       debuter(infos) {

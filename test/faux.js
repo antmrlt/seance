@@ -135,7 +135,7 @@ const fiches = (l, terme) => l.filter((x) => sansAccents(terme).startsWith(sansA
  * la connexion comme en vrai (avec un calcul allégé) ; sans, l'application est ouverte. domaine : la porte d'Internet en plus.
  * docker : { jellyfin } pour faire comme en conteneur, avec de vrais fichiers et la surveillance des imports.
  */
-export async function demarrer({ port = 0, coffre, systeme = true, annonce = null, portCourt = null, compte: reglages = null, domaine = null, docker = null } = {}) {
+export async function demarrer({ patience, port = 0, coffre, systeme = true, annonce = null, portCourt = null, compte: reglages = null, domaine = null, docker = null } = {}) {
   const d = donnees()
   const media = mkdtempSync(join(tmpdir(), 'seance-'))
   mkdirSync(join(media, 'outils'))
@@ -155,7 +155,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     // Comme le vrai : ici « imdbId » est un nombre, pas « tt… ».
     if (m === 'POST' && c === 'release/push' && !Number.isInteger(corps.imdbId)) return Object.assign([], { statut: 400, corps: { '$.imdbId': { errors: [] } } })
     if (m === 'POST' && c === 'release/push') return [{ rejected: /CAM/.test(corps.title), rejections: ['Version filmée en salle.'] }]
-    if (m !== 'GET') return { id: 99 }
+    if (m !== 'GET') return { id: d.surFilm?.(m, c, corps) ?? 99 }
     if (c === 'config/naming') return { id: 1, renameMovies: true, standardMovieFormat: '{Movie Title} ({Release Year}) {Quality Full}', movieFolderFormat: '{Movie Title} ({Release Year})' }
     if (c === 'config/ui') return { id: 1, movieInfoLanguage: 1, uiLanguage: 1 }
     if (c === 'notification') return [{ id: 1, name: 'srtmerger', fields: [{ name: 'path', value: join(media, 'outils', 'sous-titres.cmd') }] }]
@@ -295,7 +295,7 @@ export async function demarrer({ port = 0, coffre, systeme = true, annonce = nul
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { donnees: join(media, 'donnees'), media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
+  const config = { patienceEnvoi: patience, patienceMenage: patience, donnees: join(media, 'donnees'), media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)
@@ -373,7 +373,9 @@ function commeDocker({ d, config, media, docker, sources, cle }) {
 if (process.argv[1] === import.meta.filename) {
   // DOCKER=1 : comme en conteneur sans Jellyfin (JELLYFIN=1 pour l'avoir). « Relancer la recherche » fait alors arriver le fichier.
   const docker = process.env.DOCKER === '1' ? { jellyfin: process.env.JELLYFIN === '1' } : null
-  const s = await demarrer({ port: Number(process.env.PORT) || 7901, docker })
+  // COMPTES=1 : avec de vrais comptes. Un film ajouté arrive en quelques secondes ; envoyé, il est supprimé 20 secondes après.
+  const comptes = process.env.COMPTES === '1'
+  const s = await demarrer({ port: Number(process.env.PORT) || 7901, docker, ...(comptes && { compte: { appareilPossible: Boolean(docker) }, patience: 20_000 }) })
   if (docker) {
     s.script.duree = 5000
     s.imports.surveiller(3000)
@@ -382,6 +384,22 @@ if (process.argv[1] === import.meta.filename) {
       if (c.name === 'MoviesSearch') for (const id of c.movieIds) bientot(() => s.arriverFilm(id))
       if (c.name === 'SeasonSearch') bientot(() => [1, 2].forEach((n) => s.arriverEpisode(c.seriesId, c.seasonNumber, n)))
     }
+  }
+  if (comptes) {
+    let dernier = 98
+    s.d.surFilm = (m, c, corps) => {
+      if (m === 'POST' && c === 'movie') {
+        const id = ++dernier
+        s.d.films.push({ ...corps, id, added: new Date().toISOString(), isAvailable: true, hasFile: false })
+        if (docker) setTimeout(() => s.d.films.some((x) => x.id === id) && s.arriverFilm(id), 5000)
+        return id
+      }
+      const retire = m === 'DELETE' && /^movie\/(\d+)/.exec(c)
+      if (retire) s.d.films.splice(s.d.films.findIndex((x) => x.id === +retire[1]), 1)
+    }
+    await s.application.traiter('POST', 'qbittorrent/connexion', { utilisateur: 'admin', motDePasse: 'bon' })
+    s.application.demandes.surveiller(5000)
+    s.application.menage.surveiller(5000)
   }
   writeFileSync(s.application.journal, `${JSON.stringify({ date: new Date().toISOString(), filmId: 1, etat: 'merged', source: 'OpenSubtitles', synchro: 0.86 })}\n${JSON.stringify({ date: new Date().toISOString(), filmId: 2, etat: 'not-found' })}\n`)
   console.log(`Démonstration : ${s.base} (mot de passe qBittorrent : bon ; accès téléphone, à activer : ${s.telephone})`)

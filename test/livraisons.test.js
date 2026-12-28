@@ -123,6 +123,21 @@ test('navigateur : la page fermée longtemps, le fichier arrivé entre-temps par
   assert.equal(aEnvoyer(film(3, { age: 3600_000 })).length, 1)
 })
 
+test('navigateur : demandé « ici », il arrive même si le réglage est éteint ou changé', (t) => {
+  navigateur(t)
+  suivre(false)
+  noter('POST', 'films', { tmdbId: 1 }, { id: 3 })
+  assert.deepEqual(attendus().films, [], 'sans le demander, rien')
+  noter('POST', 'films', { tmdbId: 1, ici: true }, { id: 3 })
+  noter('POST', 'series', { saisons: [1], ici: true }, { id: 2 })
+  choisir(false)
+  assert.deepEqual(attendus(), { films: [3], series: [2] })
+  noter('POST', 'films/3/chercher', {}, null)
+  assert.deepEqual(attendus().films, [3])
+  noter('DELETE', 'films/3')
+  assert.deepEqual(attendus().films, [])
+})
+
 test('navigateur : changer de version attend le nouveau fichier', (t) => {
   navigateur(t)
   noter('POST', 'films/3/versions', { guid: 'x' }, null)

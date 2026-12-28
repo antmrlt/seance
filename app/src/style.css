@@ -458,6 +458,8 @@ a.bouton { text-decoration: none; }
 .identifiants code { flex: 1; min-width: 12ch; font: 13px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--texte); overflow-wrap: anywhere; }
 
 .champ { display: grid; gap: 6px; margin-top: 16px; font-weight: 500; }
+/* Le choix n'occupe que sa place, pas toute la largeur du formulaire. */
+.champ > .segment { justify-self: start; }
 .champ small { font-weight: 400; color: var(--texte-3); font-size: 13px; }
 .champ.case { grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; }
 .champ.case small { grid-column: 2; }

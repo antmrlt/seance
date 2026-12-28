@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { dureeFilm, genre, langue } from '../outils.js'
 import { cleDe } from '../suggestions.js'
+import { BoutonIci } from './BoutonIci.jsx'
 import { useDernier } from './Dialogue.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
@@ -31,17 +32,20 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
             <Icone nom="coche" taille={16} /> {'Ajouté'}
           </span>
         ) : (
+          <>
           <button type="button" className="bouton ambre" onClick={() => (choisie ? versions.choisir(choisie) : ajouter(s))} disabled={bloque || Boolean(versions.envoi)}>
             <Icone nom="plus" taille={16} />
             {versions.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : choisie ? `Ajouter en ${libelle(choisie)}` : 'Ajouter'}
           </button>
+          <BoutonIci prendre={() => (choisie ? versions.choisir(choisie, true) : ajouter(s, true))} disabled={bloque || Boolean(versions.envoi)} />
+          </>
         )
       }
     >
       {cible && !ajoute && (
         <section className="film-section" aria-labelledby="film-versions">
           <h3 id="film-versions">Versions sur tes sources</h3>
-          <PanneauVersions versions={versions} page={{ prise: choisie, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue) }} />
+          <PanneauVersions versions={versions} page={{ prise: choisie, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue), ici: true }} />
         </section>
       )}
     </GrandEcran>

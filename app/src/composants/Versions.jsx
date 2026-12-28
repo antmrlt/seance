@@ -3,6 +3,7 @@ import { useSeance } from '../App.jsx'
 import { S } from '../langue.js'
 import { accord, api, entier, taille } from '../outils.js'
 import { resolutionDe } from '../preferences.jsx'
+import { BoutonIci } from './BoutonIci.jsx'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 
 const Mo = 1024 ** 2
@@ -183,14 +184,16 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
   const logiciel = serie ? 'Sonarr' : 'Radarr'
   // Un fichier est déjà là (le film, ou des épisodes de cette saison) : choisir une version le remplace.
   const remplace = episode ? Boolean(episode.aFichier) : serie ? Boolean(cible?.saisonsPleines?.includes(saison)) : Boolean(cible?.aFichier)
-  const choisir = async (v) => {
+  /** ici : envoyé sur cet appareil dès que c'est prêt, puis supprimé du serveur. */
+  const choisir = async (v, ici = false) => {
+    const ou = ici ? { ici: true } : {}
     if (remplace && !(await confirmer('Remplacer ta version ?', `Séance télécharge celle-ci, puis remplace ${episode ? 'l’épisode que tu as' : serie ? 'les épisodes que tu as' : 'ton fichier actuel'}. L’ancien sera supprimé quand le nouveau sera prêt.`, 'Remplacer'))) return
     setEnvoi(v.guid)
     const envoyer = () => {
-      if (serie) return deja ? api('POST', `series/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId, saison, episode: episode?.id }) : api('POST', 'versions/choisir-serie', { tvdbId: cible.tvdbId, profil, langue, saison, guid: v.guid })
-      return deja ? api('POST', `films/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId }) : api('POST', 'versions/choisir', { tmdbId: cible.tmdbId, profil, langue, guid: v.guid })
+      if (serie) return deja ? api('POST', `series/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId, saison, episode: episode?.id, ...ou }) : api('POST', 'versions/choisir-serie', { tvdbId: cible.tvdbId, profil, langue, saison, guid: v.guid, ...ou })
+      return deja ? api('POST', `films/${deja}/versions`, { guid: v.guid, indexerId: v.indexerId }) : api('POST', 'versions/choisir', { tmdbId: cible.tmdbId, profil, langue, guid: v.guid, ...ou })
     }
-    const ok = await agir(envoyer, deja ? 'Version choisie.' : `${cible.titre} ${serie ? 'ajoutée' : 'ajouté'} avec cette version.`)
+    const ok = await agir(envoyer, ici ? `${cible.titre} arrivera ici dès que c’est prêt, puis disparaîtra du serveur.` : deja ? 'Version choisie.' : `${cible.titre} ${serie ? 'ajoutée' : 'ajouté'} avec cette version.`)
     setEnvoi('')
     if (ok) {
       void actualiser()
@@ -240,6 +243,7 @@ export function PanneauVersions({ versions, page = null }) {
           {envoi === v.guid ? 'Envoi…' : page.verbe}
         </button>
       )}
+      {page?.bouton && page.ici && page.prise === v && <BoutonIci petit prendre={() => choisir(v, true)} disabled={Boolean(envoi)} />}
     </li>
   )
 

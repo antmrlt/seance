@@ -388,6 +388,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     supprimerTorrents: qb.supprimer,
     admise: videoAdmise,
     oublier: () => (films.oublier(), series.liste.oublier()),
+    appareilPossible: Boolean(config.docker),
     patience: config.patienceEnvoi
   })
   /** Le titre qu'apporte un téléchargement de la file, ou 0. */
