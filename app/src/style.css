@@ -215,12 +215,14 @@ select { padding-right: 8px; }
 /* ---------- rangées ---------- */
 .rangees { display: grid; gap: 40px; }
 .rangees > *, .accueil > * { min-width: 0; }
-.rangee-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0 var(--marge); margin-bottom: 8px; }
+.rangee-tete { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0 var(--marge); margin-bottom: 8px; }
 .rangee-tete h2, .bibliotheque-tete h2 { font-size: 20px; line-height: 28px; }
-.rangee-cadre { position: relative; }
+.rangee-cadre { position: relative; display: flow-root; }
 .piste {
+  /* Ce qui défile coupe ce qui dépasse : la piste s'étend sous le titre et sous la rangée pour laisser le halo des affiches s'éteindre seul. */
+  margin-block: -56px -20px;
   display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
-  padding: 16px var(--marge) 20px; scroll-padding-inline: var(--marge); scroll-snap-type: x mandatory;
+  padding: 72px var(--marge) 40px; scroll-padding-inline: var(--marge); scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 .piste::-webkit-scrollbar { display: none; }
