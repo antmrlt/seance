@@ -5,7 +5,7 @@ import { BoutonIci } from './BoutonIci.jsx'
 import { useDernier } from './Dialogue.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
-import { libelle, PanneauVersions, useVersions } from './Versions.jsx'
+import { PanneauVersions, useVersions, VersionPrise } from './Versions.jsx'
 
 /** Ce que cherchent les sources. null si rien n'existe encore. */
 const cibleDe = (s) => (s.sorti === false ? null : { tmdbId: s.tmdbId, titre: s.titre, titreOriginal: s.titreOriginal, annee: s.annee })
@@ -27,19 +27,22 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
       fermer={fermer}
       infos={<span>{infos.filter(Boolean).join(' · ')}</span>}
       actions={
-        ajoute ? (
+        <>
+        <VersionPrise v={choisie} />
+        {ajoute ? (
           <span className="etat route film-ajoute">
             <Icone nom="coche" taille={16} /> {'Ajouté'}
           </span>
         ) : (
-          <>
+          <div className="paire">
           <button type="button" className="bouton ambre" onClick={() => (choisie ? versions.choisir(choisie) : ajouter(s))} disabled={bloque || Boolean(versions.envoi)}>
             <Icone nom="plus" taille={16} />
-            {versions.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : choisie ? `Ajouter en ${libelle(choisie)}` : 'Ajouter'}
+            {versions.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : 'Ajouter'}
           </button>
           <BoutonIci prendre={() => (choisie ? versions.choisir(choisie, true) : ajouter(s, true))} disabled={bloque || Boolean(versions.envoi)} />
-          </>
-        )
+          </div>
+        )}
+        </>
       }
     >
       {cible && !ajoute && (

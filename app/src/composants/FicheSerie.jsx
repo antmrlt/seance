@@ -10,7 +10,7 @@ import { Etapes } from './Etapes.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
 import { Saisons } from './Saisons.jsx'
-import { libelle, PanneauVersions, useVersions, Versions } from './Versions.jsx'
+import { PanneauVersions, useVersions, VersionPrise, Versions } from './Versions.jsx'
 
 const jour = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
 const STATUTS = { continuing: 'En cours', ended: 'Terminée', upcoming: 'Annoncée' }
@@ -107,11 +107,14 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
             </span>
           ) : (
             <>
+            <VersionPrise v={voulue} />
+            <div className="paire">
             <button type="button" className="bouton ambre" onClick={() => (voulue ? choix.choisir(voulue) : ajouter(s))} disabled={bloque || occupe || Boolean(choix.envoi)}>
               <Icone nom="plus" taille={16} />
-              {choix.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : voulue ? `Ajouter en ${libelle(voulue)}` : 'Ajouter la série'}
+              {choix.envoi ? 'Envoi…' : bloque ? 'Pas encore sorti' : 'Ajouter la série'}
             </button>
             <BoutonIci prendre={() => (voulue ? choix.choisir(voulue, true) : ajouter(s, true))} disabled={bloque || occupe || Boolean(choix.envoi)} />
+            </div>
             </>
           )
         }

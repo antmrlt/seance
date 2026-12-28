@@ -88,13 +88,13 @@ function Episode({ e, lien, demander, demanderIci, arreter, versions, occupe }) 
           </>
         )}
         {e.etat === 'ignore' && (
-          <>
+          <div className="paire">
             <button type="button" className="bouton petit" onClick={demander} disabled={occupe} aria-label={`Télécharger l’épisode ${e.numero}`}>
               <Icone nom="telecharger" taille={16} />
               Télécharger
             </button>
             <BoutonIci petit prendre={demanderIci} disabled={occupe} />
-          </>
+          </div>
         )}
         {e.etat === 'avenir' && <span className="episode-etat">À venir</span>}
       </div>

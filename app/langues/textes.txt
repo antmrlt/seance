@@ -1248,3 +1248,5 @@ Vingt comptes au plus. | Twenty accounts at most. | Veinte cuentas como máximo.
 Droit inconnu. | Unknown right. | Permiso desconocido. | Unbekanntes Recht.
 {0} arrivera ici dès que c’est prêt, puis disparaîtra du serveur. | {0} will arrive here as soon as it is ready, then disappear from the server. | {0} llegará aquí en cuanto esté listo y luego desaparecerá del servidor. | {0} kommt hier an, sobald es bereit ist, und verschwindet dann vom Server.
 Arrive sur cet appareil dès que c’est prêt, puis disparaît du serveur. | Arrives on this device as soon as it is ready, then disappears from the server. | Llega a este dispositivo en cuanto está listo y luego desaparece del servidor. | Kommt auf diesem Gerät an, sobald es bereit ist, und verschwindet dann vom Server.
+Version : {0} | Version: {0} | Versión: {0} | Version: {0}
+Version : au choix de Séance | Version: Séance chooses | Versión: la elige Séance | Version: Séance wählt aus

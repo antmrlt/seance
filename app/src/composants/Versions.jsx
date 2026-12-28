@@ -4,6 +4,8 @@ import { S } from '../langue.js'
 import { accord, api, entier, taille } from '../outils.js'
 import { resolutionDe } from '../preferences.jsx'
 import { BoutonIci } from './BoutonIci.jsx'
+import { Icone } from './Icone.jsx'
+import { peutIci } from '../livraisons.js'
 import { Dialogue, useDernier } from './Dialogue.jsx'
 
 const Mo = 1024 ** 2
@@ -208,11 +210,15 @@ export function useVersions({ cible, prefs = AUCUNE, termine }) {
   }
 }
 
+/** Ce que « Ajouter » prendra. La ligne est toujours là : la version change, les boutons ne bougent pas. */
+export const VersionPrise = ({ v }) => <p className="version-prise">{v ? `Version : ${libelle(v)}` : 'Version : au choix de Séance'}</p>
+
 /**
  * La liste et ses filtres. Dans une fenêtre, toucher une version la prend. Sur la fiche (page), on la choisit
  * d'abord : { prise, prendre, verbe, bouton }, `bouton` montrant l'action sur la ligne choisie.
  */
 export function PanneauVersions({ versions, page = null }) {
+  const { etat } = useSeance()
   const { vue, logiciel, saison, setSaison, sources, radarr, erreur, envoi, enAttente, leger, conseil, choisir, liste, acceptees, refusees, nombres, resolution, setResolution, filtreLangue, setFiltreLangue, tri, setTri } = versions
   const [toutes, setToutes] = useState(false)
   const montrees = page && !toutes ? acceptees.slice(0, PREMIERES) : acceptees
@@ -238,12 +244,20 @@ export function PanneauVersions({ versions, page = null }) {
         </span>
         {v.refus && <span className="version-refus">{S(v.refus)}</span>}
       </button>
-      {page?.bouton && page.prise === v && (
-        <button type="button" className="bouton ambre petit" onClick={() => choisir(v)} disabled={Boolean(envoi) || v.actuelle}>
-          {envoi === v.guid ? 'Envoi…' : page.verbe}
-        </button>
+      {/* La place des boutons est gardée sur chaque ligne : choisir une version ne décale rien. */}
+      {page && (
+        <div className={`version-actions paire ${page.ici && peutIci(etat) ? 'deux' : ''}`}>
+          {page.bouton && page.prise === v && (
+            <>
+              <button type="button" className="bouton ambre petit" onClick={() => choisir(v)} disabled={Boolean(envoi) || v.actuelle}>
+                <Icone nom={page.ici ? 'plus' : 'coche'} taille={16} />
+                {envoi === v.guid ? 'Envoi…' : page.verbe}
+              </button>
+              {page.ici && <BoutonIci petit prendre={() => choisir(v, true)} disabled={Boolean(envoi)} />}
+            </>
+          )}
+        </div>
       )}
-      {page?.bouton && page.ici && page.prise === v && <BoutonIci petit prendre={() => choisir(v, true)} disabled={Boolean(envoi)} />}
     </li>
   )
 
