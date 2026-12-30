@@ -34,6 +34,9 @@ services:
   qbittorrent:
     network_mode: service:gluetun
     ports: !reset []
+    volumes:
+      # Au redémarrage de la machine, depends_on ne compte pas : ce script fait attendre le VPN.
+      - ./docker/qbittorrent/attendre-vpn.sh:/custom-cont-init.d/attendre-vpn.sh:ro
     depends_on:
       preparer:
         condition: service_completed_successfully
