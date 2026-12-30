@@ -245,3 +245,34 @@ test('regarder : une version que personne ne partage est abandonnée (liste noir
     delete s.config.patienceSources
   }
 })
+
+test('regarder : une version que qBittorrent refuse (il a déjà son torrent, mort) : le reste est retiré et la suivante est prise', async () => {
+  s.config.patienceSources = 50
+  // L'épisode du test précédent perd lui aussi ses sources ; un reste mort d'un ancien essai traîne dans qBittorrent.
+  Object.assign(s.d.torrents.find((x) => x.hash === Hx('8')), { state: 'metaDL', fichiers: [], num_seeds: 0, num_leechs: 0, dlspeed: 0, progress: 0 })
+  s.d.torrents.push({ hash: Hx('7'), name: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-DOUBLE.mkv', progress: 0, dlspeed: 0, state: 'metaDL', category: 'sonarr', size: 0, num_seeds: 0, num_leechs: 0, fichiers: [] })
+  const appels = s.d.appels.length
+  s.d.releasesSonarr = (url) =>
+    url.searchParams.get('episodeId') === '201'
+      ? [
+          { guid: 'g-double', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-DOUBLE', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 90, rejected: false },
+          { guid: 'g-bon', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-BON', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 10, rejected: false }
+        ]
+      : []
+  s.d.surPriseSerie = (corps) => {
+    if (corps.guid === 'g-double') return Object.assign([], { statut: 500, corps: { message: 'Failed to connect to qBittorrent, check your settings.' } })
+    writeFileSync(join(dossierDl(), 'Bureau.S02E01.BON.mkv'), Buffer.alloc(2 * Mo, 1))
+    s.d.torrents.push({ hash: Hx('6'), name: 'BON', progress: 0.5, dlspeed: Mo, state: 'downloading', category: 'sonarr', size: 2 * Mo, save_path: dossierDl(), taillePiece: Mo, num_seeds: 10, fichiers: [{ index: 0, name: 'Bureau.S02E01.BON.mkv', size: 2 * Mo, priority: 1 }], morceaux: [2, 0] })
+    s.d.fileSeries.push({ id: 54, seriesId: 2, episodeId: 201, downloadId: Hx('6'), title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-BON', size: 2 * Go, sizeleft: Go, status: 'downloading', episode: { seasonNumber: 2, episodeNumber: 1 } })
+    return {}
+  }
+  try {
+    const { lecture, e } = await lectureLancee('series/2/episodes/201/regarder')
+    assert.equal(e.etat, 'preparation', e.erreur)
+    assert.deepEqual(s.d.appels.slice(appels).filter((a) => a.chemin === 'release').map((a) => a.corps.guid), ['g-double', 'g-bon'])
+    assert.ok(s.d.appels.slice(appels).some((a) => a.chemin === 'torrents/delete' && a.corps.hashes === Hx('7')), 'le reste mort est retiré de qBittorrent')
+    await api('DELETE', `lecture/${lecture}`)
+  } finally {
+    delete s.config.patienceSources
+  }
+})

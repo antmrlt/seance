@@ -189,6 +189,8 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     if (m === 'POST' && c === 'series') return { id: 77, ...corps }
     // Regarder un épisode : ce que fait Sonarr d'une version prise (la mettre dans sa file, la passer à qBittorrent).
     if (m === 'POST' && c === 'release') return d.surPriseSerie?.(corps) ?? {}
+    // Retirer de la file : comme le vrai, la version n'y est plus.
+    if (m === 'DELETE' && /^queue\/\d+$/.test(c)) return void (d.fileSeries = d.fileSeries.filter((q) => q.id !== Number(c.split('/')[1]))) ?? {}
     if (m !== 'GET') return {}
     if (c === 'series') return d.series
     if (c === 'command') return d.commandes?.shift() ?? []

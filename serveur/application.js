@@ -417,6 +417,22 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   /** Une version sans sources quitte la file, va dans la liste noire, et n'est pas remplacée par Radarr ou Sonarr d'eux-mêmes. */
   const abandonner = (arr, q) => arr('DELETE', `queue/${q.id}?removeFromClient=true&blocklist=true&skipRedownload=true`).catch(() => {})
 
+  const nomNu = (t) => String(t).toLowerCase().replace(/\.(mkv|mp4|m4v|avi|ts)$/, '').replace(/[^a-z0-9]+/g, '')
+  /**
+   * Envoie la version choisie par Radarr ou Sonarr. qBittorrent peut la refuser parce qu'il l'a déjà : un reste d'un essai
+   * précédent que plus personne ne suit. Vide et sans sources, ce reste est retiré ; la version est de toute façon écartée.
+   */
+  async function envoyerVersion(arr, choix, categorie) {
+    try {
+      await arr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
+      return true
+    } catch {
+      const reste = (await qb.torrents(categorie).catch(() => [])).find((t) => nomNu(t.name) === nomNu(choix.title) && !t.progress && !(t.num_seeds || t.num_leechs))
+      if (reste) await qb.supprimer([reste.hash]).catch(() => {})
+      return false
+    }
+  }
+
   async function preparerTorrent(brut, { etape, arrete, noter }, { choisir = fichierFilm, prioriser = false } = {}) {
     const hash = brut.toLowerCase()
     etape('attente')
@@ -488,12 +504,20 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
         let q = await dansLaFile()
         if (!q) {
           if (!nouveau && !demandes.gerable(u, 'films', id)) throw new Erreur('Quelqu’un d’autre a demandé ce film : seul l’administrateur peut lancer son téléchargement.', 403)
-          const choix = choisirVersion((await releasesDe(id, true)).filter((r) => !essayees.has(r.title)), m.runtime)
+          const toutes = await releasesDe(id, true)
+          let choix = null
+          for (let n = 0; n < ESSAIS && !arrete(); n++) {
+            choix = choisirVersion(toutes.filter((r) => !essayees.has(r.title)), m.runtime)
+            if (!choix) break
+            if (!m.monitored) await surveiller(id, true)
+            m.monitored = true
+            if (await envoyerVersion(radarr, choix, config.categorie ?? 'radarr')) break
+            essayees.add(choix.title)
+            choix = null
+          }
           if (!choix) throw new Erreur(essayees.size ? 'Les versions les mieux partagées n’ont en fait personne pour les envoyer. Réessaie plus tard.' : 'Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite.', 400)
           if (arrete()) return null
           noter({ version: choix.title })
-          if (!m.monitored) await surveiller(id, true)
-          await radarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
           envoye = true
           releases.delete(id)
           films.oublier()
@@ -545,15 +569,27 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       const saison = e.seasonNumber
       const deLaSaison = eps.filter((x) => x.seasonNumber === saison)
       const regle = { saison, episode: e.episodeNumber, duree: s.runtime || 0, episodes: deLaSaison.length }
-      const seuls = permises(await series.lecture.releasesDe(serieId, saison, true, e.id))
-      let choix = choisirEpisode(seuls, regle)
+      const seuls = await series.lecture.releasesDe(serieId, saison, true, e.id)
       const diffusee = deLaSaison.every((x) => x.hasFile || (x.airDateUtc && Date.parse(x.airDateUtc) <= Date.now()))
-      if (chercherPack(choix) && diffusee && !arrete()) choix = choisirEpisode([...seuls, ...permises(await series.lecture.releasesDe(serieId, saison, true).catch(() => []))], regle)
-      if (!choix || arrete()) return null
-      await series.lecture.suivreEpisodes(serieId, [e.id])
-      await sonarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
-      series.lecture.oublier(serieId, saison, e.id)
-      return choix
+      let packs = null
+      let suivi = false
+      // Une version que qBittorrent refuse (il l'a déjà, d'un essai précédent) : la suivante.
+      for (let n = 0; n < ESSAIS && !arrete(); n++) {
+        let choix = choisirEpisode(permises(seuls), regle)
+        if (chercherPack(choix) && diffusee && !arrete()) {
+          packs ??= await series.lecture.releasesDe(serieId, saison, true).catch(() => [])
+          choix = choisirEpisode(permises([...seuls, ...packs]), regle)
+        }
+        if (!choix || arrete()) return null
+        if (!suivi) await series.lecture.suivreEpisodes(serieId, [e.id])
+        suivi = true
+        if (await envoyerVersion(sonarr, choix, config.categorieSeries ?? 'sonarr')) {
+          series.lecture.oublier(serieId, saison, e.id)
+          return choix
+        }
+        exclues.add(choix.title)
+      }
+      return null
     })()
     prisesEpisodes.set(cle, promesse)
     // Gardée deux minutes : le temps que Sonarr inscrive le téléchargement dans sa file.
