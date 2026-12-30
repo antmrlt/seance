@@ -798,6 +798,14 @@ input[type='checkbox'][role='switch']:checked::before { transform: translateX(14
 .dossier-liste button:hover { background: var(--surface-3); }
 .dossier-liste li.texte-tertiaire { padding: 12px; }
 
+/* ---------- ta liste ---------- */
+.ta-liste { display: grid; gap: 12px; width: 100%; }
+.ta-liste-pseudo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.ta-liste-pseudo label { display: grid; gap: 6px; flex: 1 1 200px; max-width: 280px; }
+.ta-liste .boutons-ligne { display: flex; flex-wrap: wrap; gap: 8px; }
+.ta-liste-introuvables summary { cursor: pointer; min-height: 32px; display: list-item; align-content: center; color: var(--texte-2); }
+.ta-liste-introuvables ul { display: grid; gap: 4px; max-height: 220px; margin-top: 6px; overflow-y: auto; color: var(--texte-2); font-size: 14px; }
+
 /* ---------- vpn ---------- */
 .vpn-autres summary { cursor: pointer; min-height: 32px; display: list-item; align-content: center; color: var(--texte-2); }
 .vpn-autres .choix { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }

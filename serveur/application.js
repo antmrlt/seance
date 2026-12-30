@@ -12,6 +12,7 @@ import { estAdmin, verifierDroit } from './droits.js'
 import { creerMenageAuto } from './menage.js'
 import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
 import { creerFlux } from './decouverte.js'
+import { creerListes } from './liste.js'
 import { creerRemplacements } from './remplacement.js'
 import { creerLivraisons } from './livraisons.js'
 import { ecrireLangues, lireLangues } from './langues.js'
@@ -398,6 +399,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
 
   const flux = creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste })
+  const listesLetterboxd = creerListes({ dossier: config.donnees, radarr, films, planifier, dispoDe, controleFilm, ...config.letterboxd })
   const routes = {
     'GET etat': etat,
     ...(livraisons && { 'GET livraisons': async (_, __, params) => livraisons(params) }),
@@ -607,6 +609,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       sources.oublier()
     },
     ...flux.routes,
+    ...listesLetterboxd.routes,
     ...series.routes,
     ...creerSousTitres({ config, filmDe, admise: videoAdmise, enCours: async (id) => { const e = (await lireSousTitres())[id]; return e?.etat === 'debut' && Date.now() - Date.parse(e.date) < 1800_000 }, oublier: () => films.oublier() }).routes,
     ...creerDossiers({ config, radarr, sonarr, oublier: () => (films.oublier(), series.liste.oublier()) }).routes,
@@ -639,7 +642,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     fichier,
     remplacements,
     titres,
-    decouverte: { surveiller: flux.surveiller },
+    decouverte: { surveiller: flux.surveiller, liste: listesLetterboxd },
     menage: menageAuto,
     demandes,
     vpn,

@@ -156,8 +156,8 @@ export function creerServeur(application, { porte = null, compte = null, domaine
           utilisateur = compte.utilisateur(client)
           if (SENSIBLE.test(`${req.method} ${route}`) && utilisateur.admin) compte.exigerVerifiee(session)
         }
-        // Un fichier de sous-titres voyage avec la demande.
-        const corps = req.method === 'GET' ? undefined : await lireCorps(req, /^films\/\d+\/pistes$/.test(route) ? 4_000_000 : undefined)
+        // Un fichier de sous-titres, ou l'export de Letterboxd, voyage avec la demande.
+        const corps = req.method === 'GET' ? undefined : await lireCorps(req, /^films\/\d+\/pistes$/.test(route) ? 4_000_000 : route === 'decouverte/liste' ? 12_000_000 : undefined)
         return json(200, await application.traiter(req.method, route, corps, url.searchParams, utilisateur))
       }
       // Une vidéo à télécharger : un lien ordinaire, sans l'en-tête de l'interface, mais avec le code sur le réseau.

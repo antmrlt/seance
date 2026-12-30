@@ -525,6 +525,30 @@ Les séries les mieux notées | Top-rated series | Las series mejor valoradas | 
 Les classiques | Classics | Los clásicos | Klassiker
 Tout ce que tes sources ont | Everything your sources have | Todo lo que tienen tus fuentes | Alles, was deine Quellen haben
 
+# --- ta liste (Letterboxd)
+Ta liste | Your list | Tu lista | Deine Liste
+Ta liste Letterboxd | Your Letterboxd list | Tu lista de Letterboxd | Deine Letterboxd-Liste
+Les films que tu veux voir. Découvrir les montre en premier, avec ce que tes sources en ont. Chaque compte a la sienne. | The films you want to watch. Discover shows them first, with what your sources have of them. Each account has its own. | Las películas que quieres ver. Descubrir las muestra primero, con lo que tienen tus fuentes. Cada cuenta tiene la suya. | Die Filme, die du sehen willst. Entdecken zeigt sie zuerst, mit dem, was deine Quellen davon haben. Jedes Konto hat seine eigene.
+Ce fichier ne peut pas être lu. | This file cannot be read. | No se puede leer este archivo. | Diese Datei kann nicht gelesen werden.
+Liste importée. Radarr reconnaît les films. | List imported. Radarr is recognising the films. | Lista importada. Radarr está reconociendo las películas. | Liste importiert. Radarr erkennt die Filme.
+Liste reprise de Letterboxd. Radarr reconnaît les films. | List taken from Letterboxd. Radarr is recognising the films. | Lista tomada de Letterboxd. Radarr está reconociendo las películas. | Liste von Letterboxd übernommen. Radarr erkennt die Filme.
+Vider ta liste ? | Clear your list? | ¿Vaciar tu lista? | Deine Liste leeren?
+Elle disparaît de Découvrir. Tes films ne sont pas touchés. | It disappears from Discover. Your films are not touched. | Desaparece de Descubrir. Tus películas no se tocan. | Sie verschwindet aus Entdecken. Deine Filme bleiben unberührt.
+Vider | Clear | Vaciar | Leeren
+Liste vidée. | List cleared. | Lista vaciada. | Liste geleert.
+Vider la liste | Clear the list | Vaciar la lista | Liste leeren
+Reconnaissance par Radarr : encore {0} | Recognition by Radarr: {0} left | Reconocimiento por Radarr: quedan {0} | Erkennung durch Radarr: noch {0}
+{0} déjà dans ta bibliothèque | {0} already in your library | {0} ya en tu biblioteca | {0} schon in deiner Bibliothek
+Relue toutes les 12 heures sur letterboxd.com/{0} | Read again every 12 hours from letterboxd.com/{0} | Se vuelve a leer cada 12 horas en letterboxd.com/{0} | Wird alle 12 Stunden von letterboxd.com/{0} neu gelesen
+Pseudo Letterboxd | Letterboxd username | Usuario de Letterboxd | Letterboxd-Benutzername
+La liste doit être publique. Sinon, sur Letterboxd : Settings, Data, Export your data, puis importe le fichier reçu (.zip) ou watchlist.csv. | The watchlist must be public. Otherwise, on Letterboxd: Settings, Data, Export your data, then import the file you get (.zip) or watchlist.csv. | La lista debe ser pública. Si no, en Letterboxd: Settings, Data, Export your data, y luego importa el archivo recibido (.zip) o watchlist.csv. | Die Liste muss öffentlich sein. Sonst auf Letterboxd: Settings, Data, Export your data, dann die erhaltene Datei (.zip) oder watchlist.csv importieren.
+Importer un fichier | Import a file | Importar un archivo | Datei importieren
+Films que Radarr n’a pas reconnus ({0}) | Films Radarr did not recognise ({0}) | Películas que Radarr no ha reconocido ({0}) | Von Radarr nicht erkannte Filme ({0})
+reconnu | recognised | reconocida | erkannt
+reconnus | recognised | reconocidas | erkannt
+introuvable | not found | no encontrada | nicht gefunden
+introuvables | not found | no encontradas | nicht gefunden
+
 # --- langues et genres
 Français | French | Francés | Französisch
 Anglais | English | Inglés | Englisch
@@ -914,6 +938,17 @@ Trouve, synchronise et intègre les sous-titres français (srtmerger) | Finds, s
 Trouve, synchronise et intègre les sous-titres dans tes langues (srtmerger) | Finds, synchronises and embeds subtitles in your languages (srtmerger) | Encuentra, sincroniza e integra los subtítulos en tus idiomas (srtmerger) | Findet, synchronisiert und integriert Untertitel in deinen Sprachen (srtmerger)
 
 # --- ce que le serveur répond
+Ce fichier n’est pas une liste Letterboxd : il faut le fichier watchlist.csv de l’export. | This file is not a Letterboxd list: you need the watchlist.csv file from the export. | Este archivo no es una lista de Letterboxd: hace falta el archivo watchlist.csv de la exportación. | Diese Datei ist keine Letterboxd-Liste: Du brauchst die Datei watchlist.csv aus dem Export.
+Cette archive .zip est abîmée. | This .zip archive is damaged. | Este archivo .zip está dañado. | Dieses .zip-Archiv ist beschädigt.
+Cette archive .zip est compressée d’une façon que Séance ne lit pas. Envoie le fichier watchlist.csv seul. | This .zip archive is compressed in a way Séance cannot read. Send the watchlist.csv file on its own. | Este archivo .zip está comprimido de una forma que Séance no lee. Envía solo el archivo watchlist.csv. | Dieses .zip-Archiv ist so komprimiert, dass Séance es nicht lesen kann. Sende nur die Datei watchlist.csv.
+Pas de fichier watchlist.csv dans cette archive. | No watchlist.csv file in this archive. | No hay ningún archivo watchlist.csv en este archivo comprimido. | Keine Datei watchlist.csv in diesem Archiv.
+Letterboxd ne répond pas. Réessaie plus tard, ou importe le fichier watchlist.csv. | Letterboxd is not responding. Try again later, or import the watchlist.csv file. | Letterboxd no responde. Vuelve a intentarlo más tarde o importa el archivo watchlist.csv. | Letterboxd antwortet nicht. Versuche es später noch einmal oder importiere die Datei watchlist.csv.
+Ce pseudo n’existe pas sur Letterboxd. | This username does not exist on Letterboxd. | Este usuario no existe en Letterboxd. | Diesen Benutzernamen gibt es auf Letterboxd nicht.
+Letterboxd refuse de donner cette liste. Importe plutôt le fichier watchlist.csv. | Letterboxd refuses to give this list. Import the watchlist.csv file instead. | Letterboxd se niega a dar esta lista. Importa mejor el archivo watchlist.csv. | Letterboxd gibt diese Liste nicht heraus. Importiere stattdessen die Datei watchlist.csv.
+Ce pseudo Letterboxd n’est pas valable. | This Letterboxd username is not valid. | Este usuario de Letterboxd no es válido. | Dieser Letterboxd-Benutzername ist ungültig.
+Cette liste est vide, ou privée. Rends-la publique sur Letterboxd, ou importe le fichier watchlist.csv. | This list is empty, or private. Make it public on Letterboxd, or import the watchlist.csv file. | Esta lista está vacía o es privada. Hazla pública en Letterboxd o importa el archivo watchlist.csv. | Diese Liste ist leer oder privat. Mache sie auf Letterboxd öffentlich oder importiere die Datei watchlist.csv.
+Choisis un fichier ou un pseudo. | Choose a file or a username. | Elige un archivo o un usuario. | Wähle eine Datei oder einen Benutzernamen.
+Aucun film dans ce fichier. | No films in this file. | No hay películas en este archivo. | Keine Filme in dieser Datei.
 Le pare-feu de Windows a refusé la règle. | The Windows firewall refused the rule. | El cortafuegos de Windows ha rechazado la regla. | Die Windows-Firewall hat die Regel abgelehnt.
 Le port {0} est pris par un autre programme. | Port {0} is used by another program. | El puerto {0} lo usa otro programa. | Port {0} wird von einem anderen Programm verwendet.
 Trop d’essais. Attends un quart d’heure. | Too many attempts. Wait 15 minutes. | Demasiados intentos. Espera 15 minutos. | Zu viele Versuche. Warte 15 Minuten.

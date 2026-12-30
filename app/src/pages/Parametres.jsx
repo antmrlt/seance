@@ -6,6 +6,7 @@ import { Langues } from '../composants/Langues.jsx'
 import { Reglage } from '../composants/Reglage.jsx'
 import { ChoixVitesse, EspaceDisque, Noms, QBittorrent, SurCetAppareil } from '../composants/Reglages.jsx'
 import { Schema } from '../composants/Schema.jsx'
+import { TaListe } from '../composants/TaListe.jsx'
 import { Telephone } from '../composants/Telephone.jsx'
 import { Vpn } from '../composants/Vpn.jsx'
 import { changerInterface, CODE, INTERFACES } from '../langue.js'
@@ -83,6 +84,9 @@ function Affichage() {
           ))}
         </div>
         <p className="texte-tertiaire">{prefs.notes === 'tmdb' ? 'Pour les séries, la note vient de TheTVDB.' : 'La note des spectateurs.'}</p>
+      </Reglage>
+      <Reglage titre="Ta liste Letterboxd" aide="Les films que tu veux voir. Découvrir les montre en premier, avec ce que tes sources en ont. Chaque compte a la sienne.">
+        <TaListe />
       </Reglage>
       {admin && (
         <Reglage titre="Titres et noms des fichiers" aide="Radarr renomme aussi les films déjà là.">

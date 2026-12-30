@@ -10,7 +10,10 @@ import { S } from '../langue.js'
 import { aNoter, avecNotes, cleDe, composer, definitions, fusionner, genresDe, majuscule, noteDe, TRIS } from '../suggestions.js'
 
 /** Ce que la page avait en la quittant : elle le remontre tout de suite en revenant. */
-const gardes = { liste: null, sources: null, notes: null }
+const gardes = { liste: null, sources: null, notes: null, taListe: null }
+/** La rangée de ta liste Letterboxd, et sa grille dans « Tout voir ». */
+const TA_LISTE = 'ta-liste'
+const TITRE_LISTE = 'Ta liste'
 /** Au plus tard, la page se montre avec ce qui est arrivé. */
 const PATIENCE = 6000
 /** Combien de titres la grille montre à la fois. */
@@ -89,6 +92,33 @@ function useListes() {
     }
   }, [liste, enCours])
   return { liste, erreur, enCours }
+}
+
+/** Ta liste Letterboxd (Paramètres, Affichage), relue tant que Radarr reconnaît ses films ou que les sources les vérifient. */
+function useTaListe() {
+  const [liste, setListe] = useState(gardes.taListe)
+  const attend = Boolean(liste && (liste.enCours || liste.titres.some((s) => s.dispo.etat === 'attente')))
+  const relue = useRef(false)
+  useEffect(() => {
+    if (relue.current && !attend) return
+    let fini = false
+    const lire = async () => {
+      try {
+        const l = await api('GET', 'decouverte/liste')
+        if (!fini) setListe((gardes.taListe = l))
+      } catch {
+        // sans elle, la page reste la même
+        if (!fini) setListe((l) => l ?? { titres: [], enCours: 0 })
+      }
+      relue.current = true
+    }
+    const t = setTimeout(lire, relue.current ? 4000 : 0)
+    return () => {
+      fini = true
+      clearTimeout(t)
+    }
+  }, [liste, attend])
+  return liste
 }
 
 /** Tout ce que les sources ont. Séance l'explore en arrière-plan : on redemande jusqu'à ce qu'elle ait fini. */
@@ -170,11 +200,12 @@ export function Decouvrir() {
   const { prefs, ajouter, estAjoute, ouvrirTitre } = useSeance()
   const { liste, erreur, enCours } = useListes()
   const sources = useSources()
+  const taListe = useTaListe()
   const typeVoulu = useParametre('type')
   const type = TYPES.some(([k]) => k === typeVoulu) ? typeVoulu : ''
   const genreVoulu = useParametre('genre')
   const rangeeVoulue = useParametre('liste')
-  const rangee = definitions().some((d) => d.cle === rangeeVoulue) ? rangeeVoulue : ''
+  const rangee = rangeeVoulue === TA_LISTE || definitions().some((d) => d.cle === rangeeVoulue) ? rangeeVoulue : ''
   const triVoulu = useParametre('tri')
   const tri = TRIS.some(([k]) => k === triVoulu) ? triVoulu : TRIS[0][0]
   const maximum = Math.max(PAS, Number(useParametre('nombre')) || 0)
@@ -213,15 +244,32 @@ export function Decouvrir() {
     return [...n].filter(([g, total]) => total >= 5 || g === genreVoulu).sort((a, b) => b[1] - a[1]).map(([g]) => g)
   }, [duType, genreVoulu])
   const rangees = useMemo(() => composer(duType, 24, undefined, prefs.notes), [duType, prefs.notes])
+  // Ta liste : ce que tes sources ont d'abord (en VF si tu la veux), puis ce qui se vérifie, puis le reste. Chaque film
+  // garde la place qu'il avait en arrivant : une vérification qui aboutit change sa carte, pas son rang.
+  const placesListe = useRef(null)
+  const maListe = useMemo(() => {
+    if (!prete || type === 'serie' || !taListe?.titres.length) return []
+    const parCle = new Map(tout.map((s) => [cleDe(s), s]))
+    // Les sources explorées ont peut-être déjà vu le film.
+    const l = taListe.titres.map((s) => {
+      const t = parCle.get(cleDe(s))
+      return t?.dispo.etat === 'ok' && s.dispo.etat !== 'ok' ? { ...s, dispo: t.dispo } : s
+    })
+    const rang = (s) => (s.dispo.etat === 'ok' ? (prefs.langue === 'vf' && !s.dispo.francais ? 1 : 0) : s.dispo.etat === 'attente' ? 2 : 3)
+    const places = (placesListe.current ??= new Map())
+    l.forEach((s, i) => !places.has(cleDe(s)) && places.set(cleDe(s), rang(s) * 1e5 + i))
+    return [...l].sort((a, b) => places.get(cleDe(a)) - places.get(cleDe(b)))
+  }, [prete, type, taListe, tout, prefs.langue])
 
   // Un genre ou « Tout voir » : une grille, à la place des rangées.
   const grille = useMemo(() => {
     if (!genreVoulu && !rangee) return null
+    if (rangee === TA_LISTE) return { titre: [TITRE_LISTE, genreVoulu && majuscule(S(genreVoulu))].filter(Boolean).join(' · '), titres: maListe.filter((s) => !genreVoulu || genresDe(s).includes(genreVoulu)), liste: true }
     const d = definitions(undefined, prefs.notes).find((x) => x.cle === rangee)
     const l = duType.filter((s) => (!d || d.prend(s)) && (!genreVoulu || genresDe(s).includes(genreVoulu)))
     return { titre: [d?.titre, genreVoulu && majuscule(S(genreVoulu))].filter(Boolean).join(' · '), titres: TRIS.find((t) => t[0] === tri)[2](l, prefs.notes) }
-  }, [duType, genreVoulu, rangee, tri, prefs.notes])
-  ecran.current = (grille ? grille.titres.slice(0, maximum) : [...rangees.flatMap((r) => r.titres.slice(0, VUS)), ...rangees.flatMap((r) => r.titres.slice(VUS))]).map(cleDe)
+  }, [duType, genreVoulu, rangee, tri, prefs.notes, maListe])
+  ecran.current = (grille ? grille.titres.slice(0, maximum) : [...maListe.slice(0, VUS * 2), ...rangees.flatMap((r) => r.titres.slice(0, VUS)), ...rangees.flatMap((r) => r.titres.slice(VUS))]).map(cleDe)
 
   /** Un autre filtre repart du début, sans laisser la page au milieu de la liste précédente. */
   const filtrer = (valeurs) => {
@@ -288,14 +336,14 @@ export function Decouvrir() {
               {grille.titre}
               <span className="compte">{grille.titres.length}</span>
             </h2>
-            <label className="preference">
+            {!grille.liste && <label className="preference">
               <span>Trier</span>
               <select value={tri} onChange={(e) => filtrer({ tri: e.target.value === TRIS[0][0] ? '' : e.target.value })}>
                 {TRIS.map(([k, nom]) => (
                   <option key={k} value={k}>{nom}</option>
                 ))}
               </select>
-            </label>
+            </label>}
           </div>
           {grille.titres.length ? <div className="grille">{grille.titres.slice(0, maximum).map(carte)}</div> : <p className="vide">Rien ici pour l’instant.</p>}
           {grille.titres.length > maximum && (
@@ -306,6 +354,21 @@ export function Decouvrir() {
         </section>
       ) : (
         <div className="rangees">
+          {maListe.length > 0 && (
+            <Rangee
+              titre={TITRE_LISTE}
+              nombre={maListe.length}
+              action={
+                maListe.length > 24 && (
+                  <button type="button" className="pastille tout-voir" aria-label={`Tout voir : ${TITRE_LISTE}`} onClick={() => filtrer({ liste: TA_LISTE })}>
+                    Tout voir
+                  </button>
+                )
+              }
+            >
+              {maListe.slice(0, 24).map(carte)}
+            </Rangee>
+          )}
           {rangees.map((r) => (
             <Rangee
               key={r.cle}
