@@ -100,6 +100,9 @@ test('téléphone en Docker : adresse privée ou déclarée au port publié, pui
   const admis = hoteTelephone({ portPublic: 17911, adresses: ['nas.local'] })
   for (const h of ['192.168.1.20:17911', '10.0.0.2:17911', 'nas.local:17911', '127.0.0.1:17911']) assert.equal(admis(h), true, h)
   for (const h of ['192.168.1.20:7911', 'pirate.test:17911', '10.pirate.test:17911', '8.8.8.8:17911', '']) assert.equal(admis(h), false, h)
+  const sur80 = hoteTelephone({ portPublic: 80, adresses: ['seance.local'] })
+  for (const h of ['seance.local', 'seance.local:80', '192.168.1.20']) assert.equal(sur80(h), true, h)
+  for (const h of ['seance.local:7911', 'pirate.test', '8.8.8.8']) assert.equal(sur80(h), false, h)
 
   const d = dossier()
   const libre = await new Promise((ok) => {

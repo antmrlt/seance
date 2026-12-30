@@ -50,6 +50,9 @@ export function reseauWindows(ports, programme = process.execPath) {
 }
 
 /** En Docker : portPublic est le port vu de l'extérieur du conteneur, et hoteAdmis juge l'adresse demandée. */
+/** Le port à écrire dans une adresse : rien pour le port 80. */
+const suffixe = (port) => (port === 80 ? '' : `:${port}`)
+
 export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = null, reseau = reseauWindows(portCourt ? [port, portCourt] : [port]), ecoute = '0.0.0.0', adresses = mesAdresses, portPublic = port, hoteAdmis = null }) {
   const fichier = join(donnees, 'acces.json')
   const lire = () => {
@@ -151,8 +154,8 @@ export function creerAcces({ donnees, port = 7911, portCourt = null, annonce = n
       actif: true,
       enEcoute: Boolean(serveur),
       code: v.code,
-      nom: annonce?.actif() ? `http://${annonce.nom}${!court ? `:${portPublic}` : portCourt === 80 ? '' : `:${portCourt}`}` : null,
-      adresses: liste.map((a) => `http://${a.ip}:${portPublic}`),
+      nom: annonce?.actif() ? `http://${annonce.nom}${suffixe(court ? portCourt : portPublic)}` : null,
+      adresses: liste.map((a) => `http://${a.ip}${suffixe(portPublic)}`),
       reseauPublic: liste.length > 0 && liste.every((a) => a.public),
       appareils: v.sessions?.length ?? 0
     }

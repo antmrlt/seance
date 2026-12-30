@@ -55,8 +55,9 @@ export function porteLocale({ port, portPublic = port, sources = [], voie = pass
 export function hoteTelephone({ portPublic, adresses = [] }) {
   const noms = new Set(['127.0.0.1', 'localhost', ...adresses.map((a) => a.toLowerCase())])
   return (hote) => {
-    const m = /^(.+):(\d+)$/.exec(hote)
-    if (!m || Number(m[2]) !== portPublic) return false
+    // Sur le port 80, le navigateur n'écrit pas le port.
+    const m = /^([^:]+)(?::(\d+))?$/.exec(hote)
+    if (!m || Number(m[2] ?? 80) !== portPublic) return false
     const nom = m[1].toLowerCase()
     return noms.has(nom) || (isIPv4(nom) && privee(nom))
   }
