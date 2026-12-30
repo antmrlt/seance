@@ -1163,3 +1163,15 @@ a.bouton { text-decoration: none; }
 .lecteur-etat .bouton { min-height: 48px; padding: 0 20px; }
 @media (max-width: 420px) { .lecteur-chiffres { grid-template-columns: repeat(2, minmax(0, auto)); } }
 .bouton.indisponible { opacity: 0.6; }
+/* L'épisode suivant : en haut à droite, loin des commandes du navigateur (en bas), à côté du bouton fermer. */
+.lecteur-suivant {
+  position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; gap: 2px; width: min(340px, calc(100% - 80px)); padding: 14px 16px 16px;
+  border: 1px solid var(--trait-2); border-radius: var(--rayon); background: rgb(11 11 12 / 0.88);
+  font-size: 14px; line-height: 20px;
+}
+.lecteur-suivant-quoi { color: var(--texte-3); font-size: 13px; }
+.lecteur-suivant-titre { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; overflow-wrap: anywhere; }
+.lecteur-suivant-titre span { color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.lecteur-suivant .boutons { display: flex; gap: 8px; margin-top: 10px; }
+.lecteur-suivant .bouton { flex: 1; min-height: 44px; justify-content: center; white-space: nowrap; font-variant-numeric: tabular-nums; }

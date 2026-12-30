@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile, stat, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
@@ -16,7 +16,7 @@ import { creerFlux } from './decouverte.js'
 import { creerListes } from './liste.js'
 import { creerRemplacements } from './remplacement.js'
 import { creerLivraisons } from './livraisons.js'
-import { choisirVersion, cleLecture, creerLectures, outilsVideo, sourceFichier, sourceTorrent } from './lecture.js'
+import { chercherPack, choisirEpisode, choisirVersion, cleLecture, creerLectures, episodeSuivant, fichierEpisode, fichierFilm, outilsVideo, placerFichiers, sourceFichier, sourceTorrent, VIDEO } from './lecture.js'
 import { ecrireLangues, lireLangues } from './langues.js'
 import { creerEssais } from './essais.js'
 import { creerVpn } from './vpn.js'
@@ -405,10 +405,12 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   // ---------- regarder maintenant ----------
   // spawnLecture : un faux ffmpeg, pour les tests.
   const lectures = creerLectures({ dossier: config.dossierLecture ?? join(tmpdir(), 'seance-lecture'), outils: () => outilsVideo(config), spawn: (...a) => (config.spawnLecture ?? spawn)(...a), max: config.lecturesMax ?? 3, conversions: config.conversionsMax ?? 1 })
-  const VIDEO = /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i
-
-  /** Le torrent d'un film déjà dans la file de qBittorrent : la vidéo arrive dans l'ordre, et la lecture lit ce qui est là. */
-  async function preparerTorrent(brut, { etape, arrete, noter }) {
+  /**
+   * Le torrent d'un titre déjà dans la file de qBittorrent : la vidéo arrive dans l'ordre, et la lecture lit ce qui est là.
+   * choisir(fichiers placés) : le fichier à lire (la plus grosse vidéo pour un film). prioriser : un épisode, peut-être dans un
+   * pack : son fichier passe en tête, les autres restent à télécharger ensuite pour que le pack se termine.
+   */
+  async function preparerTorrent(brut, { etape, arrete, noter }, { choisir = fichierFilm, prioriser = false } = {}) {
     const hash = brut.toLowerCase()
     etape('attente')
     let t = null
@@ -425,19 +427,22 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     if (/^(paused|stopped)/i.test(t.state)) await qb.reprendre(hash)
     await qb.dansLOrdre(hash)
     const { piece_size: taillePiece } = await qb.proprietes(hash)
-    // Le plus gros fichier vidéo ; sa place dans le torrent dit quels morceaux le contiennent.
-    let decalage = 0
-    let choisi = null
-    for (const f of [...fichiers].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
-      // Torrent v2 : chaque fichier commence au début d'un morceau.
-      const debut = f.piece_range && Math.floor(decalage / taillePiece) !== f.piece_range[0] ? f.piece_range[0] * taillePiece : decalage
-      if (VIDEO.test(f.name) && (!choisi || f.size > choisi.size)) choisi = { ...f, decalage: debut }
-      decalage = debut + f.size
-    }
-    if (!choisi) throw new Erreur('Ce téléchargement ne contient pas de vidéo.', 400)
+    // Sa place dans le torrent dit quels morceaux contiennent le fichier.
+    const places = placerFichiers(fichiers, taillePiece)
+    const choisi = choisir(places)
+    if (!choisi) throw new Erreur(prioriser && places.some((f) => VIDEO.test(f.name)) ? 'Cet épisode est introuvable dans ce téléchargement.' : 'Ce téléchargement ne contient pas de vidéo.', 400)
     const chemin = videoAdmise(join(t.save_path, choisi.name))
     if (!chemin) throw new Erreur('Ce téléchargement est hors du dossier des médias : Séance ne peut pas le lire.', 400)
-    const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece } })
+    const autres = places.filter((f) => f.index !== choisi.index)
+    if (prioriser && autres.length) {
+      // Priorité maximale : en téléchargement dans l'ordre, qBittorrent prend ces morceaux avant tous les autres. Un épisode
+      // regardé avant celui-ci dans le même pack repasse en priorité normale.
+      if (choisi.priority !== 7) await qb.prioriteFichiers(hash, [choisi.index], 7)
+      const avant = autres.filter((f) => f.priority === 7).map((f) => f.index)
+      if (avant.length) await qb.prioriteFichiers(hash, avant, 1)
+    }
+    const total = places.reduce((a, f) => a + f.size, 0)
+    const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece }, parFichier: prioriser && choisi.size < 0.9 * total })
     noter({ suivi: source })
     etape('debut')
     while (!arrete() && !(existsSync(source.chemin) && (await source.prets(0)) > 0)) await pause(1500)
@@ -488,6 +493,90 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
   /** hauteur : 720 pour un téléphone. audio : la langue d'interface à préférer (fr, en, es, de). debut : reprendre à cette seconde. */
   const optionsLecture = ({ hauteur, audio, debut }) => ({ hauteur: hauteur === 720 ? 720 : 1080, langue: ['fr', 'en', 'es', 'de'].includes(audio) ? audio : '', debut: Math.max(0, Math.floor(Number(debut) || 0)) })
+
+  // Les épisodes : la même lecture, par Sonarr. Un épisode d'un pack de saison se lit dans le pack, son fichier en tête.
+  const N2 = (n) => String(n).padStart(2, '0')
+  /** Les épisodes dont une version vient d'être prise (ou est en train de l'être) : l'enchaînement et la lecture ne la reprennent pas. */
+  const prisesEpisodes = new Map()
+
+  /**
+   * Prend pour l'épisode e la version la mieux partagée, par Sonarr, pour qu'il arrive dans la bibliothèque comme les autres.
+   * Les packs de la saison ne sont cherchés que si aucun épisode seul n'est assez partagé et que la saison est entièrement
+   * diffusée. Seul cet épisode devient suivi. Rend la version prise, ou null.
+   */
+  function prendreEpisode(serieId, e, eps, s, arrete = () => false) {
+    const cle = `${serieId}:${e.id}`
+    const deja = prisesEpisodes.get(cle)
+    if (deja) return deja
+    const oublier = () => prisesEpisodes.get(cle) === promesse && prisesEpisodes.delete(cle)
+    const promesse = (async () => {
+      const saison = e.seasonNumber
+      const deLaSaison = eps.filter((x) => x.seasonNumber === saison)
+      const regle = { saison, episode: e.episodeNumber, duree: s.runtime || 0, episodes: deLaSaison.length }
+      const seuls = await series.lecture.releasesDe(serieId, saison, true, e.id)
+      let choix = choisirEpisode(seuls, regle)
+      const diffusee = deLaSaison.every((x) => x.hasFile || (x.airDateUtc && Date.parse(x.airDateUtc) <= Date.now()))
+      if (chercherPack(choix) && diffusee && !arrete()) choix = choisirEpisode([...seuls, ...(await series.lecture.releasesDe(serieId, saison, true).catch(() => []))], regle)
+      if (!choix || arrete()) return null
+      await series.lecture.suivreEpisodes(serieId, [e.id])
+      await sonarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
+      series.lecture.oublier(serieId, saison, e.id)
+      return choix
+    })()
+    prisesEpisodes.set(cle, promesse)
+    // Gardée deux minutes : le temps que Sonarr inscrive le téléchargement dans sa file.
+    promesse.then((choix) => (choix ? setTimeout(oublier, 120_000).unref() : oublier()), oublier)
+    return promesse
+  }
+  const dansLaFileSeries = async (serieId, episode) => (await series.file().catch(() => [])).find((q) => q.seriesId === serieId && q.episodeId === episode && q.downloadId)
+
+  /**
+   * Ce que lit un épisode : son fichier s'il est là, son téléchargement en cours (seul ou dans un pack), sinon la version la
+   * mieux partagée, prise tout de suite. cible : { id } ou { saison, numero }. nouveau : la série vient d'être ajoutée pour ça ;
+   * rien de pris, elle est retirée.
+   */
+  const preparerEpisode = (serieId, cible, nouveau = false) => async ({ etape, arrete, noter }) => {
+    let aGarder = false
+    try {
+      const [s, eps] = await Promise.all([sonarr('GET', `series/${serieId}`), nouveau ? series.lecture.serieChargee(serieId) : series.lecture.episodesDe(serieId)])
+      const e = eps.find((x) => (cible.id ? x.id === cible.id : x.seasonNumber === cible.saison && x.episodeNumber === cible.numero))
+      if (!e) throw new Erreur('Épisode introuvable.', 404)
+      noter({ titre: `${s.title} S${N2(e.seasonNumber)}E${N2(e.episodeNumber)}` })
+      const n = episodeSuivant(eps, e)
+      noter({ suivant: n && { serie: serieId, id: n.id, saison: n.seasonNumber, numero: n.episodeNumber, titre: n.title ?? '', serieTitre: s.title, pret: Boolean(n.hasFile) } })
+      if (e.hasFile) {
+        const chemin = videoAdmise(await series.fichier(serieId, e.id))
+        const infos = chemin && (await stat(chemin).catch(() => null))
+        if (!infos?.isFile()) throw new Erreur('Le fichier est introuvable sur le PC.', 404)
+        aGarder = true
+        noter({ version: basename(chemin) })
+        return sourceFichier(chemin, infos.size)
+      }
+      if ((await qb.etat()) !== 'ok') throw new Erreur('Connecte qBittorrent dans Séance pour regarder un épisode pendant qu’il se télécharge.', 409)
+      // Déjà en route, seul ou dans un pack : Sonarr inscrit chaque épisode d'un pack dans sa file, avec le même torrent.
+      let q = await dansLaFileSeries(serieId, e.id)
+      if (!q) {
+        const choix = await prendreEpisode(serieId, e, eps, s, arrete)
+        // Prise (même si le lecteur vient de se fermer) : l'épisode arrive, la série reste.
+        if (choix) aGarder = true
+        if (arrete()) return null
+        if (!choix) throw new Erreur('Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite.', 400)
+        noter({ version: choix.title })
+        etape('envoiSonarr')
+        for (let i = 0; i < 60 && !q && !arrete(); i++) {
+          await pause(2000)
+          q = await dansLaFileSeries(serieId, e.id)
+        }
+        if (!q) throw new Erreur('Sonarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
+      }
+      aGarder = true
+      noter({ version: q.title })
+      return await preparerTorrent(q.downloadId, { etape, arrete, noter }, { choisir: (fichiers) => fichierEpisode(fichiers, e.seasonNumber, e.episodeNumber), prioriser: true })
+    } finally {
+      // Ajoutée pour cet épisode, puis rien de pris : elle ne reste pas dans la liste.
+      if (nouveau && !aGarder) await series.lecture.retirer(serieId)
+    }
+  }
 
   const flux = creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste })
   const listesLetterboxd = creerListes({ dossier: config.donnees, radarr, films, planifier, dispoDe, controleFilm, ...config.letterboxd })
@@ -567,6 +656,30 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       if (!(await lectures.disponible())) throw new Erreur('ffmpeg est introuvable : impossible de préparer la vidéo.', 400)
       const { id, nouveau } = await ajouter({ tmdbId, profil, langue, recherche: false })
       return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerFilm(id, u, nouveau), optionsLecture(corps)) }
+    },
+    /** Regarder un épisode d'une série de la liste : tout de suite s'il est là, sinon pendant qu'il arrive. */
+    'POST series/:id/episodes/:e/regarder': async ([id, e], corps, __, u) => ({ lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { id: e }), optionsLecture(corps)) }),
+    /** L'épisode suivant se prépare pendant qu'on regarde celui-ci : sa version est prise s'il n'est ni là ni en route. */
+    'POST series/:id/episodes/:e/precharger': async ([id, ep]) => {
+      const eps = await series.lecture.episodesDe(id)
+      const e = eps.find((x) => x.id === ep)
+      if (!e) throw new Erreur('Épisode introuvable.', 404)
+      if (e.hasFile) return { etat: 'pret' }
+      if (await dansLaFileSeries(id, e.id)) return { etat: 'route' }
+      return { etat: (await prendreEpisode(id, e, eps, await sonarr('GET', `series/${id}`))) ? 'envoye' : 'introuvable' }
+    },
+    /** Regarder un épisode d'une série pas encore ajoutée : elle est ajoutée, cet épisode seul suivi, comme « Télécharger un épisode ». */
+    'POST versions/regarder-serie': async (_, { tvdbId, profil, langue, episodes, ...corps }, __, u) => {
+      const v = Array.isArray(episodes) ? episodes[0] : null
+      if (!Number.isInteger(v?.saison) || !Number.isInteger(v?.numero)) throw new Erreur('Choisis au moins un épisode.', 400)
+      if (!(await lectures.disponible())) throw new Erreur('ffmpeg est introuvable : impossible de préparer la vidéo.', 400)
+      const { id, nouveau } = await series.lecture.ajouter({ tvdbId, profil, langue, recherche: false, aLaPiece: true })
+      try {
+        return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { saison: v.saison, numero: v.numero }, nouveau), optionsLecture(corps)) }
+      } catch (e) {
+        if (nouveau) await series.lecture.retirer(id)
+        throw e
+      }
     },
     'GET lecture/:session': ([s], _, params, u) => lectures.etat(s, cleLecture(u), Math.max(0, Number(params.get('position')) || 0)),
     'DELETE lecture/:session': ([s], _, __, u) => lectures.fermer(s, cleLecture(u)),

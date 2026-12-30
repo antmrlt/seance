@@ -9,6 +9,7 @@ import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
+import { Lecteur } from './Lecteur.jsx'
 import { Saisons } from './Saisons.jsx'
 import { PanneauVersions, useVersions, VersionPrise, Versions } from './Versions.jsx'
 
@@ -31,6 +32,7 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
   const [fenetre, setFenetre] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [prise, setPrise] = useState('')
+  const [lecture, setLecture] = useState(null)
   const id = f?.id ?? 0
   const t = f ? telechargementDe(f) : null
   const arrivee = f && etat ? arrivees(etat).find((a) => a.film.type === 'serie' && a.film.id === f.id) : null
@@ -74,6 +76,16 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
     const reglages = reglagesPour(ici)
     const texte = `Recherche de l’épisode ${e.numero} lancée.`
     return f ? action(() => api('POST', `series/${id}/episodes/${e.id}/chercher`, reglages), texte) : ajouterAvec({ ...reglages, episodes: [{ saison, numero: e.numero }] }, texte)
+  }
+  /** Regarder un épisode : celui de la liste par son numéro Sonarr ; sinon la série s'ajoute avec cet épisode seul, comme « Télécharger ». */
+  const regarderEpisode = (e) => {
+    const titre = `${s.titre} S${String(saison).padStart(2, '0')}E${String(e.numero).padStart(2, '0')}`
+    const base = { n: Date.now(), titre, serie: true }
+    setLecture(
+      f
+        ? { ...base, chemin: `series/${id}/episodes/${e.id}/regarder`, corps: {}, prise: charger }
+        : { ...base, chemin: 'versions/regarder-serie', corps: { tvdbId: s.tvdbId, profil: prefs.profil, langue: prefs.langue, episodes: [{ saison, numero: e.numero }] }, prise: () => marquer(s) }
+    )
   }
   const versionsEpisode = (e) =>
     setFenetre({ type: 'serie', serieId: f?.id, tvdbId: s.tvdbId, titre: s.titre, annee: s.annee, saison, saisons: [saison], episode: { id: e.id, numero: e.numero, aFichier: e.etat === 'pret' } })
@@ -170,6 +182,7 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
           arreterEpisode={f && !f.gerable ? null : (e) => action(() => api('PUT', `series/${id}/episodes/${e.id}`, { suivi: false }), `Épisode ${e.numero} arrêté.`)}
           suivre={f?.gerable ? (oui) => action(() => api('PUT', `series/${id}/saisons/${saison}`, { suivie: oui }), oui ? `Saison ${saison} suivie : Sonarr la cherche.` : `Saison ${saison} arrêtée.`) : null}
           versionsEpisode={f && !f.gerable ? null : versionsEpisode}
+          regarderEpisode={bloque || (!f && ajoute) || s.sorti === false ? null : regarderEpisode}
           versions={f?.gerable ? () => setFenetre({ type: 'serie', serieId: id, tvdbId: f.tvdbId, titre: f.titre, annee: f.annee, saison, saisons: f.saisons.map((x) => x.numero), saisonsPleines: f.saisons.filter((x) => x.fichiers > 0).map((x) => x.numero) }) : null}
         />
         {cible && (
@@ -179,6 +192,7 @@ function Contenu({ f, s, fermer, ajoute, ajouter, marquer, bloque }) {
           </section>
         )}
       </GrandEcran>
+      <Lecteur demande={lecture} fermer={() => (setLecture(null), charger())} />
       <Versions cible={fenetre} prefs={prefs} fermer={(choisie) => (setFenetre(null), charger(), choisie === true && !f && marquer(s))} />
     </>
   )

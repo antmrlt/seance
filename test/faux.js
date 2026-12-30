@@ -187,6 +187,8 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     if (m === 'POST' && c === 'customformat') return { id: 5, ...corps }
     if (m === 'POST' && c === 'qualityprofile') return { id: 9, ...corps }
     if (m === 'POST' && c === 'series') return { id: 77, ...corps }
+    // Regarder un épisode : ce que fait Sonarr d'une version prise (la mettre dans sa file, la passer à qBittorrent).
+    if (m === 'POST' && c === 'release') return d.surPriseSerie?.(corps) ?? {}
     if (m !== 'GET') return {}
     if (c === 'series') return d.series
     if (c === 'command') return d.commandes?.shift() ?? []
@@ -220,7 +222,7 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
       if (id === 77 && !d.episodesCharges) return (d.episodesCharges = true) && []
       return [1, 2].flatMap((sn) => [1, 2, 3].map((n) => ({ id: sn * 100 + n, seasonNumber: sn, episodeNumber: n, title: `Épisode ${n}`, airDateUtc: sn === 2 && n === 3 ? '2099-01-01T00:00:00Z' : '2020-01-01T00:00:00Z', hasFile: sn === 1 || Boolean(d.fichiersEpisodes?.[sn * 100 + n]), episodeFileId: sn * 100 + n, monitored: !(sn === 2 && n === 1) })))
     }
-    if (c === 'release') return [
+    if (c === 'release') return d.releasesSonarr?.(url) ?? [
       { guid: 'g-pack', indexerId: 3, title: 'Severance.S01.1080p.WEB-DL', quality: { quality: { name: 'WEBDL-1080p', resolution: 1080 } }, size: 9 * Go, seasonNumber: 1, fullSeason: true, languages: [{ name: 'English' }], indexer: 'Libre (Prowlarr)', protocol: 'torrent', seeders: 20, rejected: false },
       { guid: 'g-petit', indexerId: 3, title: 'Severance.S01.1080p.x265', quality: { quality: { name: 'WEBRip-1080p', resolution: 1080 } }, size: 3 * Go, seasonNumber: 1, fullSeason: true, languages: [{ name: 'English' }], indexer: 'Libre', protocol: 'torrent', seeders: 9, rejected: false },
       { guid: 'g-ep', indexerId: 3, title: 'Severance.S01E03.1080p', quality: { quality: { name: 'WEBDL-1080p', resolution: 1080 } }, size: 1.1 * Go, seasonNumber: 1, episodeNumbers: [3], fullSeason: false, languages: [], indexer: 'Libre', protocol: 'torrent', seeders: 12, rejected: false }
@@ -295,6 +297,11 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     if (c === 'torrents/pieceStates') return [200, parHash?.morceaux ?? []]
     if (c === 'torrents/toggleSequentialDownload' && parHash) parHash.seq_dl = !parHash.seq_dl
     if (c === 'torrents/toggleFirstLastPiecePrio' && parHash) parHash.f_l_piece_prio = !parHash.f_l_piece_prio
+    if (c === 'torrents/filePrio')
+      for (const i of p.get('id').split('|')) {
+        const f = d.torrents.find((t) => t.hash === p.get('hash'))?.fichiers?.find((x) => x.index === Number(i))
+        if (f) f.priority = Number(p.get('priority'))
+      }
     if (c === 'transfer/info') return [200, { dl_info_speed: 5.4 * 1024 ** 2, dl_rate_limit: 0 }]
     if (c === 'app/networkInterfaceList') return [200, d.cartes]
     if (c === 'app/preferences') return [200, { current_network_interface: d.carteLiee }]

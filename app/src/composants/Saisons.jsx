@@ -3,6 +3,7 @@ import { LOCALE } from '../langue.js'
 import { accord, api, dureeFilm, pct, taille } from '../outils.js'
 import { BoutonIci } from './BoutonIci.jsx'
 import { Icone } from './Icone.jsx'
+import { BoutonRegarder } from './Lecteur.jsx'
 
 const jour = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -35,7 +36,10 @@ function Image({ url }) {
   return <span className="episode-image">{url && !rate && <img src={url} alt="" loading="lazy" decoding="async" onError={() => setRate(true)} />}</span>
 }
 
-function Episode({ e, lien, demander, demanderIci, arreter, versions, occupe }) {
+/** regarder : le lire ici, tout de suite s'il est là, sinon pendant qu'il arrive. */
+const REGARDABLE = ['pret', 'route', 'manquant', 'ignore']
+
+function Episode({ e, lien, demander, demanderIci, arreter, versions, regarder, occupe }) {
   const nom = e.titre || `Épisode ${e.numero}`
   return (
     <li className={`episode ${e.etat}`}>
@@ -48,6 +52,7 @@ function Episode({ e, lien, demander, demanderIci, arreter, versions, occupe }) 
         {e.resume && <p className="episode-resume">{e.resume}</p>}
       </div>
       <div className="episode-action">
+        {regarder && <BoutonRegarder regarder={regarder} libelle="Regarder" classe="discret petit" etiquette={`Regarder l’épisode ${e.numero}`} disabled={occupe} />}
         {e.etat === 'pret' &&
           (lien ? (
             <a className="bouton discret petit" href={lien} download aria-label={`Télécharger l’épisode ${e.numero} sur cet appareil`}>
@@ -105,9 +110,9 @@ function Episode({ e, lien, demander, demanderIci, arreter, versions, occupe }) 
 /**
  * Une série, saison par saison : on prend toute la saison, ou un épisode à la fois.
  * saisons : [{ numero, total, suivie?, fichiers?, taille? }]. etats : les épisodes d'après Sonarr, null s'il ne suit pas la série.
- * lien : l'adresse du fichier d'un épisode, quand on regarde depuis un autre appareil.
+ * lien : l'adresse du fichier d'un épisode, quand on regarde depuis un autre appareil. regarderEpisode : le lire ici.
  */
-export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien, prendreSaison, prendreEpisode, arreterEpisode, suivre, versions, versionsEpisode }) {
+export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien, prendreSaison, prendreEpisode, arreterEpisode, suivre, versions, versionsEpisode, regarderEpisode }) {
   const infos = useInfos(tvdbId, saison)
   const s = saisons.find((x) => x.numero === saison)
   if (!s) return null
@@ -164,7 +169,7 @@ export function Saisons({ tvdbId, saisons, saison, choisir, etats, occupe, lien,
       ) : eps.length ? (
         <ol className="episodes">
           {eps.map((e) => (
-            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e, false)} demanderIci={() => prendreEpisode(e, true)} arreter={arreterEpisode && (() => arreterEpisode(e))} versions={versionsEpisode && (() => versionsEpisode(e))} occupe={occupe} />
+            <Episode key={`${saison}.${e.numero}`} e={e} lien={e.id && lien?.(e)} demander={() => prendreEpisode(e, false)} demanderIci={() => prendreEpisode(e, true)} arreter={arreterEpisode && (() => arreterEpisode(e))} versions={versionsEpisode && (() => versionsEpisode(e))} regarder={regarderEpisode && REGARDABLE.includes(e.etat) ? () => regarderEpisode(e) : null} occupe={occupe} />
           ))}
         </ol>
       ) : (

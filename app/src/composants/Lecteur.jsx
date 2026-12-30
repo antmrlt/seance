@@ -17,6 +17,7 @@ const HLS = 'application/vnd.apple.mpegurl'
 const ETAPES = {
   recherche: 'Recherche de la version la mieux partagée…',
   envoi: 'Radarr envoie le téléchargement à qBittorrent…',
+  envoiSonarr: 'Sonarr envoie le téléchargement à qBittorrent…',
   attente: 'qBittorrent se connecte aux sources…',
   debut: 'Arrivée des premiers morceaux…',
   analyse: 'Lecture du fichier…',
@@ -31,7 +32,19 @@ function texteEtat(infos, branche, attend) {
   return infos.attente ? `Lecture possible dans environ ${duree(infos.attente)}` : 'Mise en mémoire…'
 }
 
-function Lecture({ demande, fermer }) {
+const deuxChiffres = (n) => String(n).padStart(2, '0')
+/** S01E03 */
+const codeEpisode = (s) => `S${deuxChiffres(s.saison)}E${deuxChiffres(s.numero)}`
+/** Les dernières secondes d'un épisode (le générique) : l'épisode suivant se propose déjà. */
+const GENERIQUE = 45
+/** À la fin d'un épisode, le suivant se lance tout seul après ce compte à rebours. */
+const ATTENTE_SUIVANT = 10
+
+/**
+ * Une lecture. enchainer(suivant) : lancer l'épisode d'après (une série seulement). Il se prépare dès la moitié de celui-ci
+ * (sa version est prise s'il n'est ni là ni en route), se propose pendant le générique, et se lance seul à la fin.
+ */
+function Lecture({ demande, fermer, enchainer }) {
   const { prefs } = useSeance()
   const video = useRef(null)
   const session = useRef(null)
@@ -48,6 +61,11 @@ function Lecture({ demande, fermer }) {
   const [forcer, setForcer] = useState(false)
   const [bloque, setBloque] = useState(false)
   const [attend, setAttend] = useState(false)
+  const [fin, setFin] = useState(false)
+  const [masque, setMasque] = useState(false)
+  const [compte, setCompte] = useState(ATTENTE_SUIVANT)
+  const precharge = useRef(false)
+  const enchaine = useRef(false)
 
   const detacher = () => {
     lecteur.current?.()
@@ -84,6 +102,12 @@ function Lecture({ demande, fermer }) {
         const i = await api('GET', `lecture/${id}?position=${Math.floor(position.current)}`)
         if (fini) return
         setInfos(i)
+        // À la moitié de l'épisode : le suivant se prépare, pour qu'il soit en route quand celui-ci finit.
+        const s = i.suivant
+        if (s && !s.pret && !precharge.current && i.duree > 0 && position.current > i.duree / 2) {
+          precharge.current = true
+          void api('POST', `series/${s.serie}/episodes/${s.id}/precharger`).catch(() => {})
+        }
         // Une version est prise : le film est désormais dans la liste.
         if (!pris.current && i.etat !== 'recherche' && i.etat !== 'erreur') {
           pris.current = true
@@ -151,6 +175,32 @@ function Lecture({ demande, fermer }) {
     })
   }, [id, infos, forcer, branche])
 
+  const suivant = infos?.suivant ?? null
+  const lancerSuivant = () => {
+    if (enchaine.current || !suivant) return
+    enchaine.current = true
+    enchainer(suivant)
+  }
+  // L'épisode est fini : compte à rebours, puis le suivant.
+  useEffect(() => {
+    if (!fin || masque || !suivant) return
+    setCompte(ATTENTE_SUIVANT)
+    const m = setInterval(() => setCompte((c) => Math.max(0, c - 1)), 1000)
+    return () => clearInterval(m)
+  }, [fin, masque, Boolean(suivant)])
+  useEffect(() => {
+    if (fin && !masque && compte === 0) lancerSuivant()
+  }, [compte])
+  /** La vidéo s'arrête : le plein écran du navigateur (celui de l'iPhone surtout) cacherait l'épisode suivant. */
+  function terminer() {
+    const v = video.current
+    if (v?.webkitDisplayingFullscreen) v.webkitExitFullscreen?.()
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {})
+    setFin(true)
+  }
+  const reste = infos?.duree > 0 ? infos.duree - position.current : Infinity
+  const proposer = Boolean(suivant) && branche && !masque && (fin || reste <= GENERIQUE)
+
   const t = infos?.torrent
   const enAttente = !branche || attend || bloque
   const texte = texteEtat(infos, branche, attend)
@@ -175,6 +225,8 @@ function Lecture({ demande, fermer }) {
         onTimeUpdate={(e) => (position.current = e.currentTarget.currentTime)}
         onWaiting={() => setAttend(true)}
         onPlaying={() => (setAttend(false), setBloque(false))}
+        onPlay={() => setFin(false)}
+        onEnded={terminer}
       >
         {id && infos?.sousTitres?.map((s) => <track key={s.n} kind="subtitles" src={`/flux/${id}/st${s.n}.vtt`} label={s.titre || nomLangue(s.langue)} />)}
       </video>
@@ -202,7 +254,7 @@ function Lecture({ demande, fermer }) {
               )}
               {!branche && infos?.version && <p className="lecteur-version">{infos.version}</p>}
               {!branche && infos?.conversion && <p className="texte-second">Converti pour ce navigateur pendant la lecture.</p>}
-              {t?.bloque && t.pairs === 0 && <p className="souci">Aucune source ne partage ce film pour l’instant.</p>}
+              {t?.bloque && t.pairs === 0 && <p className="souci">{demande.serie ? 'Aucune source ne partage cet épisode pour l’instant.' : 'Aucune source ne partage ce film pour l’instant.'}</p>}
               <div className="boutons">
                 {bloque && (
                   <button type="button" className="bouton ambre" onClick={() => (setBloque(false), void video.current.play().catch(() => setBloque(true)))}>
@@ -220,31 +272,56 @@ function Lecture({ demande, fermer }) {
           )}
         </div>
       )}
+      {proposer && (
+        <div className="lecteur-suivant" role="status" aria-live="polite">
+          <p className="lecteur-suivant-quoi">Épisode suivant</p>
+          <p className="lecteur-suivant-titre">
+            <span>{codeEpisode(suivant)}</span>
+            {suivant.titre && ` · ${suivant.titre}`}
+          </p>
+          <div className="boutons">
+            <button type="button" className="bouton ambre" onClick={lancerSuivant}>
+              <Icone nom="lecture" taille={16} />
+              {fin ? `Lecture dans ${compte} s` : 'Regarder'}
+            </button>
+            <button type="button" className="bouton discret" onClick={() => setMasque(true)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 /**
  * Le lecteur de « Regarder maintenant », par-dessus tout, en plein écran.
- * demande : { n, titre, chemin ('films/12/regarder' ou 'versions/regarder'), corps, prise() } ou null. prise : une version est en route.
+ * demande : { n, titre, chemin ('films/12/regarder', 'versions/regarder', 'series/3/episodes/40/regarder' ou
+ * 'versions/regarder-serie'), corps, serie, prise() } ou null. prise : une version est en route.
  */
 export function Lecteur({ demande, fermer }) {
   const ref = useRef(null)
+  /** L'épisode suivant, lancé depuis le lecteur : il remplace la demande tant que celle-ci ne change pas. */
+  const [suite, setSuite] = useState(null)
   useEffect(() => {
+    setSuite(null)
     const d = ref.current
     if (demande && !d.open) d.showModal()
     if (!demande && d.open) d.close()
   }, [demande])
+  const courante = (demande && suite) || demande
+  const enchainer = (s) =>
+    setSuite({ n: Date.now(), titre: `${s.serieTitre} S${deuxChiffres(s.saison)}E${deuxChiffres(s.numero)}`, chemin: `series/${s.serie}/episodes/${s.id}/regarder`, corps: {}, serie: true, prise: demande?.prise })
   // React fait remonter « close » aux fenêtres du dessous : seule celle-ci compte.
   return (
-    <dialog ref={ref} className="lecteur-fenetre" aria-label={demande?.titre ?? ''} onClose={(e) => e.target === ref.current && fermer()}>
-      {demande && <Lecture key={demande.n} demande={demande} fermer={fermer} />}
+    <dialog ref={ref} className="lecteur-fenetre" aria-label={courante?.titre ?? ''} onClose={(e) => e.target === ref.current && fermer()}>
+      {courante && <Lecture key={courante.n} demande={courante} fermer={fermer} enchainer={enchainer} />}
     </dialog>
   )
 }
 
 /** Le bouton des fiches. Sans ffmpeg sur le serveur, il dit pourquoi au lieu de lancer la lecture (un téléphone n'affiche pas les bulles). */
-export function BoutonRegarder({ regarder, libelle = 'Regarder maintenant', classe = 'discret', disabled = false }) {
+export function BoutonRegarder({ regarder, libelle = 'Regarder maintenant', classe = 'discret', disabled = false, etiquette }) {
   const { etat, dire } = useSeance()
   if (!etat) return null
   const possible = etat.regarder === true
@@ -254,6 +331,7 @@ export function BoutonRegarder({ regarder, libelle = 'Regarder maintenant', clas
       className={`bouton ${classe} ${possible ? '' : 'indisponible'}`}
       onClick={() => (possible ? regarder() : dire('Pour regarder ici, le serveur a besoin de ffmpeg : installe les sous-titres depuis la page Services.', true))}
       disabled={disabled}
+      aria-label={etiquette}
       title="La lecture commence pendant le téléchargement, dès qu’il y a assez d’avance."
     >
       <Icone nom="lecture" taille={16} />

@@ -399,5 +399,24 @@ export function creerSeries({ config, sonarr, radarr, prowlarr, memo, garder, ap
     return (e.episodeFile ?? (await sonarr('GET', `episodefile/${e.episodeFileId}`))).path
   }
 
-  return { routes, liste, file, importes, fichier }
+  /** Pour « Regarder maintenant » : ce qu'il faut pour trouver un épisode, le suivre seul et prendre sa version. */
+  const lecture = {
+    episodesDe,
+    releasesDe,
+    suivreEpisodes,
+    ajouter,
+    serieChargee,
+    /** Une version vient d'être prise : les listes de cette saison et de cet épisode sont à relire. */
+    oublier(id, saison, episode) {
+      releases.delete(`${id}:${saison}:0`)
+      releases.delete(`${id}:${saison}:${episode}`)
+      liste.oublier()
+    },
+    async retirer(id) {
+      await sonarr('DELETE', `series/${id}?deleteFiles=false&addImportListExclusion=false`).catch(() => {})
+      liste.oublier()
+    }
+  }
+
+  return { routes, liste, file, importes, fichier, lecture }
 }

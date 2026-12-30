@@ -1325,3 +1325,13 @@ Trop de lectures en cours sur le serveur. Réessaie dans un moment. | Too many v
 Cette lecture est terminée. | This playback has ended. | Esta reproducción ha terminado. | Diese Wiedergabe ist beendet.
 ffmpeg est introuvable : impossible de préparer la vidéo. | ffmpeg was not found: the video cannot be prepared. | No se encuentra ffmpeg: no se puede preparar el vídeo. | ffmpeg wurde nicht gefunden: Das Video kann nicht vorbereitet werden.
 ffmpeg n’a pas pu démarrer. | ffmpeg could not start. | ffmpeg no ha podido iniciarse. | ffmpeg konnte nicht starten.
+Sonarr envoie le téléchargement à qBittorrent… | Sonarr is sending the download to qBittorrent… | Sonarr está enviando la descarga a qBittorrent… | Sonarr übergibt den Download an qBittorrent…
+Aucune source ne partage cet épisode pour l’instant. | Nobody is sharing this episode right now. | Nadie comparte este episodio por ahora. | Derzeit teilt niemand diese Folge.
+Regarder l’épisode {0} | Watch episode {0} | Ver el episodio {0} | Folge {0} ansehen
+S{0}E{1} | S{0}E{1} | S{0}E{1} | S{0}E{1}
+Épisode suivant | Next episode | Siguiente episodio | Nächste Folge
+Lecture dans {0} s | Playing in {0} s | Empieza en {0} s | Startet in {0} s
+Cet épisode est introuvable dans ce téléchargement. | This episode cannot be found in this download. | Este episodio no está en esta descarga. | Diese Folge ist in diesem Download nicht zu finden.
+Connecte qBittorrent dans Séance pour regarder un épisode pendant qu’il se télécharge. | Connect qBittorrent in Séance to watch an episode while it downloads. | Conecta qBittorrent en Séance para ver un episodio mientras se descarga. | Verbinde qBittorrent in Séance, um eine Folge während des Downloads anzusehen.
+Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite. | No version accepted by your profile is seeded enough to watch this episode right away. | Ninguna versión aceptada por tu perfil está lo bastante compartida para ver este episodio ya. | Keine von deinem Profil akzeptierte Version ist gut genug geteilt, um diese Folge sofort anzusehen.
+Sonarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment. | Sonarr has not passed the download to qBittorrent yet. Try again in a moment. | Sonarr aún no ha pasado la descarga a qBittorrent. Vuelve a intentarlo en un momento. | Sonarr hat den Download noch nicht an qBittorrent übergeben. Versuche es gleich noch einmal.

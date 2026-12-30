@@ -10,7 +10,7 @@ import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { Erreur } from './arr.js'
-import { analyser, INCRUSTES } from './modele.js'
+import { analyser, INCRUSTES, portee } from './modele.js'
 
 const Go = 1024 ** 3
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -39,10 +39,118 @@ export function noteLecture(r, duree = 0) {
   return n + 7 * Math.log2(1 + Math.min(SOURCES_UTILES, r.seeders ?? 0))
 }
 
+/** Une version qu'on peut prendre pour regarder tout de suite : un torrent accepté, partagé, ni filmé en salle ni sous-titré dans l'image. */
+const admissible = (r) => r.protocol === 'torrent' && !r.rejected && (r.seeders ?? 0) >= 2 && !INCRUSTES.test(r.title ?? '') && analyser(r.title).origine !== 'Cam'
+const meilleure = (notees) => notees.sort((a, b) => b.n - a.n || a.rang - b.rang)[0]?.r ?? null
+
 /** La version à prendre pour regarder tout de suite, parmi celles que Radarr accepte. null si aucune n'est assez partagée. */
 export function choisirVersion(releases, duree = 0) {
-  const ok = releases.filter((r) => r.protocol === 'torrent' && !r.rejected && (r.seeders ?? 0) >= 2 && !INCRUSTES.test(r.title ?? '') && analyser(r.title).origine !== 'Cam')
-  return ok.map((r, rang) => ({ r, rang, n: noteLecture(r, duree) })).sort((a, b) => b.n - a.n || a.rang - b.rang)[0]?.r ?? null
+  return meilleure(releases.filter(admissible).map((r, rang) => ({ r, rang, n: noteLecture(r, duree) })))
+}
+
+// ---------- les séries : la version d'un épisode, son fichier dans le torrent, le suivant ----------
+
+/** Ce qu'un pack coûte de plus qu'un épisode seul, à partage égal : bien plus lourd, et toute la saison arrive sur le disque. */
+const PACK = 8
+/** Un épisode seul partagé par au moins 5 sources va assez vite : inutile de chercher un pack de la saison. */
+export const SOURCES_EPISODE = 5
+
+/** Les épisodes [premier, dernier] qu'une version de Sonarr apporte dans cette saison ; null si elle n'y est pas. */
+function episodesDe(r, saison) {
+  if (r.seasonNumber !== undefined && r.seasonNumber !== saison) return null
+  if (r.fullSeason) return 'saison'
+  if (r.episodeNumbers?.length) return [Math.min(...r.episodeNumbers), Math.max(...r.episodeNumbers)]
+  const p = portee(r.title)
+  if (!p || !p.saisons.includes(saison)) return null
+  return p.episodes.length ? [p.episodes[0], p.episodes.at(-1)] : 'saison'
+}
+
+/**
+ * La version à prendre pour regarder un épisode tout de suite, parmi celles que Sonarr accepte (recherche de l'épisode,
+ * éventuellement complétée par celle de la saison). Un épisode seul assez partagé (SOURCES_EPISODE) est toujours préféré : un
+ * pack de saison pèse dix fois plus sur le disque et la connexion. Sinon la meilleure note l'emporte, le pack un peu pénalisé :
+ * seul le fichier de l'épisode y passe en tête dans qBittorrent, et un pack est souvent bien mieux partagé.
+ * duree : minutes d'un épisode. episodes : combien d'épisodes compte la saison.
+ */
+export function choisirEpisode(releases, { saison, episode, duree = 0, episodes = 0 }) {
+  const notees = []
+  releases.forEach((r, rang) => {
+    const couverts = admissible(r) && episodesDe(r, saison)
+    if (!couverts || (couverts !== 'saison' && (episode < couverts[0] || episode > couverts[1]))) return
+    const nombre = couverts === 'saison' ? episodes || 10 : couverts[1] - couverts[0] + 1
+    notees.push({ r, rang, seul: nombre === 1, n: noteLecture(r, duree * nombre) - (nombre > 1 ? PACK : 0) })
+  })
+  const seul = meilleure(notees.filter((x) => x.seul))
+  if ((seul?.seeders ?? 0) >= SOURCES_EPISODE) return seul
+  return meilleure(notees)
+}
+
+/** Faut-il aussi regarder les packs de la saison ? Oui si aucun épisode seul ne convient, ou s'il est trop peu partagé. */
+export const chercherPack = (choix) => !choix || (!choix.fullSeason && (choix.seeders ?? 0) < SOURCES_EPISODE)
+
+export const VIDEO = /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i
+/** Ce qui n'est pas l'épisode : extraits, bandes-annonces, bonus. Cherché dans les dossiers sous la racine et dans le nom du fichier. */
+const EXTRA = /(^|[\\/ ._\-[(])(trailer|teaser|featurettes?|extras|bonus|behind[ ._-]the[ ._-]scenes|deleted[ ._-]scenes|interviews?|making[ ._-]of|nc(op|ed)\d*)(?=[\\/ ._\-\])]|$)/i
+const EXTRAIT = /(^|[\\/ ._-])sample([\\/ ._-]|$)/i
+
+/**
+ * La place de chaque fichier dans le torrent : où il commence (decalage, en octets depuis le début du torrent), et donc quels
+ * morceaux le contiennent (plagePieces). fichiers : ce que rend qBittorrent (name, size, index, piece_range), dans l'ordre du torrent.
+ */
+export function placerFichiers(fichiers, taillePiece) {
+  let decalage = 0
+  return [...fichiers]
+    .map((f, i) => ({ ...f, index: f.index ?? i }))
+    .sort((a, b) => a.index - b.index)
+    .map((f) => {
+      // Torrent v2 : chaque fichier commence au début d'un morceau.
+      const debut = f.piece_range && Math.floor(decalage / taillePiece) !== f.piece_range[0] ? f.piece_range[0] * taillePiece : decalage
+      decalage = debut + f.size
+      return { ...f, decalage: debut }
+    })
+}
+
+const plusGros = (l) => l.reduce((a, f) => (!a || f.size > a.size ? f : a), null)
+const nomSeul = (chemin) => String(chemin).split(/[\\/]/).pop()
+/**
+ * Pas l'épisode : un extrait (« sample »), ou un bonus que dit un dossier sous la racine, ou le nom d'un fichier sans numéro
+ * d'épisode. La racine et les noms numérotés ne comptent pas : la série peut s'appeler « Extras ».
+ */
+function estExtra(f) {
+  const dossiers = String(f.name).split(/[\\/]/)
+  const fichier = dossiers.pop()
+  return EXTRAIT.test(f.name) || EXTRA.test(dossiers.slice(1).join('/')) || (dossiers.length > 0 && !portee(fichier)?.episodes.length && EXTRA.test(fichier))
+}
+
+/** Le fichier d'un film : sa plus grosse vidéo. */
+export const fichierFilm = (fichiers) => plusGros(fichiers.filter((f) => VIDEO.test(f.name)))
+
+/**
+ * Le fichier d'un épisode dans son torrent : la vidéo dont le nom dit SxxEyy (S01E01E02 couvre les deux épisodes), sans les
+ * extraits. Un torrent dont aucune vidéo ne porte de numéro (un seul épisode au nom libre) donne sa seule vidéo. null sinon.
+ */
+export function fichierEpisode(fichiers, saison, episode) {
+  const videos = fichiers.filter((f) => VIDEO.test(f.name) && !estExtra(f))
+  const numerotees = videos.map((f) => ({ f, p: portee(nomSeul(f.name)) })).filter(({ p }) => p?.episodes.length)
+  const visees = numerotees.filter(({ p }) => {
+    const [debut, fin] = [p.episodes[0], p.episodes.at(-1) - p.episodes[0] > 3 ? p.episodes[0] : p.episodes.at(-1)]
+    return p.saisons.includes(saison) && episode >= debut && episode <= fin
+  })
+  if (visees.length) return plusGros(visees.map(({ f }) => f))
+  if (numerotees.length) return null
+  return videos.length === 1 ? videos[0] : null
+}
+
+/**
+ * L'épisode d'après, pour enchaîner : le suivant dans l'ordre (la saison suivante après le dernier), sans les épisodes
+ * spéciaux. null s'il n'existe pas ou n'est pas encore diffusé (sauf s'il a déjà un fichier).
+ */
+export function episodeSuivant(episodes, courant, maintenant = Date.now()) {
+  const l = episodes.filter((e) => e.seasonNumber > 0).sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber)
+  const i = l.findIndex((e) => e.id === courant.id)
+  const e = i >= 0 ? l[i + 1] : null
+  if (!e || (!e.hasFile && !(e.airDateUtc && Date.parse(e.airDateUtc) <= maintenant))) return null
+  return e
 }
 
 // ---------- ce qui est déjà téléchargé ----------
@@ -64,11 +172,20 @@ export function octetsPrets(etats, { decalage, taille, taillePiece }, depuis) {
 /** Une vidéo déjà entière sur le disque. */
 export const sourceFichier = (chemin, taille) => ({ chemin, taille, complet: true, prets: async (depuis) => Math.max(0, taille - depuis), infos: async () => null })
 
+/** La part du fichier déjà téléchargée, d'après ses morceaux. */
+export function partFichier(etats, { decalage, taille, taillePiece }) {
+  const [premiere, derniere] = plagePieces(0, Math.max(0, taille - 1), { decalage, taillePiece })
+  let n = 0
+  for (let p = premiere; p <= derniere; p++) if (etats[p] === 2) n++
+  return n / (derniere - premiere + 1)
+}
+
 /**
  * Le fichier vidéo d'un torrent qui arrive. info : { decalage, taille, taillePiece } du fichier dans le torrent.
  * Les morceaux présents sont relus au plus toutes les secondes ; une fois tout là, qBittorrent n'est plus interrogé.
+ * parFichier : le fichier n'est qu'une partie du torrent (un épisode dans un pack) : la progression est la sienne.
  */
-export function sourceTorrent({ qb, hash, chemin: base, info }) {
+export function sourceTorrent({ qb, hash, chemin: base, info, parFichier = false }) {
   let etats = []
   let lus = 0
   let complet = false
@@ -101,7 +218,8 @@ export function sourceTorrent({ qb, hash, chemin: base, info }) {
     },
     async infos() {
       await relire()
-      return torrent && { vitesse: torrent.dlspeed ?? 0, pairs: torrent.num_seeds ?? 0, progression: complet ? 1 : (torrent.progress ?? 0), bloque: /^(stalledDL|metaDL|error|missingFiles)$/.test(torrent.state ?? '') }
+      const progression = complet ? 1 : parFichier ? partFichier(etats, info) : (torrent?.progress ?? 0)
+      return torrent && { vitesse: torrent.dlspeed ?? 0, pairs: torrent.num_seeds ?? 0, progression, bloque: /^(stalledDL|metaDL|error|missingFiles)$/.test(torrent.state ?? '') }
     }
   }
 }
@@ -443,6 +561,8 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
         conversion: Boolean(l.conversion),
         avance: r?.debit ? Math.floor(avance / r.debit) : 0,
         torrent: t,
+        /** L'épisode d'après, pour enchaîner (une série seulement). */
+        suivant: l.suivant ?? null,
         ...decision,
         sousTitres: l.source?.complet && r && !l.debut ? r.sousTitres.map((s, n) => ({ n, langue: s.langue, titre: s.titre })) : []
       }

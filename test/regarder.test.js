@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test'
 import { demarrer } from './faux.js'
 
 const Mo = 1024 ** 2
+const Go = 1024 ** 3
 let s
 const lances = []
 before(async () => {
@@ -35,8 +36,8 @@ const api = async (methode, chemin, corps) => {
   const r = await fetch(`${s.base}/api/${chemin}`, { method: methode, headers: { 'X-Seance': '1' }, body: corps && JSON.stringify(corps) })
   return { statut: r.status, corps: await r.json() }
 }
-const attendre = async (condition) => {
-  for (let i = 0; i < 300; i++) {
+const attendre = async (condition, fois = 300) => {
+  for (let i = 0; i < fois; i++) {
     const v = await condition()
     if (v) return v
     await new Promise((ok) => setTimeout(ok, 20))
@@ -102,4 +103,106 @@ test('regarder : un film déjà là se lit depuis son fichier, sans qBittorrent'
   assert.equal(e.torrent, null)
   assert.equal(lances.filter((l) => /ffprobe/.test(l.exe)).at(-1).args.at(-1), chemin)
   await api('DELETE', `lecture/${corps.lecture}`)
+})
+
+// ---------- les séries ----------
+const Hx = (c) => c.repeat(40)
+const dossierDl = () => join(s.config.media, 'downloads')
+const lectureLancee = async (chemin, corps = {}) => {
+  const r = await api('POST', chemin, corps)
+  assert.equal(r.statut, 200, JSON.stringify(r.corps))
+  const e = await attendre(async () => {
+    const x = (await api('GET', `lecture/${r.corps.lecture}`)).corps
+    return (x.segments || x.etat === 'erreur') && x
+  }, 1000)
+  return { ...r.corps, e }
+}
+
+test('regarder un épisode : dans le pack déjà en route, son fichier passe en tête et seuls ses morceaux comptent', async () => {
+  // Le Bureau des légendes, saison 2 en pack (hash « e »…) : l'épisode 2 est le deuxième fichier, après 2 Mo de l'épisode 1.
+  mkdirSync(join(dossierDl(), 'Bureau.S02', 'Sample'), { recursive: true })
+  writeFileSync(join(dossierDl(), 'Bureau.S02', 'Bureau.S02E02.mkv'), Buffer.alloc(3 * Mo, 7))
+  const pack = s.d.torrents.find((t) => t.hash === Hx('e'))
+  Object.assign(pack, {
+    save_path: dossierDl(),
+    num_seeds: 8,
+    taillePiece: Mo,
+    fichiers: [
+      { index: 0, name: 'Bureau.S02/Bureau.S02E01.mkv', size: 2 * Mo, priority: 1 },
+      { index: 1, name: 'Bureau.S02/Bureau.S02E02.mkv', size: 3 * Mo, priority: 1 },
+      { index: 2, name: 'Bureau.S02/Sample/bureau.s02e02.sample.mkv', size: Mo, priority: 7 }
+    ],
+    morceaux: [0, 0, 2, 2, 0, 0]
+  })
+  s.d.fileSeries.push({ id: 40, seriesId: 2, episodeId: 202, downloadId: Hx('E'), title: 'Le.Bureau.des.Legendes.S02.1080p', size: 20 * Go, sizeleft: 10 * Go, status: 'downloading', trackedDownloadState: 'downloading', episode: { seasonNumber: 2, episodeNumber: 2 } })
+  const { lecture, e } = await lectureLancee('series/2/episodes/202/regarder', { hauteur: 720 })
+  assert.equal(e.etat, 'preparation', e.erreur)
+  assert.equal(e.titre, 'Le Bureau des légendes S02E02')
+  assert.equal(e.version, 'Le.Bureau.des.Legendes.S02.1080p')
+  assert.equal(e.suivant, null, 'l’épisode 3 n’est pas encore diffusé')
+  // Deux morceaux sur trois de l'épisode : la progression est la sienne, pas celle du pack.
+  assert.equal(e.torrent.progression, 2 / 3)
+  assert.equal(e.avance, 4, '2 Mo d’avance à 500 000 octets par seconde')
+  const prio = s.d.appels.filter((a) => a.chemin === 'torrents/filePrio').map((a) => a.corps)
+  assert.deepEqual(prio, [{ hash: Hx('e'), id: '1', priority: '7' }, { hash: Hx('e'), id: '2', priority: '1' }], 'l’épisode en tête, le reste en priorité normale (jamais ignoré)')
+  const sonde = lances.filter((l) => /ffprobe/.test(l.exe) && l.args[0] !== '-version').at(-1)
+  const relais = await fetch(sonde.args.at(-1), { headers: { Range: 'bytes=0-99' } })
+  assert.equal(relais.status, 206)
+  assert.equal(relais.headers.get('content-range'), `bytes 0-99/${3 * Mo}`)
+  assert.equal(Buffer.from(await relais.arrayBuffer()).length, 100)
+  await api('DELETE', `lecture/${lecture}`)
+})
+
+test('regarder un épisode déjà là : depuis son fichier, et l’épisode suivant est proposé', async () => {
+  const chemin = join(s.config.series, 'Twin Peaks', 'Season 1', 'Twin.Peaks.S01E01.mkv')
+  mkdirSync(join(chemin, '..'), { recursive: true })
+  writeFileSync(chemin, 'episode')
+  s.d.fichiersEpisodes = { 101: { seriesId: 1, path: chemin } }
+  const { lecture, e } = await lectureLancee('series/1/episodes/101/regarder')
+  assert.equal(e.pret, true)
+  assert.equal(e.torrent, null)
+  assert.deepEqual(e.suivant, { serie: 1, id: 102, saison: 1, numero: 2, titre: 'Épisode 2', serieTitre: 'Twin Peaks', pret: true })
+  assert.equal(lances.filter((l) => /ffprobe/.test(l.exe)).at(-1).args.at(-1), chemin)
+  await api('DELETE', `lecture/${lecture}`)
+})
+
+test('regarder un épisode qui manque : la version seule la mieux partagée est prise par Sonarr, puis lue', async () => {
+  const appels = s.d.appels.length
+  s.d.releasesSonarr = (url) =>
+    url.searchParams.get('episodeId') === '201'
+      ? [
+          { guid: 'g-pack2', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02.1080p.WEB.x264', size: 20 * Go, seasonNumber: 2, fullSeason: true, protocol: 'torrent', seeders: 50, rejected: false },
+          { guid: 'g-e1', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 15, rejected: false },
+          { guid: 'g-e1-faible', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-AUTRE', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 3, rejected: false }
+        ]
+      : []
+  s.d.surPriseSerie = (corps) => {
+    writeFileSync(join(dossierDl(), 'Bureau.S02E01.mkv'), Buffer.alloc(2 * Mo, 1))
+    s.d.torrents.push({ hash: Hx('f'), name: 'Bureau.S02E01', progress: 0.5, dlspeed: Mo, state: 'downloading', category: 'sonarr', size: 2 * Mo, save_path: dossierDl(), taillePiece: Mo, num_seeds: 15, fichiers: [{ index: 0, name: 'Bureau.S02E01.mkv', size: 2 * Mo, priority: 1 }], morceaux: [2, 0] })
+    s.d.fileSeries.push({ id: 41, seriesId: 2, episodeId: 201, downloadId: Hx('F'), title: corps.guid, size: 2 * Go, sizeleft: Go, status: 'downloading', trackedDownloadState: 'downloading', episode: { seasonNumber: 2, episodeNumber: 1 } })
+    return {}
+  }
+  const { lecture, e } = await lectureLancee('series/2/episodes/201/regarder')
+  assert.equal(e.etat, 'preparation', e.erreur)
+  const nouveaux = s.d.appels.slice(appels)
+  assert.deepEqual(nouveaux.find((a) => a.chemin === 'release')?.corps, { guid: 'g-e1', indexerId: 3 }, 'l’épisode seul bien partagé, pas le pack')
+  assert.deepEqual(nouveaux.find((a) => a.chemin === 'episode/monitor')?.corps, { episodeIds: [201], monitored: true }, 'seul cet épisode devient suivi')
+  assert.ok(!nouveaux.some((a) => a.chemin === 'torrents/filePrio'), 'un torrent d’un seul fichier ne change pas de priorité')
+  assert.equal(e.suivant.id, 202)
+  // Déjà en route : le préparer ne reprend rien.
+  assert.deepEqual((await api('POST', 'series/2/episodes/201/precharger')).corps, { etat: 'route' })
+  assert.equal(s.d.appels.filter((a) => a.chemin === 'release').length, 1)
+  await api('DELETE', `lecture/${lecture}`)
+})
+
+test('regarder une série pas encore ajoutée : ajoutée pour cet épisode seul, retirée si aucune version ne convient', async () => {
+  s.d.releasesSonarr = () => []
+  const { id, e } = await lectureLancee('versions/regarder-serie', { tvdbId: 371980, profil: 4, langue: 'vo', episodes: [{ saison: 2, numero: 1 }] })
+  assert.equal(id, 77)
+  assert.equal(e.etat, 'erreur')
+  assert.equal(e.erreur, 'Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite.')
+  const ajout = s.d.appels.find((a) => a.methode === 'POST' && a.chemin === 'series')
+  assert.equal(ajout.corps.monitorNewItems, 'none', 'rien d’autre n’est suivi')
+  assert.ok(s.d.appels.some((a) => a.methode === 'DELETE' && a.chemin.startsWith('series/77?')), 'rien de pris : la série ne reste pas')
+  assert.equal((await api('POST', 'versions/regarder-serie', { tvdbId: 371980, episodes: [] })).statut, 400)
 })

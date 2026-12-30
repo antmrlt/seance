@@ -4,9 +4,12 @@ import { Erreur } from './arr.js'
 
 const LIRE = /^(etat|recherche(\/series)?|(films|series)\/lookup\/\d+|profils|versions\/apercu(-serie)?|(films|series)\/\d+\/versions|films\/\d+\/(pistes|sous-titres\/recherche)|series\/\d+\/episodes|decouverte(\/[a-z]+)?|(avis|details)\/(films|series)\/\d+(\/saisons\/\d+)?|sources|livraisons|reglages\/langues)$/
 /** Demander un titre, ou les épisodes qui manquent à une série déjà là : rien n'est retiré à personne. */
-const DEMANDER = /^POST (films|series|versions\/(choisir(-serie)?|regarder)|avis\/notes|series\/\d+\/(saisons|episodes)\/\d+\/chercher)$/
-/** Regarder : chacun ses lectures. Lancer le téléchargement d'un film déjà dans la liste reste à qui le gère (vérifié en lançant). */
-const REGARDER = /^(POST films\/\d+\/regarder|(GET|DELETE) lecture\/[0-9a-f]{32})$/
+const DEMANDER = /^POST (films|series|versions\/(choisir|regarder)(-serie)?|avis\/notes|series\/\d+\/(saisons|episodes)\/\d+\/chercher)$/
+/**
+ * Regarder : chacun ses lectures. Lancer le téléchargement d'un film déjà dans la liste reste à qui le gère (vérifié en lançant).
+ * Un épisode qui manque, comme « Relancer » : chacun peut le faire venir, et préparer le suivant.
+ */
+const REGARDER = /^(POST films\/\d+\/regarder|POST series\/\d+\/episodes\/\d+\/(regarder|precharger)|(GET|DELETE) lecture\/[0-9a-f]{32})$/
 const LE_SIEN = /^(?:DELETE (films|series)\/(\d+)|POST (films|series)\/(\d+)\/(?:versions|chercher)|POST (films)\/(\d+)\/sous-titres\/chercher|PUT (films)\/(\d+)\/pistes|PUT (series)\/(\d+)\/(?:saisons|episodes)\/\d+)$/
 /** Sa liste Letterboxd : chaque compte a la sienne. */
 const SA_LISTE = /^(PUT|DELETE) decouverte\/liste$/
