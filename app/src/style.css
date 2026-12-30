@@ -1133,12 +1133,22 @@ a.bouton { text-decoration: none; }
 .lecteur-fenetre::backdrop { background: #000; }
 .lecteur { position: relative; width: 100%; height: 100%; }
 .lecteur-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
-.lecteur-fermer {
+/* En haut à gauche : fermer, et « Garder » quand la lecture ferait partir ce qu'elle a fait venir. */
+.lecteur-haut {
   position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 8px;
+}
+.lecteur-fermer {
   display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
   background: rgb(11 11 12 / 0.6); color: var(--texte);
 }
 .lecteur-fermer:hover { background: var(--surface-3); }
+.lecteur-garder {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px;
+  background: rgb(11 11 12 / 0.6); color: var(--texte); font-weight: 500; white-space: nowrap;
+}
+.lecteur-garder:hover:not(:disabled) { background: var(--surface-3); }
+.lecteur-garder:disabled { color: var(--texte-2); cursor: default; }
 .lecteur-etat {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px;
   width: min(520px, 100%); margin: 0 auto; padding: 72px max(24px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
@@ -1152,6 +1162,7 @@ a.bouton { text-decoration: none; }
   padding: max(16px, env(safe-area-inset-top)) 16px 20px 72px; pointer-events: none;
   background: linear-gradient(180deg, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
 }
+.lecteur-etat.par-dessus.sous-garder { padding-top: calc(max(16px, env(safe-area-inset-top)) + 52px); padding-left: 16px; }
 .lecteur-etat.par-dessus .boutons { pointer-events: auto; }
 .lecteur-etat.par-dessus .fil-attente { max-width: 320px; }
 .lecteur-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; gap: 4px 24px; font-size: 13px; }

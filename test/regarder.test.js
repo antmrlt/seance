@@ -67,7 +67,7 @@ test('regarder : le torrent en cours passe dans l’ordre, la vidéo est lue par
   })
   assert.equal(e.etat, 'preparation')
   assert.equal(e.version, 'Metropolis.1927.1080p')
-  assert.deepEqual(e.torrent, { vitesse: 5.4 * Mo, pairs: 14, progression: 0.42, bloque: false })
+  assert.deepEqual(e.torrent, { vitesse: 5.4 * Mo, pairs: 14, progression: 0.42, bloque: false, attendu: null })
   // 2 Mo moins 100 octets d'avance, à 500 000 octets par seconde de film : 4 secondes.
   assert.equal(e.avance, 4)
   assert.equal(e.pret, false, 'le téléchargement est plus rapide que la lecture, mais pas encore 20 secondes d’avance')
@@ -274,5 +274,34 @@ test('regarder : une version que qBittorrent refuse (il a déjà son torrent, mo
     await api('DELETE', `lecture/${lecture}`)
   } finally {
     delete s.config.patienceSources
+  }
+})
+
+test('regarder : le début du fichier manque alors que le reste arrive : qBittorrent est relancé, puis la lecture part', async () => {
+  // Le cas du serveur : 75 % reçus au hasard, « dans l'ordre » allumé trop tard, les premiers morceaux toujours absents.
+  s.config.relanceDebut = 30
+  mkdirSync(join(dossierDl(), 'Voyage'), { recursive: true })
+  writeFileSync(join(dossierDl(), 'Voyage', 'Voyage.mkv'), Buffer.alloc(4 * Mo, 3))
+  const t = { hash: '1b'.repeat(20), name: 'Le.Voyage.1902.1080p', progress: 0.75, dlspeed: 19 * Mo, state: 'downloading', size: 4 * Mo, save_path: dossierDl(), num_seeds: 40, taillePiece: Mo, seq_dl: false, f_l_piece_prio: false, fichiers: [{ index: 0, name: 'Voyage/Voyage.mkv', size: 4 * Mo, priority: 1 }], morceaux: [0, 0, 2, 2] }
+  s.d.torrents.push(t)
+  s.d.file.push({ id: 13, movieId: 3, downloadId: t.hash.toUpperCase(), title: 'Le.Voyage.1902.1080p', size: 4 * Mo, sizeleft: Mo, status: 'downloading', trackedDownloadState: 'downloading' })
+  // Relancé, qBittorrent prend enfin le début.
+  s.d.surRelance = (x) => x === t && (t.morceaux = [2, 2, 2, 0])
+  const appels = s.d.appels.length
+  try {
+    const { lecture, e } = await lectureLancee('films/3/regarder')
+    assert.equal(e.etat, 'preparation', e.erreur)
+    const qb = s.d.appels.slice(appels).filter((a) => a.corps?.hashes === t.hash || a.corps?.hash === t.hash).map((a) => a.chemin.replace('torrents/', ''))
+    assert.deepEqual(qb, [
+      'toggleSequentialDownload', 'toggleFirstLastPiecePrio',
+      'toggleSequentialDownload', 'toggleSequentialDownload', 'toggleFirstLastPiecePrio', 'toggleFirstLastPiecePrio', 'filePrio', 'reannounce'
+    ], 'dans l’ordre dès l’arrivée du torrent, puis la relance : coupés et remis, le fichier en tête, nouvelle annonce')
+    assert.equal(t.seq_dl, true)
+    assert.equal(t.f_l_piece_prio, true)
+    assert.equal(e.version, 'Le.Voyage.1902.1080p')
+    await api('DELETE', `lecture/${lecture}`)
+  } finally {
+    delete s.config.relanceDebut
+    delete s.d.surRelance
   }
 })

@@ -180,18 +180,37 @@ export function partFichier(etats, { decalage, taille, taillePiece }) {
   return n / (derniere - premiere + 1)
 }
 
+/** Ce qui manque à la lecture n'arrive pas : la lecture s'arrête au lieu d'attendre sans fin. */
+export const DEBUT_BLOQUE = 'qBittorrent ne télécharge pas la partie de la vidéo à lire. Réessaie dans un moment.'
+
 /**
  * Le fichier vidéo d'un torrent qui arrive. info : { decalage, taille, taillePiece } du fichier dans le torrent.
  * Les morceaux présents sont relus au plus toutes les secondes ; une fois tout là, qBittorrent n'est plus interrogé.
  * parFichier : le fichier n'est qu'une partie du torrent (un épisode dans un pack) : la progression est la sienne.
+ * index : la place du fichier dans le torrent. relance : { delai, max, fenetre } de la relance de qBittorrent (manque()).
+ * frequence : les morceaux sont relus au plus toutes les `frequence` ms.
  */
-export function sourceTorrent({ qb, hash, chemin: base, info, parFichier = false }) {
+export function sourceTorrent({ qb, hash, chemin: base, info, parFichier = false, index = null, relance = {}, frequence = 1000 }) {
+  const { delai = 20_000, max = 4, fenetre = 16 * 1024 ** 2 } = relance
   let etats = []
   let lus = 0
   let complet = false
   let torrent = null
+  /** L'endroit où la lecture attend : { piece, pos, depuis, faits, relances, prochain }. */
+  let veille = null
+  let erreur = ''
+  const faits = () => etats.reduce((n, e) => n + (e === 2), 0)
+  const pieceDe = (pos) => Math.floor((info.decalage + pos) / info.taillePiece)
+  /** La lecture attend depuis plus de 3 secondes : combien des morceaux à lire sont là, et combien de relances. */
+  const attente = () => {
+    if (complet || !veille || Date.now() - veille.depuis < Math.min(3000, delai)) return null
+    const [premiere, derniere] = plagePieces(veille.pos, Math.min(info.taille - 1, veille.pos + fenetre - 1), info)
+    let presents = 0
+    for (let p = premiere; p <= derniere; p++) if (etats[p] === 2) presents++
+    return { debut: veille.pos === 0, presents, total: derniere - premiere + 1, relances: veille.relances }
+  }
   const relire = async () => {
-    if (complet || Date.now() - lus < 1000) return
+    if (complet || Date.now() - lus < frequence) return
     lus = Date.now()
     try {
       const [e, t] = await Promise.all([qb.morceaux(hash), qb.torrent(hash)])
@@ -219,7 +238,44 @@ export function sourceTorrent({ qb, hash, chemin: base, info, parFichier = false
     async infos() {
       await relire()
       const progression = complet ? 1 : parFichier ? partFichier(etats, info) : (torrent?.progress ?? 0)
-      return torrent && { vitesse: torrent.dlspeed ?? 0, pairs: torrent.num_seeds ?? 0, progression, bloque: /^(stalledDL|metaDL|error|missingFiles)$/.test(torrent.state ?? '') }
+      return torrent && { vitesse: torrent.dlspeed ?? 0, pairs: torrent.num_seeds ?? 0, progression, bloque: /^(stalledDL|metaDL|error|missingFiles)$/.test(torrent.state ?? ''), attendu: attente() }
+    },
+    /** La lecture ne peut plus continuer : ce qu'elle attend n'arrive pas. */
+    get erreur() {
+      return erreur
+    },
+    /**
+     * La lecture attend l'octet pos. Si ses morceaux manquent alors que qBittorrent en reçoit d'autres, il est relancé
+     * (dans l'ordre et début-fin coupés puis remis, le fichier en tête, nouvelle annonce), de plus en plus espacé ; au-delà
+     * de max relances sans rien, erreur. Un torrent qui ne reçoit rien du tout n'est pas relancé : il n'a pas de sources.
+     */
+    async manque(pos) {
+      await relire()
+      if (complet || erreur) return
+      if (octetsPrets(etats, info, pos) > 0) {
+        veille = null
+        return
+      }
+      const maintenant = Date.now()
+      const piece = pieceDe(pos)
+      if (veille?.piece !== piece) veille = { piece, pos, depuis: maintenant, faits: faits(), relances: veille?.relances ?? 0, prochain: maintenant + delai }
+      if (maintenant < veille.prochain) return
+      const n = faits()
+      const ailleurs = n > veille.faits || (torrent?.dlspeed ?? 0) > 0
+      veille.faits = n
+      if (!ailleurs) {
+        veille.prochain = maintenant + delai
+        return
+      }
+      if (veille.relances >= max) {
+        erreur = DEBUT_BLOQUE
+        console.error(`lecture : morceau ${piece} toujours absent après ${max} relances de qBittorrent`)
+        return
+      }
+      veille.relances++
+      veille.prochain = maintenant + Math.round(delai * 1.5 ** veille.relances)
+      lus = 0
+      await qb.relancer?.(hash, index).catch(() => {})
     }
   }
 }
@@ -260,7 +316,8 @@ export function creerRelais({ attente = 1000, patience = 30 * 60_000 } = {}) {
       while (pos <= fin && !ferme && sources.get(req.url.slice(1)) === source) {
         const n = Math.min(await source.prets(pos), fin - pos + 1, 1024 * 1024)
         if (n <= 0) {
-          if (Date.now() - depuis > patience) break
+          await source.manque?.(pos)
+          if (Date.now() - depuis > patience || source.erreur) break
           await pause(attente)
           continue
         }
@@ -438,7 +495,10 @@ function executer(spawn, exe, args, delai) {
  * dossier : où écrire les segments (effacé au démarrage). outils : () => { ffmpeg, ffprobe } ou null s'il manque.
  * max : lectures en même temps. conversions : conversions en même temps. inactivite : sans nouvelles du lecteur, on arrête.
  */
-export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 3, conversions = 1, inactivite = 5 * 60_000, relais = creerRelais() }) {
+/**
+ * fin(id) : une lecture s'arrête (fermée, remplacée ou abandonnée). enPlus(id) : des champs à ajouter à son état.
+ */
+export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 3, conversions = 1, inactivite = 5 * 60_000, relais = creerRelais(), fin = () => {}, enPlus = () => ({}) }) {
   const lectures = new Map()
   let nettoye = null
   let presence = { date: 0, valeur: null }
@@ -460,6 +520,11 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
     l.processus?.kill('SIGKILL')
     l.relais?.retirer()
     l.annuler?.()
+    try {
+      fin(l.id)
+    } catch (e) {
+      console.error(`lecture : ${e.message}`)
+    }
     void rm(l.dossier, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {})
   }
 
@@ -472,7 +537,7 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
   async function lancer(l, preparer, options) {
     try {
       l.etat = 'recherche'
-      const source = await preparer({ etape: (e) => (l.etat = e), arrete: () => l.ferme, noter: (champs) => Object.assign(l, champs) })
+      const source = await preparer({ id: l.id, etape: (e) => (l.etat = e), arrete: () => l.ferme, noter: (champs) => Object.assign(l, champs) })
       if (l.ferme) return
       l.source = source
       l.etat = 'analyse'
@@ -503,7 +568,7 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
         l.processus = null
         if (l.ferme) return
         if (code === 0) l.fini = true
-        else {
+        else if (l.etat !== 'erreur') {
           l.etat = 'erreur'
           l.erreur = 'La préparation de la vidéo a échoué.'
           console.error(`lecture : ffmpeg ${code} ${Buffer.concat(erreurs).toString('utf8').trim().split('\n').at(-1) ?? ''}`)
@@ -512,8 +577,8 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
     } catch (e) {
       if (l.ferme) return
       l.etat = 'erreur'
-      l.erreur = e.statut ? e.message : 'La vidéo n’a pas pu être préparée.'
-      if (!e.statut) console.error(`lecture : ${e.message}`)
+      l.erreur = l.source?.erreur || (e.statut ? e.message : 'La vidéo n’a pas pu être préparée.')
+      if (!e.statut && !l.source?.erreur) console.error(`lecture : ${e.message}`)
     }
   }
 
@@ -541,6 +606,12 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
       const l = lectures.get(id)
       if (!l || l.cle !== cle) throw new Erreur('Cette lecture est terminée.', 404)
       l.vu = Date.now()
+      // Ce que la lecture attend n'arrive pas, malgré les relances : elle s'arrête et le dit.
+      if (l.source?.erreur && l.etat !== 'erreur') {
+        l.etat = 'erreur'
+        l.erreur = l.source.erreur
+        l.processus?.kill('SIGKILL')
+      }
       const liste = lireListe(await readFile(join(l.dossier, 'index.m3u8'), 'utf8').catch(() => ''))
       // Avant que la vidéo soit prête, le torrent suivi (l.suivi) dit déjà sa vitesse et ses sources.
       const t = (await (l.source ?? l.suivi)?.infos().catch(() => null)) ?? null
@@ -564,7 +635,8 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
         /** L'épisode d'après, pour enchaîner (une série seulement). */
         suivant: l.suivant ?? null,
         ...decision,
-        sousTitres: l.source?.complet && r && !l.debut ? r.sousTitres.map((s, n) => ({ n, langue: s.langue, titre: s.titre })) : []
+        sousTitres: l.source?.complet && r && !l.debut ? r.sousTitres.map((s, n) => ({ n, langue: s.langue, titre: s.titre })) : [],
+        ...enPlus(l.id)
       }
     },
     /** Le nom de la version choisie, pour l'afficher. */
@@ -597,6 +669,10 @@ export function creerLectures({ dossier, outils, spawn = lancerProcessus, max = 
       const l = lectures.get(id)
       if (l && l.cle === cle) arreter(l)
     },
+    /** Cette lecture est en cours et appartient à ce compte. */
+    sienne: (id, cle) => lectures.get(id)?.cle === cle,
+    /** La lecture en cours de ce compte, ou null. */
+    deCompte: (cle) => [...lectures.values()].find((l) => l.cle === cle)?.id ?? null,
     /** Combien de lectures, et de conversions, tournent. */
     compter: () => ({ lectures: lectures.size, conversions: [...lectures.values()].filter((l) => l.conversion && l.processus).length }),
     toutFermer() {

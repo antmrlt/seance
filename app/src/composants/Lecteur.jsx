@@ -27,6 +27,10 @@ const ETAPES = {
 
 function texteEtat(infos, branche, attend) {
   if (!infos) return 'Préparation…'
+  // La partie à lire manque alors que le reste du torrent arrive : on dit où en est ce morceau-là, plutôt que d'attendre en silence.
+  const a = infos.torrent?.attendu
+  if (a && infos.etat !== 'erreur' && (!branche || attend))
+    return a.debut ? `Le début du fichier arrive… ${a.presents} morceaux sur ${a.total}` : `La suite du fichier arrive… ${a.presents} morceaux sur ${a.total}`
   if (branche) return attend ? 'Mise en mémoire…' : ''
   if (infos.etat !== 'preparation') return ETAPES[infos.etat] ?? 'Préparation…'
   if (infos.pret) return 'Prêt.'
@@ -46,7 +50,7 @@ const ATTENTE_SUIVANT = 10
  * (sa version est prise s'il n'est ni là ni en route), se propose pendant le générique, et se lance seul à la fin.
  */
 function Lecture({ demande, fermer, enchainer }) {
-  const { prefs } = useSeance()
+  const { prefs, dire } = useSeance()
   const video = useRef(null)
   const session = useRef(null)
   const lecteur = useRef(null)
@@ -109,8 +113,8 @@ function Lecture({ demande, fermer, enchainer }) {
           precharge.current = true
           void api('POST', `series/${s.serie}/episodes/${s.id}/precharger`).catch(() => {})
         }
-        // Une version est prise : le film est désormais dans la liste.
-        if (!pris.current && i.etat !== 'recherche' && i.etat !== 'erreur') {
+        // Une version est prise et elle reste (déjà voulue, ou gardée) : le titre est désormais dans la liste.
+        if (!pris.current && i.etat !== 'recherche' && i.etat !== 'erreur' && !i.ephemere) {
           pris.current = true
           demande.prise?.()
         }
@@ -176,6 +180,20 @@ function Lecture({ demande, fermer, enchainer }) {
     })
   }, [id, infos, forcer, branche])
 
+  /** « Garder » : ce que cette lecture a fait venir reste dans la bibliothèque au lieu de partir à la fermeture. */
+  const [gardeIci, setGardeIci] = useState(false)
+  async function garder() {
+    try {
+      await api('POST', `lecture/${id}/garder`)
+      setGardeIci(true)
+      setInfos((i) => i && { ...i, ephemere: false, garde: true })
+    } catch (e) {
+      dire(e.message, true)
+    }
+  }
+  const garde = gardeIci || Boolean(infos?.garde)
+  const gardable = Boolean(infos?.ephemere) && !garde
+
   const suivant = infos?.suivant ?? null
   const lancerSuivant = () => {
     if (enchaine.current || !suivant) return
@@ -231,11 +249,19 @@ function Lecture({ demande, fermer, enchainer }) {
       >
         {id && infos?.sousTitres?.map((s) => <track key={s.n} kind="subtitles" src={`/flux/${id}/st${s.n}.vtt`} label={s.titre || nomLangue(s.langue)} />)}
       </video>
-      <button type="button" className="lecteur-fermer" onClick={fermer} aria-label="Fermer le lecteur">
-        <Icone nom="effacer" />
-      </button>
+      <div className="lecteur-haut">
+        <button type="button" className="lecteur-fermer" onClick={fermer} aria-label="Fermer le lecteur">
+          <Icone nom="effacer" />
+        </button>
+        {(gardable || garde) && (
+          <button type="button" className="lecteur-garder" onClick={garder} disabled={garde} title="Garder dans la bibliothèque après la lecture">
+            <Icone nom={garde ? 'coche' : 'plus'} taille={16} />
+            {garde ? 'Gardé' : 'Garder'}
+          </button>
+        )}
+      </div>
       {(enAttente || enErreur) && (
-        <div className={`lecteur-etat ${branche ? 'par-dessus' : ''}`} role="status" aria-live="polite">
+        <div className={`lecteur-etat ${branche ? 'par-dessus' : ''} ${branche && (gardable || garde) ? 'sous-garder' : ''}`} role="status" aria-live="polite">
           {!branche && <h2>{demande.titre}</h2>}
           {enErreur ? (
             <p className="souci">{enErreur}</p>
@@ -255,6 +281,8 @@ function Lecture({ demande, fermer, enchainer }) {
               )}
               {!branche && infos?.version && <p className="lecteur-version">{infos.version}</p>}
               {!branche && infos?.conversion && <p className="texte-second">Converti pour ce navigateur pendant la lecture.</p>}
+              {!branche && gardable && <p className="texte-second">Rien ne reste sur le serveur après la lecture, sauf si tu appuies sur Garder.</p>}
+              {!branche && garde && <p className="texte-second">Restera dans ta bibliothèque après la lecture.</p>}
               {t?.bloque && t.pairs === 0 && <p className="souci">{demande.serie ? 'Aucune source ne partage cet épisode pour l’instant.' : 'Aucune source ne partage ce film pour l’instant.'}</p>}
               <div className="boutons">
                 {bloque && (

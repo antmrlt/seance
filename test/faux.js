@@ -186,11 +186,13 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     if (m === 'POST' && c === 'release/push') return [{ rejected: /CAM/.test(corps.title), rejections: ['Quality is not wanted in profile'] }]
     if (m === 'POST' && c === 'customformat') return { id: 5, ...corps }
     if (m === 'POST' && c === 'qualityprofile') return { id: 9, ...corps }
-    if (m === 'POST' && c === 'series') return { id: 77, ...corps }
+    if (m === 'POST' && c === 'series') return (d.surSerie?.(corps), { id: 77, ...corps })
     // Regarder un épisode : ce que fait Sonarr d'une version prise (la mettre dans sa file, la passer à qBittorrent).
     if (m === 'POST' && c === 'release') return d.surPriseSerie?.(corps) ?? {}
     // Retirer de la file : comme le vrai, la version n'y est plus.
     if (m === 'DELETE' && /^queue\/\d+$/.test(c)) return void (d.fileSeries = d.fileSeries.filter((q) => q.id !== Number(c.split('/')[1]))) ?? {}
+    if (m === 'PUT' && c === 'episode/monitor') d.surSuivi?.(corps)
+    if (m === 'DELETE' && /^episodefile\/\d+$/.test(c) && d.fichiersEpisodes) for (const [k, f] of Object.entries(d.fichiersEpisodes)) if (f.id === Number(c.split('/')[1])) delete d.fichiersEpisodes[k]
     if (m !== 'GET') return {}
     if (c === 'series') return d.series
     if (c === 'command') return d.commandes?.shift() ?? []
@@ -222,6 +224,7 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     if (c === 'episode') {
       const id = +url.searchParams.get('seriesId')
       if (id === 77 && !d.episodesCharges) return (d.episodesCharges = true) && []
+      if (d.episodesSerie) return d.episodesSerie(id)
       return [1, 2].flatMap((sn) => [1, 2, 3].map((n) => ({ id: sn * 100 + n, seasonNumber: sn, episodeNumber: n, title: `Épisode ${n}`, airDateUtc: sn === 2 && n === 3 ? '2099-01-01T00:00:00Z' : '2020-01-01T00:00:00Z', hasFile: sn === 1 || Boolean(d.fichiersEpisodes?.[sn * 100 + n]), episodeFileId: sn * 100 + n, monitored: !(sn === 2 && n === 1) })))
     }
     if (c === 'release') return d.releasesSonarr?.(url) ?? [
@@ -290,7 +293,7 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     }
     if (!d.sid || req.headers.cookie !== `SID=s${d.sid}`) return [403, 'Forbidden']
     if (req.method === 'POST') d.appels.push({ chemin: c, corps: Object.fromEntries(p) })
-    const parHash = d.torrents.find((t) => t.hash === (url.searchParams.get('hashes') ?? url.searchParams.get('hash')))
+    const parHash = d.torrents.find((t) => t.hash === (url.searchParams.get('hashes') ?? url.searchParams.get('hash') ?? p.get('hashes') ?? p.get('hash')))
     if (c === 'torrents/info' && url.searchParams.has('hashes')) return [200, parHash ? [parHash] : []]
     if (c === 'torrents/info') return [200, d.torrents.filter((t) => (t.category ?? 'radarr') === url.searchParams.get('category'))]
     // Regarder pendant le téléchargement : les fichiers du torrent et ses morceaux.
@@ -304,6 +307,8 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
         const f = d.torrents.find((t) => t.hash === p.get('hash'))?.fichiers?.find((x) => x.index === Number(i))
         if (f) f.priority = Number(p.get('priority'))
       }
+    if (c === 'torrents/reannounce') d.surRelance?.(parHash)
+    if (c === 'torrents/delete') d.torrents = d.torrents.filter((t) => !p.get('hashes').split('|').includes(t.hash))
     if (c === 'transfer/info') return [200, { dl_info_speed: 5.4 * 1024 ** 2, dl_rate_limit: 0 }]
     if (c === 'app/networkInterfaceList') return [200, d.cartes]
     if (c === 'app/preferences') return [200, { current_network_interface: d.carteLiee }]
@@ -312,7 +317,7 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     return [200, 'v']
   })
   const cle = join(media, 'cle.xml')
-  const config = { patienceEnvoi: patience, patienceMenage: patience, donnees: join(media, 'donnees'), media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
+  const config = { patienceEnvoi: patience, patienceMenage: patience, donnees: join(media, 'donnees'), dossierLecture: join(media, 'lectures'), media, films: join(media, 'films'), series: join(media, 'series'), outils: join(media, 'outils'), radarr: adresse(radarr), sonarr: adresse(sonarr), prowlarr: adresse(prowlarr), tvmaze: adresse(tvmaze), details: { films: `${adresse(details)}/films`, series: `${adresse(details)}/series` }, avis: { pause: 0, allocine: adresse(avis), wikidata: adresse(avis) }, configRadarr: cle, configSonarr: cle, configProwlarr: cle, categorie: 'radarr', categorieSeries: 'sonarr', langueSousTitres: 'fre', qbittorrentExe: 'absent.exe', pauseFlux: 0 }
   let garde = null
   const memoire = coffre ?? { lire: async () => garde, ecrire: async (v) => (garde = v) }
   const qb = creerQb(adresse(qbittorrent), memoire)

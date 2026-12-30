@@ -120,6 +120,6 @@ test('suivant : l’épisode d’après, la saison suivante après le dernier, j
 test('droits : chacun peut regarder un épisode, préparer le suivant, regarder une série pas encore ajoutée', async () => {
   const u = { id: 'x', admin: false, droit: 'serveur' }
   const outils = { gerable: () => false, titreDe: async () => 0 }
-  for (const r of ['series/3/episodes/40/regarder', 'series/3/episodes/41/precharger', 'versions/regarder-serie']) await verifierDroit(u, 'POST', r, null, outils)
+  for (const r of ['series/3/episodes/40/regarder', 'series/3/episodes/41/precharger', 'versions/regarder-serie', `lecture/${'a'.repeat(32)}/garder`]) await verifierDroit(u, 'POST', r, null, outils)
   await assert.rejects(verifierDroit(u, 'POST', 'series/3/versions', null, outils), /administrateur/)
 })

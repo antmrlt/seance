@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 import { verifierDroit } from '../serveur/droits.js'
-import { argumentsFfmpeg, choisirAudio, choisirVersion, creerLectures, creerRelais, lireListe, octetsPrets, plagePieces, pretALire, resumer, sourceFichier, sourceTorrent } from '../serveur/lecture.js'
+import { argumentsFfmpeg, choisirAudio, choisirVersion, creerLectures, creerRelais, DEBUT_BLOQUE, lireListe, octetsPrets, plagePieces, pretALire, resumer, sourceFichier, sourceTorrent } from '../serveur/lecture.js'
 
 const Go = 1024 ** 3
 const Mo = 1024 ** 2
@@ -138,7 +138,7 @@ test('lecture : un torrent dit ses morceaux, puis n’est plus interrogé une fo
   }
   const s = sourceTorrent({ qb, hash: 'a'.repeat(40), chemin: join(tmpdir(), 'absent.mkv'), info: { decalage: 0, taille: 3 * Mo, taillePiece: Mo } })
   assert.equal(await s.prets(0), Mo)
-  assert.deepEqual(await s.infos(), { vitesse: 4 * Mo, pairs: 12, progression: 0.3, bloque: false })
+  assert.deepEqual(await s.infos(), { vitesse: 4 * Mo, pairs: 12, progression: 0.3, bloque: false, attendu: null })
   assert.equal(s.complet, false)
   fini = true
   await new Promise((ok) => setTimeout(ok, 1050))
@@ -148,6 +148,68 @@ test('lecture : un torrent dit ses morceaux, puis n’est plus interrogé une fo
   await new Promise((ok) => setTimeout(ok, 1050))
   await s.prets(0)
   assert.equal(appels, avant)
+})
+
+const attendreQue = async (condition, ms = 3000) => {
+  for (const fin = Date.now() + ms; Date.now() < fin; await new Promise((ok) => setTimeout(ok, 5))) if (await condition()) return
+  throw new Error('trop long')
+}
+
+test('lecture : le début manque alors que le reste arrive : qBittorrent est relancé, puis le début vient', async () => {
+  // Comme sur le serveur : « 00000000220222… », des centaines de morceaux arrivent, jamais les huit premiers.
+  let etats = [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 2, 2, 2]
+  const relances = []
+  const qb = {
+    morceaux: async () => etats,
+    torrent: async () => ({ progress: 0.75, dlspeed: 19 * Mo, num_seeds: 40, state: 'downloading' }),
+    relancer: async (hash, index) => {
+      relances.push([hash, index])
+      etats = etats.map((e, i) => (i === 13 ? 2 : e))
+    }
+  }
+  const s = sourceTorrent({ qb, hash: 'b'.repeat(40), chemin: join(tmpdir(), 'absent.mkv'), info: { decalage: 0, taille: 14 * Mo, taillePiece: Mo }, index: 1, relance: { delai: 40, max: 3, fenetre: 8 * Mo }, frequence: 0 })
+  assert.equal(await s.prets(0), 0)
+  await s.manque(0)
+  assert.deepEqual(relances, [], 'pas tout de suite')
+  await attendreQue(async () => (await s.manque(0), relances.length === 1))
+  assert.deepEqual(relances[0], ['b'.repeat(40), 1])
+  const infos = await s.infos()
+  assert.deepEqual(infos.attendu, { debut: true, presents: 0, total: 8, relances: 1 }, 'le lecteur peut dire où en est le début')
+  // Après la relance, le début arrive : la lecture repart, plus rien n'est attendu.
+  etats = etats.map(() => 2).fill(0, 13)
+  await s.manque(0)
+  assert.ok((await s.prets(0)) > 0)
+  assert.equal((await s.infos()).attendu, null)
+  assert.equal(s.erreur, '')
+})
+
+test('lecture : le début ne vient jamais malgré les relances : erreur au lieu d’attendre sans fin ; sans sources, pas de relance', async () => {
+  let n = 0
+  const relances = []
+  const qb = {
+    // Un morceau de plus à chaque lecture, jamais le premier.
+    morceaux: async () => {
+      const k = ++n
+      return [0, ...Array.from({ length: 300 }, (_, i) => (i < k ? 2 : 0))]
+    },
+    torrent: async () => ({ progress: 0.5, dlspeed: 0, num_seeds: 3, state: 'downloading' }),
+    relancer: async () => relances.push(Date.now())
+  }
+  const s = sourceTorrent({ qb, hash: 'c'.repeat(40), chemin: join(tmpdir(), 'absent.mkv'), info: { decalage: 0, taille: 301 * Mo, taillePiece: Mo }, relance: { delai: 20, max: 2 }, frequence: 0 })
+  await attendreQue(async () => (await s.manque(0), s.erreur))
+  assert.equal(s.erreur, DEBUT_BLOQUE)
+  assert.equal(relances.length, 2)
+  assert.ok(relances[1] - relances[0] >= 25, 'de plus en plus espacé')
+
+  // Rien n'arrive nulle part : ce n'est pas qBittorrent qui se trompe, c'est qu'il n'a personne. On ne le relance pas.
+  const muet = { morceaux: async () => [0, 0, 2], torrent: async () => ({ progress: 0.3, dlspeed: 0, num_seeds: 0, state: 'stalledDL' }), relancer: async () => relances.push(0) }
+  const t = sourceTorrent({ qb: muet, hash: 'd'.repeat(40), chemin: join(tmpdir(), 'absent.mkv'), info: { decalage: 0, taille: 3 * Mo, taillePiece: Mo }, relance: { delai: 10, max: 1 }, frequence: 0 })
+  for (let i = 0; i < 10; i++) {
+    await t.manque(0)
+    await new Promise((ok) => setTimeout(ok, 10))
+  }
+  assert.equal(relances.length, 2)
+  assert.equal(t.erreur, '')
 })
 
 /** Un faux ffmpeg/ffprobe : ffprobe répond la sonde donnée, ffmpeg écrit une liste HLS et tourne jusqu'à ce qu'on l'arrête. */

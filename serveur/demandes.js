@@ -250,6 +250,15 @@ export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilm
       const e = v[type][id]
       return !u || u.admin || Boolean(e && e.neuf === u.id && e.qui.length === 1)
     },
+    /** Les comptes qui ont demandé ce titre. */
+    demandePar: (type, id) => [...(v[type][id]?.qui ?? [])],
+    /** Un titre retiré après avoir été regardé : sa demande part aussi, si personne d'autre ne l'avait faite. */
+    oublierTitre(type, id, compte) {
+      const e = v[type][id]
+      if (!e || e.qui.some((c) => c !== compte)) return
+      delete v[type][id]
+      enregistrer()
+    },
     /** Ce titre sera supprimé du serveur une fois envoyé. */
     passage: (type, id) => Boolean(v[type][id]?.passage),
     /** L'administrateur décide de le garder. */

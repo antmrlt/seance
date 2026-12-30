@@ -9,6 +9,7 @@ import { creerAvis } from './avis.js'
 import { creerDetails } from './details.js'
 import { creerDossiers, dedans, dossiersVideos } from './dossiers.js'
 import { creerDemandes } from './demandes.js'
+import { creerEphemeres } from './ephemere.js'
 import { estAdmin, verifierDroit } from './droits.js'
 import { creerMenageAuto } from './menage.js'
 import { apercu, champs, memeVersion, motif, correspond, dernierEtat, disponibilite, film, filmTrouve, menage, plusLegere, serie, suggestion, telechargements, telechargementsSeries, versions } from './modele.js'
@@ -403,8 +404,68 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
 
   // ---------- regarder maintenant ----------
+  /**
+   * Comme un service de streaming : ce qu'une lecture a fait venir seulement pour être regardé (ephemere.js) est retiré à la
+   * fin. Jamais ce qui était déjà là ou en route, ni ce que quelqu'un d'autre a demandé entre-temps. Rend true quand c'est fait.
+   */
+  async function retirerEphemere(x) {
+    const type = x.type === 'film' ? 'films' : 'series'
+    if (demandes.demandePar(type, x.titre).some((c) => c !== x.compte)) return true
+    const hashes = new Set(x.hashes)
+    const nous = (q) => hashes.has(String(q.downloadId ?? '').toLowerCase()) || x.versions.includes(q.title)
+    /** Retirée de la file avec son torrent et ses données ; un pack n'est retiré qu'une fois pour tous ses épisodes. */
+    const retirerDeLaFile = async (arr, l) => {
+      const vus = new Set()
+      for (const q of l.filter(nous)) {
+        const h = String(q.downloadId ?? '').toLowerCase()
+        if (h) hashes.add(h)
+        if (h && vus.has(h)) continue
+        vus.add(h)
+        await arr('DELETE', `queue/${q.id}?removeFromClient=true&blocklist=false`)
+      }
+    }
+    /** Déjà rangé, le torrent peut encore être dans qBittorrent. */
+    const restes = async () => {
+      for (const h of hashes) if (await qb.torrent(h).catch(() => null)) await qb.supprimer([h])
+    }
+    if (x.type === 'film') {
+      const m = (await radarr('GET', 'movie')).find((f) => f.id === x.titre)
+      if (!m) return true
+      await retirerDeLaFile(radarr, (await file()).filter((q) => q.movieId === x.titre))
+      // Rangé entre-temps : le fichier part aussi (le film n'en avait pas, et personne d'autre ne l'attendait).
+      if (m.hasFile && m.movieFile?.id) await radarr('DELETE', `moviefile/${m.movieFile.id}`)
+      releases.delete(x.titre)
+      await restes()
+      if (x.ajoute) {
+        await radarr('DELETE', `movie/${x.titre}?deleteFiles=true&addImportExclusion=false`)
+        demandes.oublierTitre('films', x.titre, x.compte)
+      } else if (x.suivi) await surveiller(x.titre, false)
+      films.oublier()
+      return true
+    }
+    // La version n'est plus « en train d'être prise » : regardé de nouveau, l'épisode en reprendra une.
+    prisesEpisodes.delete(`${x.titre}:${x.episode}`)
+    if (!(await sonarr('GET', 'series')).some((t) => t.id === x.titre)) return true
+    await retirerDeLaFile(sonarr, (await series.file()).filter((q) => q.seriesId === x.titre))
+    const e = await sonarr('GET', `episode/${x.episode}`).catch(() => null)
+    const fichierEp = e?.hasFile && (e.episodeFileId || e.episodeFile?.id)
+    if (fichierEp) await sonarr('DELETE', `episodefile/${fichierEp}`)
+    await restes()
+    if (x.suivi) await series.lecture.suivreEpisodes(x.titre, [x.episode], false)
+    if (x.ajoute) {
+      // Ajoutée pour regarder : elle part quand plus rien n'y est suivi, rangé ou en route.
+      const [eps, enFile] = await Promise.all([sonarr('GET', `episode?seriesId=${x.titre}`), series.file()])
+      if (!eps.some((y) => y.hasFile || y.monitored) && !enFile.some((q) => q.seriesId === x.titre)) {
+        await series.lecture.retirer(x.titre)
+        demandes.oublierTitre('series', x.titre, x.compte)
+      }
+    }
+    series.liste.oublier()
+    return true
+  }
+  const ephemeres = creerEphemeres({ dossier: config.donnees, retirer: retirerEphemere, grace: () => config.graceEphemere ?? 3 * 60_000, demarrage: config.demarrageEphemere ?? 10 * 60_000 })
   // spawnLecture : un faux ffmpeg, pour les tests.
-  const lectures = creerLectures({ dossier: config.dossierLecture ?? join(tmpdir(), 'seance-lecture'), outils: () => outilsVideo(config), spawn: (...a) => (config.spawnLecture ?? spawn)(...a), max: config.lecturesMax ?? 3, conversions: config.conversionsMax ?? 1 })
+  const lectures = creerLectures({ dossier: config.dossierLecture ?? join(tmpdir(), 'seance-lecture'), outils: () => outilsVideo(config), spawn: (...a) => (config.spawnLecture ?? spawn)(...a), max: config.lecturesMax ?? 3, conversions: config.conversionsMax ?? 1, fin: (id) => ephemeres.finir(id), enPlus: (id) => ephemeres.etat(id) })
   /**
    * Le torrent d'un titre déjà dans la file de qBittorrent : la vidéo arrive dans l'ordre, et la lecture lit ce qui est là.
    * choisir(fichiers placés) : le fichier à lire (la plus grosse vidéo pour un film). prioriser : un épisode, peut-être dans un
@@ -441,8 +502,12 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     const depart = Date.now()
     // Un lien magnet doit d'abord recevoir la liste des fichiers des autres pairs. Personne au bout d'une minute : la version
     // annonçait des sources qu'elle n'a pas (certaines sources gonflent ces nombres), on n'attend pas plus.
+    let enOrdre = false
     for (let i = 0; !arrete(); i++) {
       t = await qb.torrent(hash).catch(() => null)
+      // Dans l'ordre, début et fin d'abord, dès que qBittorrent a le torrent, avant même sa liste de fichiers : sinon il
+      // prend des morceaux au hasard, et le début du fichier peut rester absent longtemps.
+      if (t && !enOrdre) enOrdre = await qb.dansLOrdre(hash).then(() => true, () => false)
       fichiers = t ? await qb.fichiers(hash).catch(() => []) : []
       if (t && fichiers.length) break
       if (t && Date.now() - depart > patienceSources() && !(t.num_seeds || t.num_leechs)) throw sansSources()
@@ -468,12 +533,15 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       if (avant.length) await qb.prioriteFichiers(hash, avant, 1)
     }
     const total = places.reduce((a, f) => a + f.size, 0)
-    const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece }, parFichier: prioriser && choisi.size < 0.9 * total })
+    const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece }, parFichier: prioriser && choisi.size < 0.9 * total, index: choisi.index, relance: { delai: config.relanceDebut ?? 20_000 } })
     noter({ suivi: source })
     etape('debut')
     // Les premiers morceaux : rien de reçu en deux minutes, la version ne vaut pas mieux qu'un torrent sans sources.
     const debut = Date.now()
     while (!arrete() && !(existsSync(source.chemin) && (await source.prets(0)) > 0)) {
+      // Le reste du torrent arrive mais pas le début : qBittorrent est relancé, puis la lecture renonce.
+      await source.manque(0)
+      if (source.erreur) throw new Erreur(source.erreur, 504)
       if (Date.now() - debut > 2 * patienceSources()) {
         const x = await qb.torrent(hash).catch(() => null)
         if (x && !x.downloaded && !x.dlspeed) throw sansSources()
@@ -484,11 +552,14 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
 
   /** Ce que lit un film : son fichier s'il est là, son téléchargement en cours, sinon la version la mieux partagée, prise tout de suite. */
-  const preparerFilm = (id, u, nouveau = false) => async ({ etape, arrete, noter }) => {
+  const preparerFilm = (id, u, nouveau = false) => async ({ id: lecture, etape, arrete, noter }) => {
     let envoye = false
+    const cle = `f:${id}`
     try {
       const m = await radarr('GET', `movie/${id}`)
       noter({ titre: m.title })
+      // Déjà venu pour une lecture finie il y a un instant (rouverte, reprise après une veille) : il est à celle-ci.
+      ephemeres.adopter(lecture, { cle })
       if (m.hasFile) {
         const chemin = videoAdmise(m.movieFile.path)
         const infos = chemin && (await stat(chemin).catch(() => null))
@@ -498,6 +569,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       }
       if ((await qb.etat()) !== 'ok') throw new Erreur('Connecte qBittorrent dans Séance pour regarder un film pendant qu’il se télécharge.', 409)
       const essayees = new Set()
+      /** Pas voulu avant (ni suivi, ni dans la liste) : ce qui est pris pour le regarder sera retiré, sauf « Garder ». */
+      const suiviAvant = Boolean(m.monitored) && !nouveau
       // Une version abandonnée peut rester un instant dans la file de Radarr : elle n'est pas reprise.
       const dansLaFile = async () => (await file().catch(() => [])).find((q) => q.movieId === id && q.downloadId && !essayees.has(q.title))
       for (let essai = 1; ; essai++) {
@@ -516,9 +589,10 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
             choix = null
           }
           if (!choix) throw new Erreur(essayees.size ? 'Les versions les mieux partagées n’ont en fait personne pour les envoyer. Réessaie plus tard.' : 'Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite.', 400)
+          if (!suiviAvant) ephemeres.noter(lecture, { cle, type: 'film', titre: id, compte: u?.id ?? null, versions: [choix.title], suivi: true, ajoute: nouveau })
+          envoye = true
           if (arrete()) return null
           noter({ version: choix.title })
-          envoye = true
           releases.delete(id)
           films.oublier()
           etape('envoi')
@@ -528,7 +602,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
             q = await dansLaFile()
           }
           if (!q) throw new Erreur('Radarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
-        }
+        } else ephemeres.adopter(lecture, { cle, hash: q.downloadId })
+        ephemeres.torrent(cle, q.downloadId)
         noter({ version: q.title })
         try {
           return await preparerTorrent(q.downloadId, { etape, arrete, noter })
@@ -603,12 +678,15 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
    * mieux partagée, prise tout de suite. cible : { id } ou { saison, numero }. nouveau : la série vient d'être ajoutée pour ça ;
    * rien de pris, elle est retirée.
    */
-  const preparerEpisode = (serieId, cible, nouveau = false) => async ({ etape, arrete, noter }) => {
+  const preparerEpisode = (serieId, cible, nouveau = false, u = null) => async ({ id: lecture, etape, arrete, noter }) => {
     let aGarder = false
     try {
       const [s, eps] = await Promise.all([sonarr('GET', `series/${serieId}`), nouveau ? series.lecture.serieChargee(serieId) : series.lecture.episodesDe(serieId)])
       const e = eps.find((x) => (cible.id ? x.id === cible.id : x.seasonNumber === cible.saison && x.episodeNumber === cible.numero))
       if (!e) throw new Erreur('Épisode introuvable.', 404)
+      const cle = `e:${serieId}:${e.id}`
+      // L'épisode suivant préparé pendant le précédent, ou une lecture rouverte : ce qu'elle avait pris est à celle-ci.
+      ephemeres.adopter(lecture, { cle })
       noter({ titre: `${s.title} S${N2(e.seasonNumber)}E${N2(e.episodeNumber)}` })
       const n = episodeSuivant(eps, e)
       noter({ suivant: n && { serie: serieId, id: n.id, saison: n.seasonNumber, numero: n.episodeNumber, titre: n.title ?? '', serieTitre: s.title, pret: Boolean(n.hasFile) } })
@@ -627,8 +705,9 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
         let q = await dansLaFileSeries(serieId, e.id, essayees)
         if (!q) {
           const choix = await prendreEpisode(serieId, e, eps, s, arrete, essayees)
-          // Prise (même si le lecteur vient de se fermer) : l'épisode arrive, la série reste.
+          // Prise (même si le lecteur vient de se fermer) : la série reste le temps de la lecture. Pas voulu avant : retiré à la fin.
           if (choix) aGarder = true
+          if (choix && (nouveau || !e.monitored)) ephemeres.noter(lecture, { cle, type: 'episode', titre: serieId, episode: e.id, compte: u?.id ?? null, versions: [choix.title], suivi: !e.monitored, ajoute: nouveau })
           if (arrete()) return null
           if (!choix) throw new Erreur(essayees.size ? 'Les versions les mieux partagées n’ont en fait personne pour les envoyer. Réessaie plus tard.' : 'Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite.', 400)
           noter({ version: choix.title })
@@ -638,7 +717,8 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
             q = await dansLaFileSeries(serieId, e.id, essayees)
           }
           if (!q) throw new Erreur('Sonarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
-        }
+        } else ephemeres.adopter(lecture, { cle, hash: q.downloadId })
+        ephemeres.torrent(cle, q.downloadId)
         aGarder = true
         noter({ version: q.title })
         try {
@@ -729,22 +809,25 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     'POST films/:id/chercher': async ([id], { taille }) => void (await chercher(id, taille === 'leger')),
     /** Regarder un film de la liste : tout de suite s'il est là, sinon pendant qu'il arrive. */
     'POST films/:id/regarder': async ([id], corps, __, u) => ({ lecture: await lectures.ouvrir(cleLecture(u), preparerFilm(id, u), optionsLecture(corps)) }),
-    /** Regarder un film pas encore ajouté : il est ajouté, la version la mieux partagée est prise, et il reste ensuite dans la liste. */
+    /** Regarder un film pas encore ajouté : il est ajouté, la version la mieux partagée est prise ; il repart à la fin, sauf « Garder ». */
     'POST versions/regarder': async (_, { tmdbId, profil, langue, ...corps }, __, u) => {
       if (!(await lectures.disponible())) throw new Erreur('ffmpeg est introuvable : impossible de préparer la vidéo.', 400)
       const { id, nouveau } = await ajouter({ tmdbId, profil, langue, recherche: false })
       return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerFilm(id, u, nouveau), optionsLecture(corps)) }
     },
     /** Regarder un épisode d'une série de la liste : tout de suite s'il est là, sinon pendant qu'il arrive. */
-    'POST series/:id/episodes/:e/regarder': async ([id, e], corps, __, u) => ({ lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { id: e }), optionsLecture(corps)) }),
+    'POST series/:id/episodes/:e/regarder': async ([id, e], corps, __, u) => ({ lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { id: e }, false, u), optionsLecture(corps)) }),
     /** L'épisode suivant se prépare pendant qu'on regarde celui-ci : sa version est prise s'il n'est ni là ni en route. */
-    'POST series/:id/episodes/:e/precharger': async ([id, ep]) => {
+    'POST series/:id/episodes/:e/precharger': async ([id, ep], _, __, u) => {
       const eps = await series.lecture.episodesDe(id)
       const e = eps.find((x) => x.id === ep)
       if (!e) throw new Erreur('Épisode introuvable.', 404)
       if (e.hasFile) return { etat: 'pret' }
       if (await dansLaFileSeries(id, e.id)) return { etat: 'route' }
-      return { etat: (await prendreEpisode(id, e, eps, await sonarr('GET', `series/${id}`))) ? 'envoye' : 'introuvable' }
+      const choix = await prendreEpisode(id, e, eps, await sonarr('GET', `series/${id}`))
+      // Pas voulu avant : préparé pour la lecture en cours, il part avec elle s'il n'est pas regardé.
+      if (choix && !e.monitored) ephemeres.noter(lectures.deCompte(cleLecture(u)), { cle: `e:${id}:${e.id}`, type: 'episode', titre: id, episode: e.id, compte: u?.id ?? null, versions: [choix.title], suivi: true, precharge: true })
+      return { etat: choix ? 'envoye' : 'introuvable' }
     },
     /** Regarder un épisode d'une série pas encore ajoutée : elle est ajoutée, cet épisode seul suivi, comme « Télécharger un épisode ». */
     'POST versions/regarder-serie': async (_, { tvdbId, profil, langue, episodes, ...corps }, __, u) => {
@@ -753,7 +836,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       if (!(await lectures.disponible())) throw new Erreur('ffmpeg est introuvable : impossible de préparer la vidéo.', 400)
       const { id, nouveau } = await series.lecture.ajouter({ tvdbId, profil, langue, recherche: false, aLaPiece: true })
       try {
-        return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { saison: v.saison, numero: v.numero }, nouveau), optionsLecture(corps)) }
+        return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerEpisode(id, { saison: v.saison, numero: v.numero }, nouveau, u), optionsLecture(corps)) }
       } catch (e) {
         if (nouveau) await series.lecture.retirer(id)
         throw e
@@ -761,6 +844,13 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     },
     'GET lecture/:session': ([s], _, params, u) => lectures.etat(s, cleLecture(u), Math.max(0, Number(params.get('position')) || 0)),
     'DELETE lecture/:session': ([s], _, __, u) => lectures.fermer(s, cleLecture(u)),
+    /** « Garder » : ce que cette lecture a fait venir reste dans la bibliothèque après sa fin. */
+    'POST lecture/:session/garder': ([s], _, __, u) => {
+      if (!lectures.sienne(s, cleLecture(u))) throw new Erreur('Cette lecture est terminée.', 404)
+      ephemeres.garder(s)
+      films.oublier()
+      series.liste.oublier()
+    },
 
     'GET decouverte': async () => {
       const connus = new Set((await films()).map((m) => m.tmdbId))
@@ -939,6 +1029,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     demandes,
     vpn,
     lectures,
+    ephemeres,
     /** utilisateur : qui le demande, null s'il n'y a pas de comptes (démonstration, tests). */
     async traiter(methode, chemin, corps, params, utilisateur = null) {
       for (const r of table) {

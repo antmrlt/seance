@@ -7,9 +7,10 @@ const LIRE = /^(etat|recherche(\/series)?|(films|series)\/lookup\/\d+|profils|ve
 const DEMANDER = /^POST (films|series|versions\/(choisir|regarder)(-serie)?|avis\/notes|series\/\d+\/(saisons|episodes)\/\d+\/chercher)$/
 /**
  * Regarder : chacun ses lectures. Lancer le téléchargement d'un film déjà dans la liste reste à qui le gère (vérifié en lançant).
- * Un épisode qui manque, comme « Relancer » : chacun peut le faire venir, et préparer le suivant.
+ * Un épisode qui manque, comme « Relancer » : chacun peut le faire venir, et préparer le suivant. « Garder » ce que sa
+ * lecture a fait venir : seulement la sienne (vérifié par la route).
  */
-const REGARDER = /^(POST films\/\d+\/regarder|POST series\/\d+\/episodes\/\d+\/(regarder|precharger)|(GET|DELETE) lecture\/[0-9a-f]{32})$/
+const REGARDER = /^(POST films\/\d+\/regarder|POST series\/\d+\/episodes\/\d+\/(regarder|precharger)|(GET|DELETE) lecture\/[0-9a-f]{32}|POST lecture\/[0-9a-f]{32}\/garder)$/
 const LE_SIEN = /^(?:DELETE (films|series)\/(\d+)|POST (films|series)\/(\d+)\/(?:versions|chercher)|POST (films)\/(\d+)\/sous-titres\/chercher|PUT (films)\/(\d+)\/pistes|PUT (series)\/(\d+)\/(?:saisons|episodes)\/\d+)$/
 /** Sa liste Letterboxd : chaque compte a la sienne. */
 const SA_LISTE = /^(PUT|DELETE) decouverte\/liste$/

@@ -101,6 +101,21 @@ export function creerQb(base, coffre) {
       if (!t.seq_dl) await appel('torrents/toggleSequentialDownload', { hashes: hash })
       if (!t.f_l_piece_prio) await appel('torrents/toggleFirstLastPiecePrio', { hashes: hash })
     },
+    /**
+     * Le début d'un fichier n'arrive pas alors que le reste du torrent avance : « dans l'ordre » et « début et fin d'abord »
+     * sont coupés puis remis (l'API ne fait que les inverser), le fichier repasse en tête, et le torrent s'annonce de nouveau.
+     */
+    async relancer(hash, index = null) {
+      const t = (await (await appel(`torrents/info?hashes=${encodeURIComponent(hash)}`)).json())[0]
+      if (!t) return
+      const inverser = (quoi) => appel(quoi, { hashes: hash })
+      if (t.seq_dl) await inverser('torrents/toggleSequentialDownload')
+      await inverser('torrents/toggleSequentialDownload')
+      if (t.f_l_piece_prio) await inverser('torrents/toggleFirstLastPiecePrio')
+      await inverser('torrents/toggleFirstLastPiecePrio')
+      if (Number.isInteger(index)) await appel('torrents/filePrio', { hash, id: String(index), priority: '7' })
+      await appel('torrents/reannounce', { hashes: hash })
+    },
     /** La priorité de fichiers du torrent (index) : 0 ignoré, 1 normale, 6 haute, 7 maximale. */
     prioriteFichiers: (hash, index, priorite) => appel('torrents/filePrio', { hash, id: index.join('|'), priority: String(priorite) }),
     pause: (hash) => selon('torrents/pause', 'torrents/stop', { hashes: hash }),

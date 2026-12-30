@@ -93,9 +93,9 @@ In **Settings**, under **Network and devices**, turn on “Other devices”, sca
 
 ## Watch now
 
-On a film's page, **Watch now** starts the film while it downloads. Séance picks the best-seeded version (1080p H.264 when there is one), asks qBittorrent to download it in order, and plays it in the browser as soon as enough is ahead. The film still lands in your library as usual. A film already there has a **Watch** button.
+On a film's page, **Watch now** starts the film while it downloads. Séance picks the best-seeded version (1080p H.264 when there is one), asks qBittorrent to download it in order, and plays it in the browser as soon as enough is ahead. Like a streaming service, nothing stays afterwards: when you close the player, what Séance downloaded only to watch is deleted (the download and its files, and the film itself if it was added for this), unless you press **Keep** in the player. A film or an episode already on disk or already wanted (monitored), or a download someone had already started, is never deleted. A film already there has a **Watch** button.
 
-Series work the same way, episode by episode: an episode already on its way (alone or inside a season pack) is reused, otherwise Sonarr grabs the best-seeded single episode, or a season pack when the single episode is poorly seeded. Inside a pack, only the episode's file is put first in qBittorrent; the rest of the pack still completes. The next episode gets ready halfway through and starts on its own at the end.
+Series work the same way, episode by episode: an episode already on its way (alone or inside a season pack) is reused, otherwise Sonarr grabs the best-seeded single episode, or a season pack when the single episode is poorly seeded. Inside a pack, only the episode's file is put first in qBittorrent; the rest of the pack still completes. The next episode gets ready halfway through and starts on its own at the end. A next episode prepared but never watched is deleted too.
 
 Phones play it too: ffmpeg turns the video into HLS, copied as is when it is H.264 with AAC sound, converted otherwise (720p on a phone, 1080p at most). One conversion runs at a time. ffmpeg is in the Docker image; on Windows, it comes with the subtitles (Services page). The [documentation](https://antmrlt.github.io/seance-site/docs/#watch) gives the details and the limits.
 
