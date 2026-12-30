@@ -1,0 +1,263 @@
+import { useEffect, useRef, useState } from 'react'
+import { useSeance } from '../App.jsx'
+import { S } from '../langue.js'
+import { api, debit, duree, pct } from '../outils.js'
+import { Icone } from './Icone.jsx'
+import { nomLangue } from './Pistes.jsx'
+
+/** Un téléphone ou une tablette : la vidéo convertie y est en 720p, plus légère à envoyer. */
+const petitEcran = () => matchMedia('(max-width: 900px), (pointer: coarse)').matches
+/** Safari (Mac, iPhone, iPad) lit le HLS lui-même ; ailleurs, hls.js le donne au lecteur. */
+function surApple() {
+  const ua = navigator.userAgent
+  return /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari\//.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua))
+}
+const HLS = 'application/vnd.apple.mpegurl'
+
+const ETAPES = {
+  recherche: 'Recherche de la version la mieux partagée…',
+  envoi: 'Radarr envoie le téléchargement à qBittorrent…',
+  attente: 'qBittorrent se connecte aux sources…',
+  debut: 'Arrivée des premiers morceaux…',
+  analyse: 'Lecture du fichier…',
+  preparation: 'Mise en mémoire…'
+}
+
+function texteEtat(infos, branche, attend) {
+  if (!infos) return 'Préparation…'
+  if (branche) return attend ? 'Mise en mémoire…' : ''
+  if (infos.etat !== 'preparation') return ETAPES[infos.etat] ?? 'Préparation…'
+  if (infos.pret) return 'Prêt.'
+  return infos.attente ? `Lecture possible dans environ ${duree(infos.attente)}` : 'Mise en mémoire…'
+}
+
+function Lecture({ demande, fermer }) {
+  const { prefs } = useSeance()
+  const video = useRef(null)
+  const session = useRef(null)
+  const lecteur = useRef(null)
+  /** Où en est le lecteur, en secondes depuis le début de cette lecture. */
+  const position = useRef(0)
+  /** La seconde du film où cette lecture commence. */
+  const depart = useRef(0)
+  const pris = useRef(false)
+  const [id, setId] = useState('')
+  const [infos, setInfos] = useState(null)
+  const [erreur, setErreur] = useState('')
+  const [branche, setBranche] = useState(false)
+  const [forcer, setForcer] = useState(false)
+  const [bloque, setBloque] = useState(false)
+  const [attend, setAttend] = useState(false)
+
+  const detacher = () => {
+    lecteur.current?.()
+    lecteur.current = null
+  }
+
+  /** Une lecture neuve. debut : reprendre là (la précédente a expiré pendant que le téléphone dormait). */
+  async function ouvrir(debut = 0) {
+    try {
+      const r = await api('POST', demande.chemin, { ...demande.corps, hauteur: petitEcran() ? 720 : 1080, audio: prefs?.langue === 'vf' ? 'fr' : '', debut })
+      session.current = r.lecture
+      position.current = 0
+      depart.current = debut
+      setId(r.lecture)
+    } catch (e) {
+      setErreur(e.message)
+    }
+  }
+
+  useEffect(() => {
+    void ouvrir()
+    return () => {
+      detacher()
+      if (session.current) void api('DELETE', `lecture/${session.current}`).catch(() => {})
+    }
+  }, [])
+
+  // Toutes les 2 secondes : où en est le téléchargement, et le serveur sait que l'on regarde encore.
+  useEffect(() => {
+    if (!id) return
+    let fini = false
+    const lire = async () => {
+      try {
+        const i = await api('GET', `lecture/${id}?position=${Math.floor(position.current)}`)
+        if (fini) return
+        setInfos(i)
+        // Une version est prise : le film est désormais dans la liste.
+        if (!pris.current && i.etat !== 'recherche' && i.etat !== 'erreur') {
+          pris.current = true
+          demande.prise?.()
+        }
+      } catch (e) {
+        if (fini || e.statut !== 404) return
+        // Lecture arrêtée par le serveur (longue absence) : on repart d'où l'on était.
+        fini = true
+        const reprise = depart.current + position.current
+        detacher()
+        setBranche(false)
+        setInfos(null)
+        void ouvrir(reprise)
+      }
+    }
+    void lire()
+    const m = setInterval(lire, 2000)
+    return () => {
+      fini = true
+      clearInterval(m)
+    }
+  }, [id])
+
+  // Assez d'avance (ou « Lancer quand même ») : la vidéo est donnée au lecteur.
+  useEffect(() => {
+    if (!id || branche || infos?.etat !== 'preparation' || !infos.segments || !(infos.pret || forcer)) return
+    setBranche(true)
+    const v = video.current
+    const url = `/flux/${id}/index.m3u8`
+    let hls = null
+    let fini = false
+    lecteur.current = () => {
+      fini = true
+      hls?.destroy()
+      v.removeAttribute('src')
+      v.load()
+    }
+    const lancer = () => v.play().catch(() => setBloque(true))
+    if (surApple() && v.canPlayType(HLS)) {
+      // Une liste qui grandit : Safari pourrait partir de la fin.
+      v.addEventListener('loadedmetadata', () => v.currentTime > 1 && (v.currentTime = 0), { once: true })
+      v.src = url
+      void lancer()
+      return
+    }
+    void import('hls.js/light').then(({ default: Hls }) => {
+      if (fini) return
+      if (!Hls.isSupported()) {
+        if (v.canPlayType(HLS)) {
+          v.src = url
+          return void lancer()
+        }
+        return setErreur('Ce navigateur ne sait pas lire cette vidéo.')
+      }
+      hls = new Hls({ startPosition: 0, enableWorker: false, lowLatencyMode: false, maxBufferLength: 60, backBufferLength: 120, manifestLoadingMaxRetry: 6, levelLoadingMaxRetry: 6, fragLoadingMaxRetry: 6 })
+      hls.on(Hls.Events.ERROR, (_, d) => {
+        if (!d.fatal) return
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
+        else setErreur('La vidéo ne se charge plus. Ferme le lecteur puis réessaie.')
+      })
+      hls.loadSource(url)
+      hls.attachMedia(v)
+      void lancer()
+    })
+  }, [id, infos, forcer, branche])
+
+  const t = infos?.torrent
+  const enAttente = !branche || attend || bloque
+  const texte = texteEtat(infos, branche, attend)
+  const chiffres = t
+    ? [
+        ['D’avance', infos.avance > 0 ? duree(infos.avance) : '0 min'],
+        ['Vitesse', debit(t.vitesse)],
+        ['Sources', String(t.pairs)],
+        ['Téléchargé', pct(t.progression)]
+      ]
+    : []
+  const enErreur = erreur || (infos?.etat === 'erreur' && S(infos.erreur))
+
+  return (
+    <div className="lecteur">
+      <video
+        ref={video}
+        className="lecteur-video"
+        controls={branche}
+        playsInline
+        preload="auto"
+        onTimeUpdate={(e) => (position.current = e.currentTarget.currentTime)}
+        onWaiting={() => setAttend(true)}
+        onPlaying={() => (setAttend(false), setBloque(false))}
+      >
+        {id && infos?.sousTitres?.map((s) => <track key={s.n} kind="subtitles" src={`/flux/${id}/st${s.n}.vtt`} label={s.titre || nomLangue(s.langue)} />)}
+      </video>
+      <button type="button" className="lecteur-fermer" onClick={fermer} aria-label="Fermer le lecteur">
+        <Icone nom="effacer" />
+      </button>
+      {(enAttente || enErreur) && (
+        <div className={`lecteur-etat ${branche ? 'par-dessus' : ''}`} role="status" aria-live="polite">
+          {!branche && <h2>{demande.titre}</h2>}
+          {enErreur ? (
+            <p className="souci">{enErreur}</p>
+          ) : (
+            <>
+              {texte && <p>{texte}</p>}
+              {!bloque && <div className="fil-attente" aria-hidden="true" />}
+              {chiffres.length > 0 && (
+                <dl className="lecteur-chiffres">
+                  {chiffres.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {!branche && infos?.version && <p className="lecteur-version">{infos.version}</p>}
+              {!branche && infos?.conversion && <p className="texte-second">Converti pour ce navigateur pendant la lecture.</p>}
+              {t?.bloque && t.pairs === 0 && <p className="souci">Aucune source ne partage ce film pour l’instant.</p>}
+              <div className="boutons">
+                {bloque && (
+                  <button type="button" className="bouton ambre" onClick={() => (setBloque(false), void video.current.play().catch(() => setBloque(true)))}>
+                    <Icone nom="lecture" taille={16} />
+                    Lancer la lecture
+                  </button>
+                )}
+                {!branche && infos?.segments > 0 && !infos.pret && (
+                  <button type="button" className="bouton discret" onClick={() => setForcer(true)} title="La lecture risque de s’arrêter le temps que la suite arrive.">
+                    Lancer quand même
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Le lecteur de « Regarder maintenant », par-dessus tout, en plein écran.
+ * demande : { n, titre, chemin ('films/12/regarder' ou 'versions/regarder'), corps, prise() } ou null. prise : une version est en route.
+ */
+export function Lecteur({ demande, fermer }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const d = ref.current
+    if (demande && !d.open) d.showModal()
+    if (!demande && d.open) d.close()
+  }, [demande])
+  // React fait remonter « close » aux fenêtres du dessous : seule celle-ci compte.
+  return (
+    <dialog ref={ref} className="lecteur-fenetre" aria-label={demande?.titre ?? ''} onClose={(e) => e.target === ref.current && fermer()}>
+      {demande && <Lecture key={demande.n} demande={demande} fermer={fermer} />}
+    </dialog>
+  )
+}
+
+/** Le bouton des fiches. Sans ffmpeg sur le serveur, il dit pourquoi au lieu de lancer la lecture (un téléphone n'affiche pas les bulles). */
+export function BoutonRegarder({ regarder, libelle = 'Regarder maintenant', classe = 'discret', disabled = false }) {
+  const { etat, dire } = useSeance()
+  if (!etat) return null
+  const possible = etat.regarder === true
+  return (
+    <button
+      type="button"
+      className={`bouton ${classe} ${possible ? '' : 'indisponible'}`}
+      onClick={() => (possible ? regarder() : dire('Pour regarder ici, le serveur a besoin de ffmpeg : installe les sous-titres depuis la page Services.', true))}
+      disabled={disabled}
+      title="La lecture commence pendant le téléchargement, dès qu’il y a assez d’avance."
+    >
+      <Icone nom="lecture" taille={16} />
+      {libelle}
+    </button>
+  )
+}

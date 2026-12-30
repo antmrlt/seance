@@ -441,3 +441,11 @@ test('versions : l’actuelle reste reconnue quand le fichier a été renommé',
   assert.equal(corps.filter((v) => v.actuelle).length, 1)
   assert.match(corps.find((v) => v.actuelle).titre ?? corps.find((v) => v.actuelle).title, /1080p.x265/)
 })
+
+test('regarder : une lecture inconnue ne sert rien, et l’état dit si ffmpeg est là', async () => {
+  const id = 'a'.repeat(32)
+  assert.equal(await brut(`/flux/${id}/index.m3u8`, {}), 404)
+  assert.equal(await brut(`/flux/${id}/../../package.json`, {}), 404)
+  assert.equal((await api('GET', `lecture/${id}`)).statut, 404)
+  assert.equal(typeof (await api('GET', 'etat')).corps.regarder, 'boolean')
+})

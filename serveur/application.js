@@ -1,7 +1,8 @@
 // Ce que l'interface peut demander. Chaque route renvoie du JSON.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { readFile, statfs } from 'node:fs/promises'
+import { readFile, stat, statfs } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { creerArr, Erreur } from './arr.js'
 import { creerAvis } from './avis.js'
@@ -15,6 +16,7 @@ import { creerFlux } from './decouverte.js'
 import { creerListes } from './liste.js'
 import { creerRemplacements } from './remplacement.js'
 import { creerLivraisons } from './livraisons.js'
+import { choisirVersion, cleLecture, creerLectures, outilsVideo, sourceFichier, sourceTorrent } from './lecture.js'
 import { ecrireLangues, lireLangues } from './langues.js'
 import { creerEssais } from './essais.js'
 import { creerVpn } from './vpn.js'
@@ -358,7 +360,9 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       systeme: admin && sys.status === 'fulfilled' ? sys.value : null,
       docker: Boolean(config.docker),
       jellyfin: Boolean(config.docker?.jellyfin),
-      vpn: (admin && vpn?.resume()) || null
+      vpn: (admin && vpn?.resume()) || null,
+      /** ffmpeg est là : on peut regarder un film ici, même pendant son téléchargement. */
+      regarder: await lectures.disponible().catch(() => false)
     }
   }
 
@@ -397,6 +401,93 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     const q = (await (type === 'films' ? file() : series.file())).find((x) => x.id === id)
     return (type === 'films' ? q?.movieId : q?.seriesId) ?? 0
   }
+
+  // ---------- regarder maintenant ----------
+  // spawnLecture : un faux ffmpeg, pour les tests.
+  const lectures = creerLectures({ dossier: config.dossierLecture ?? join(tmpdir(), 'seance-lecture'), outils: () => outilsVideo(config), spawn: (...a) => (config.spawnLecture ?? spawn)(...a), max: config.lecturesMax ?? 3, conversions: config.conversionsMax ?? 1 })
+  const VIDEO = /\.(mkv|mp4|m4v|avi|mov|ts|webm|wmv)$/i
+
+  /** Le torrent d'un film déjà dans la file de qBittorrent : la vidéo arrive dans l'ordre, et la lecture lit ce qui est là. */
+  async function preparerTorrent(brut, { etape, arrete, noter }) {
+    const hash = brut.toLowerCase()
+    etape('attente')
+    let t = null
+    let fichiers = []
+    // Un lien magnet doit d'abord recevoir la liste des fichiers des autres pairs.
+    for (let i = 0; !arrete(); i++) {
+      t = await qb.torrent(hash).catch(() => null)
+      fichiers = t ? await qb.fichiers(hash).catch(() => []) : []
+      if (t && fichiers.length) break
+      if (i >= 300) throw new Erreur('qBittorrent n’a pas encore reçu ce torrent. Réessaie dans un moment.', 504)
+      await pause(2000)
+    }
+    if (arrete()) return null
+    if (/^(paused|stopped)/i.test(t.state)) await qb.reprendre(hash)
+    await qb.dansLOrdre(hash)
+    const { piece_size: taillePiece } = await qb.proprietes(hash)
+    // Le plus gros fichier vidéo ; sa place dans le torrent dit quels morceaux le contiennent.
+    let decalage = 0
+    let choisi = null
+    for (const f of [...fichiers].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+      // Torrent v2 : chaque fichier commence au début d'un morceau.
+      const debut = f.piece_range && Math.floor(decalage / taillePiece) !== f.piece_range[0] ? f.piece_range[0] * taillePiece : decalage
+      if (VIDEO.test(f.name) && (!choisi || f.size > choisi.size)) choisi = { ...f, decalage: debut }
+      decalage = debut + f.size
+    }
+    if (!choisi) throw new Erreur('Ce téléchargement ne contient pas de vidéo.', 400)
+    const chemin = videoAdmise(join(t.save_path, choisi.name))
+    if (!chemin) throw new Erreur('Ce téléchargement est hors du dossier des médias : Séance ne peut pas le lire.', 400)
+    const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece } })
+    noter({ suivi: source })
+    etape('debut')
+    while (!arrete() && !(existsSync(source.chemin) && (await source.prets(0)) > 0)) await pause(1500)
+    return source
+  }
+
+  /** Ce que lit un film : son fichier s'il est là, son téléchargement en cours, sinon la version la mieux partagée, prise tout de suite. */
+  const preparerFilm = (id, u, nouveau = false) => async ({ etape, arrete, noter }) => {
+    let envoye = false
+    try {
+      const m = await radarr('GET', `movie/${id}`)
+      noter({ titre: m.title })
+      if (m.hasFile) {
+        const chemin = videoAdmise(m.movieFile.path)
+        const infos = chemin && (await stat(chemin).catch(() => null))
+        if (!infos?.isFile()) throw new Erreur('Le fichier est introuvable sur le PC.', 404)
+        noter({ version: m.movieFile.sceneName ?? m.movieFile.relativePath ?? '' })
+        return sourceFichier(chemin, infos.size)
+      }
+      if ((await qb.etat()) !== 'ok') throw new Erreur('Connecte qBittorrent dans Séance pour regarder un film pendant qu’il se télécharge.', 409)
+      const dansLaFile = async () => (await file().catch(() => [])).find((q) => q.movieId === id && q.downloadId)
+      let q = await dansLaFile()
+      if (!q) {
+        if (!nouveau && !demandes.gerable(u, 'films', id)) throw new Erreur('Quelqu’un d’autre a demandé ce film : seul l’administrateur peut lancer son téléchargement.', 403)
+        const choix = choisirVersion(await releasesDe(id, true), m.runtime)
+        if (!choix) throw new Erreur('Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite.', 400)
+        if (arrete()) return null
+        noter({ version: choix.title })
+        if (!m.monitored) await surveiller(id, true)
+        await radarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
+        envoye = true
+        releases.delete(id)
+        films.oublier()
+        etape('envoi')
+        // Radarr passe le torrent à qBittorrent, puis l'inscrit dans sa file : quelques secondes.
+        for (let i = 0; i < 60 && !q && !arrete(); i++) {
+          await pause(2000)
+          q = await dansLaFile()
+        }
+        if (!q) throw new Erreur('Radarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
+      }
+      noter({ version: q.title })
+      return await preparerTorrent(q.downloadId, { etape, arrete, noter })
+    } finally {
+      // Un film ajouté pour être regardé, puis rien de pris : il ne reste pas dans la liste.
+      if (nouveau && !envoye) await radarr('DELETE', `movie/${id}?deleteFiles=false&addImportExclusion=false`).catch(() => {}).then(() => films.oublier())
+    }
+  }
+  /** hauteur : 720 pour un téléphone. audio : la langue d'interface à préférer (fr, en, es, de). debut : reprendre à cette seconde. */
+  const optionsLecture = ({ hauteur, audio, debut }) => ({ hauteur: hauteur === 720 ? 720 : 1080, langue: ['fr', 'en', 'es', 'de'].includes(audio) ? audio : '', debut: Math.max(0, Math.floor(Number(debut) || 0)) })
 
   const flux = creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste })
   const listesLetterboxd = creerListes({ dossier: config.donnees, radarr, films, planifier, dispoDe, controleFilm, ...config.letterboxd })
@@ -469,6 +560,16 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       }
     },
     'POST films/:id/chercher': async ([id], { taille }) => void (await chercher(id, taille === 'leger')),
+    /** Regarder un film de la liste : tout de suite s'il est là, sinon pendant qu'il arrive. */
+    'POST films/:id/regarder': async ([id], corps, __, u) => ({ lecture: await lectures.ouvrir(cleLecture(u), preparerFilm(id, u), optionsLecture(corps)) }),
+    /** Regarder un film pas encore ajouté : il est ajouté, la version la mieux partagée est prise, et il reste ensuite dans la liste. */
+    'POST versions/regarder': async (_, { tmdbId, profil, langue, ...corps }, __, u) => {
+      if (!(await lectures.disponible())) throw new Erreur('ffmpeg est introuvable : impossible de préparer la vidéo.', 400)
+      const { id, nouveau } = await ajouter({ tmdbId, profil, langue, recherche: false })
+      return { id, lecture: await lectures.ouvrir(cleLecture(u), preparerFilm(id, u, nouveau), optionsLecture(corps)) }
+    },
+    'GET lecture/:session': ([s], _, params, u) => lectures.etat(s, cleLecture(u), Math.max(0, Number(params.get('position')) || 0)),
+    'DELETE lecture/:session': ([s], _, __, u) => lectures.fermer(s, cleLecture(u)),
 
     'GET decouverte': async () => {
       const connus = new Set((await films()).map((m) => m.tmdbId))
@@ -619,7 +720,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
   }
 
   /** :hash → empreinte de torrent, :nom → nom de service, sinon un nombre. */
-  const MOTIFS = { hash: '([0-9a-fA-F]{40,64})', nom: '([a-z]+)' }
+  const MOTIFS = { hash: '([0-9a-fA-F]{40,64})', nom: '([a-z]+)', session: '([0-9a-f]{32})' }
   const table = Object.entries(routes).map(([cle, action]) => {
     const [methode, chemin] = cle.split(' ')
     const noms = [...chemin.matchAll(/:(\w+)/g)].map((m) => m[1])
@@ -646,6 +747,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     menage: menageAuto,
     demandes,
     vpn,
+    lectures,
     /** utilisateur : qui le demande, null s'il n'y a pas de comptes (démonstration, tests). */
     async traiter(methode, chemin, corps, params, utilisateur = null) {
       for (const r of table) {

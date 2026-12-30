@@ -78,10 +78,10 @@ export function creerDemandes({ dossier, radarr, sonarr, films, series, fileFilm
   /** Avant une demande : l'état des lieux. Renvoie ce qu'il faut noter une fois la demande acceptée. */
   async function preparer(u, methode, route, corps) {
     if (!u || methode === 'GET') return null
-    const ajout = /^(films|series|versions\/choisir(-serie)?)$/.test(route)
+    const ajout = /^(films|series|versions\/(choisir(-serie)?|regarder))$/.test(route)
     const ici = corps?.ici === true || (ajout ? false : undefined)
     const quoi = `${methode} ${route}`
-    if (quoi === 'POST films' || quoi === 'POST versions/choisir') {
+    if (quoi === 'POST films' || quoi === 'POST versions/choisir' || quoi === 'POST versions/regarder') {
       const deja = (await films()).find((m) => m.tmdbId === Number(corps?.tmdbId))
       return (r) => noter('films', r?.id, u, { neuf: !deja, ici })
     }

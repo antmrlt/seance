@@ -1285,3 +1285,43 @@ Droit inconnu. | Unknown right. | Permiso desconocido. | Unbekanntes Recht.
 Arrive sur cet appareil dès que c’est prêt, puis disparaît du serveur. | Arrives on this device as soon as it is ready, then disappears from the server. | Llega a este dispositivo en cuanto está listo y luego desaparece del servidor. | Kommt auf diesem Gerät an, sobald es bereit ist, und verschwindet dann vom Server.
 Version : {0} | Version: {0} | Versión: {0} | Version: {0}
 Version : au choix de Séance | Version: Séance chooses | Versión: la elige Séance | Version: Séance wählt aus
+
+# --- regarder maintenant
+Regarder | Watch | Ver | Ansehen
+Regarder maintenant | Watch now | Ver ahora | Jetzt ansehen
+Recherche de la version la mieux partagée… | Looking for the best-seeded version… | Buscando la versión más compartida… | Die am besten geteilte Version wird gesucht…
+Radarr envoie le téléchargement à qBittorrent… | Radarr is sending the download to qBittorrent… | Radarr está enviando la descarga a qBittorrent… | Radarr übergibt den Download an qBittorrent…
+qBittorrent se connecte aux sources… | qBittorrent is connecting to peers… | qBittorrent se está conectando a las fuentes… | qBittorrent verbindet sich mit den Quellen…
+Arrivée des premiers morceaux… | First pieces arriving… | Llegan los primeros fragmentos… | Die ersten Teile kommen an…
+Mise en mémoire… | Buffering… | Cargando en memoria… | Wird gepuffert…
+Préparation… | Preparing… | Preparando… | Wird vorbereitet…
+Prêt. | Ready. | Listo. | Bereit.
+Lecture possible dans environ {0} | Ready to play in about {0} | Se podrá ver en unos {0} | Abspielbar in etwa {0}
+Ce navigateur ne sait pas lire cette vidéo. | This browser cannot play this video. | Este navegador no puede reproducir este vídeo. | Dieser Browser kann dieses Video nicht abspielen.
+La vidéo ne se charge plus. Ferme le lecteur puis réessaie. | The video stopped loading. Close the player and try again. | El vídeo ha dejado de cargar. Cierra el reproductor y vuelve a intentarlo. | Das Video lädt nicht mehr. Schließe den Player und versuche es erneut.
+D’avance | Ahead | Por delante | Im Voraus
+Vitesse | Speed | Velocidad | Geschwindigkeit
+Téléchargé | Downloaded | Descargado | Heruntergeladen
+Fermer le lecteur | Close the player | Cerrar el reproductor | Player schließen
+Converti pour ce navigateur pendant la lecture. | Converted for this browser while it plays. | Convertido para este navegador durante la reproducción. | Wird während der Wiedergabe für diesen Browser umgewandelt.
+Aucune source ne partage ce film pour l’instant. | Nobody is sharing this film right now. | Nadie comparte esta película por ahora. | Derzeit teilt niemand diesen Film.
+Lancer la lecture | Start playback | Iniciar la reproducción | Wiedergabe starten
+La lecture risque de s’arrêter le temps que la suite arrive. | Playback may pause while the rest arrives. | La reproducción puede detenerse mientras llega el resto. | Die Wiedergabe kann anhalten, bis der Rest da ist.
+Lancer quand même | Start anyway | Iniciar de todos modos | Trotzdem starten
+Pour regarder ici, le serveur a besoin de ffmpeg : installe les sous-titres depuis la page Services. | To watch here, the server needs ffmpeg: install subtitles from the Services page. | Para verlo aquí, el servidor necesita ffmpeg: instala los subtítulos desde la página Servicios. | Zum Ansehen hier braucht der Server ffmpeg: Installiere die Untertitel auf der Seite Dienste.
+La lecture commence pendant le téléchargement, dès qu’il y a assez d’avance. | Playback starts while downloading, as soon as enough is ahead. | La reproducción empieza durante la descarga, en cuanto hay suficiente adelantado. | Die Wiedergabe beginnt während des Downloads, sobald genug Vorsprung da ist.
+Ce téléchargement ne contient pas de vidéo. | This download contains no video. | Esta descarga no contiene ningún vídeo. | Dieser Download enthält kein Video.
+Ce téléchargement est hors du dossier des médias : Séance ne peut pas le lire. | This download is outside the media folder: Séance cannot read it. | Esta descarga está fuera de la carpeta de medios: Séance no puede leerla. | Dieser Download liegt außerhalb des Medienordners: Séance kann ihn nicht lesen.
+Connecte qBittorrent dans Séance pour regarder un film pendant qu’il se télécharge. | Connect qBittorrent in Séance to watch a film while it downloads. | Conecta qBittorrent en Séance para ver una película mientras se descarga. | Verbinde qBittorrent in Séance, um einen Film während des Downloads anzusehen.
+Quelqu’un d’autre a demandé ce film : seul l’administrateur peut lancer son téléchargement. | Someone else requested this film: only the administrator can start its download. | Otra persona pidió esta película: solo el administrador puede iniciar su descarga. | Jemand anderes hat diesen Film angefragt: Nur der Administrator kann den Download starten.
+Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite. | No version accepted by your profile is seeded enough to watch right away. | Ninguna versión aceptada por tu perfil está lo bastante compartida para verla ya. | Keine von deinem Profil akzeptierte Version ist gut genug geteilt, um sie sofort anzusehen.
+Radarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment. | Radarr has not passed the download to qBittorrent yet. Try again in a moment. | Radarr aún no ha pasado la descarga a qBittorrent. Vuelve a intentarlo en un momento. | Radarr hat den Download noch nicht an qBittorrent übergeben. Versuche es gleich noch einmal.
+qBittorrent n’a pas encore reçu ce torrent. Réessaie dans un moment. | qBittorrent has not received this torrent yet. Try again in a moment. | qBittorrent aún no ha recibido este torrent. Vuelve a intentarlo en un momento. | qBittorrent hat diesen Torrent noch nicht erhalten. Versuche es gleich noch einmal.
+Ce fichier ne contient pas de vidéo lisible. | This file contains no playable video. | Este archivo no contiene ningún vídeo reproducible. | Diese Datei enthält kein abspielbares Video.
+Une autre lecture convertit déjà une vidéo pour son appareil. Réessaie quand elle sera finie. | Another viewer's video is already being converted. Try again when it is done. | Otra reproducción ya está convirtiendo un vídeo para su dispositivo. Vuelve a intentarlo cuando termine. | Eine andere Wiedergabe wandelt bereits ein Video um. Versuche es erneut, wenn sie fertig ist.
+La préparation de la vidéo a échoué. | Preparing the video failed. | La preparación del vídeo ha fallado. | Die Vorbereitung des Videos ist fehlgeschlagen.
+La vidéo n’a pas pu être préparée. | The video could not be prepared. | No se ha podido preparar el vídeo. | Das Video konnte nicht vorbereitet werden.
+Trop de lectures en cours sur le serveur. Réessaie dans un moment. | Too many videos are playing on the server. Try again in a moment. | Hay demasiadas reproducciones en el servidor. Vuelve a intentarlo en un momento. | Zu viele Wiedergaben auf dem Server. Versuche es gleich noch einmal.
+Cette lecture est terminée. | This playback has ended. | Esta reproducción ha terminado. | Diese Wiedergabe ist beendet.
+ffmpeg est introuvable : impossible de préparer la vidéo. | ffmpeg was not found: the video cannot be prepared. | No se encuentra ffmpeg: no se puede preparar el vídeo. | ffmpeg wurde nicht gefunden: Das Video kann nicht vorbereitet werden.
+ffmpeg n’a pas pu démarrer. | ffmpeg could not start. | ffmpeg no ha podido iniciarse. | ffmpeg konnte nicht starten.

@@ -1,4 +1,4 @@
-# L'image de Séance (x86-64 et ARM 64 bits) : le serveur, l'interface compilée ici, et ffmpeg pour les sous-titres.
+# L'image de Séance (x86-64 et ARM 64 bits) : le serveur, l'interface compilée ici, et ffmpeg pour les sous-titres et « Regarder maintenant ».
 
 # L'interface est la même pour toutes les machines : compilée sur celle qui construit, sans émulation.
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS interface

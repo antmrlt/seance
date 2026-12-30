@@ -17,6 +17,7 @@ Séance installs qBittorrent, Prowlarr, Radarr and Sonarr, links them together a
 - **Discover** current titles that your sources actually have, with their AlloCiné or TMDB rating.
 - **Arrivals** followed live, from search to subtitles, with pause and cancel.
 - **Subtitles** in your languages, synced to the voices and added to the file.
+- **Watch now**: start a film while it downloads, on a computer or a phone. Séance takes the best-seeded version and plays it as soon as enough is ahead.
 - **VPN**, optional: if it drops, nothing downloads.
 - **Phone and other PCs**: scan a QR code to open Séance on your network.
 - **Server**: open to the Internet over HTTPS, protected by a password or a passkey.
@@ -89,6 +90,12 @@ docker compose exec qbittorrent curl -s https://api.ipify.org
 ## From a phone or another PC
 
 In **Settings**, under **Network and devices**, turn on “Other devices”, scan the QR code and sign in with an account. Both devices must be on the same network. This connection is not encrypted: use it at home only, with a password you do not use elsewhere.
+
+## Watch now
+
+On a film's page, **Watch now** starts the film while it downloads. Séance picks the best-seeded version (1080p H.264 when there is one), asks qBittorrent to download it in order, and plays it in the browser as soon as enough is ahead. The film still lands in your library as usual. A film already there has a **Watch** button.
+
+Phones play it too: ffmpeg turns the video into HLS, copied as is when it is H.264 with AAC sound, converted otherwise (720p on a phone, 1080p at most). One conversion runs at a time. ffmpeg is in the Docker image; on Windows, it comes with the subtitles (Services page). The [documentation](https://antmrlt.github.io/seance-site/docs/#watch) gives the details and the limits.
 
 ## Accounts
 

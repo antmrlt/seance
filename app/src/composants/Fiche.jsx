@@ -8,6 +8,7 @@ import { useDernier } from './Dialogue.jsx'
 import { Etapes } from './Etapes.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
+import { BoutonRegarder, Lecteur } from './Lecteur.jsx'
 import { nomLangue, Pistes } from './Pistes.jsx'
 import { PanneauVersions, useVersions } from './Versions.jsx'
 
@@ -36,6 +37,7 @@ function Contenu({ f, fermer }) {
   // Un film déjà là : ses versions ne sont cherchées que si on veut en changer.
   const [changer, setChanger] = useState(false)
   const [pistes, setPistes] = useState(false)
+  const [lecture, setLecture] = useState(null)
   const t = parFilm.get(f.id)
   const arrivee = etat ? arrivees(etat).find((a) => a.film.id === f.id) : null
   const st = f.sousTitres
@@ -47,6 +49,9 @@ function Contenu({ f, fermer }) {
     infos.push(['Sous-titres', st.choix && st.etat === 'encours' ? 'Changement en cours' : st.langues.length || st.autres.length ? `${liste([...st.langues, ...st.autres])}${details}${st.manquantes.length ? ` · manquant : ${minuscule(liste(st.manquantes))}` : ''}` : SOUS_TITRES[st.etat]])
   }
   const avecVersions = f.gerable && (['introuvable', 'arrete'].includes(f.etat) || (f.etat === 'pret' && changer))
+  // Là, en route, ou à lancer par qui gère ce film : la lecture commence pendant le téléchargement.
+  const regardable = ['pret', 'telechargement'].includes(f.etat) || (f.gerable && ['introuvable', 'arrete'].includes(f.etat))
+  const regarder = () => setLecture({ n: Date.now(), titre: f.titre, chemin: `films/${f.id}/regarder`, corps: {} })
 
   const supprimer = () =>
     agir(async () => {
@@ -63,6 +68,7 @@ function Contenu({ f, fermer }) {
       infos={<span>{[f.annee, dureeFilm(f.duree), f.genres?.map(genre).join(', '), f.langue && `VO ${langue(f.langue)}`].filter(Boolean).join(' · ')}</span>}
       actions={
         <>
+          {regardable && <BoutonRegarder regarder={regarder} libelle={f.etat === 'pret' ? 'Regarder' : 'Regarder maintenant'} classe={f.etat === 'pret' ? 'discret' : 'ambre'} />}
           <ActionPrincipale film={f} telechargement={t} petit={false} />
           {f.gerable && f.etat === 'pret' && !changer && (
             <button type="button" className="bouton discret" onClick={() => setChanger(true)}>
@@ -119,6 +125,7 @@ function Contenu({ f, fermer }) {
         </section>
       )}
       {st && <Pistes f={f} ouvert={pistes} fermer={() => setPistes(false)} />}
+      <Lecteur demande={lecture} fermer={() => setLecture(null)} />
     </GrandEcran>
   )
 }

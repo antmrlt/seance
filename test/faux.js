@@ -286,7 +286,15 @@ export async function demarrer({ patience, port = 0, coffre, systeme = true, ann
     }
     if (!d.sid || req.headers.cookie !== `SID=s${d.sid}`) return [403, 'Forbidden']
     if (req.method === 'POST') d.appels.push({ chemin: c, corps: Object.fromEntries(p) })
+    const parHash = d.torrents.find((t) => t.hash === (url.searchParams.get('hashes') ?? url.searchParams.get('hash')))
+    if (c === 'torrents/info' && url.searchParams.has('hashes')) return [200, parHash ? [parHash] : []]
     if (c === 'torrents/info') return [200, d.torrents.filter((t) => (t.category ?? 'radarr') === url.searchParams.get('category'))]
+    // Regarder pendant le téléchargement : les fichiers du torrent et ses morceaux.
+    if (c === 'torrents/files') return [200, parHash?.fichiers ?? []]
+    if (c === 'torrents/properties') return [200, { piece_size: parHash?.taillePiece ?? 1024 ** 2, save_path: parHash?.save_path }]
+    if (c === 'torrents/pieceStates') return [200, parHash?.morceaux ?? []]
+    if (c === 'torrents/toggleSequentialDownload' && parHash) parHash.seq_dl = !parHash.seq_dl
+    if (c === 'torrents/toggleFirstLastPiecePrio' && parHash) parHash.f_l_piece_prio = !parHash.f_l_piece_prio
     if (c === 'transfer/info') return [200, { dl_info_speed: 5.4 * 1024 ** 2, dl_rate_limit: 0 }]
     if (c === 'app/networkInterfaceList') return [200, d.cartes]
     if (c === 'app/preferences') return [200, { current_network_interface: d.carteLiee }]

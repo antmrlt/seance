@@ -87,6 +87,20 @@ export function creerQb(base, coffre) {
     torrents: async (categorie) => (await appel(`torrents/info?category=${encodeURIComponent(categorie)}`)).json(),
     transfert: async () => (await appel('transfer/info')).json(),
     version: async () => (await (await appel('app/version')).text()).replace(/^v/, ''),
+    /** Un torrent par son empreinte, ou null. */
+    torrent: async (hash) => (await (await appel(`torrents/info?hashes=${encodeURIComponent(hash)}`)).json())[0] ?? null,
+    /** Les fichiers du torrent : name, size, piece_range, dans l'ordre du torrent. */
+    fichiers: async (hash) => (await appel(`torrents/files?hash=${encodeURIComponent(hash)}`)).json(),
+    proprietes: async (hash) => (await appel(`torrents/properties?hash=${encodeURIComponent(hash)}`)).json(),
+    /** L'état de chaque morceau : 0 absent, 1 en cours, 2 téléchargé. */
+    morceaux: async (hash) => (await appel(`torrents/pieceStates?hash=${encodeURIComponent(hash)}`)).json(),
+    /** Pour regarder pendant le téléchargement : dans l'ordre, le début et la fin d'abord. Ces deux réglages s'inversent. */
+    async dansLOrdre(hash) {
+      const t = (await (await appel(`torrents/info?hashes=${encodeURIComponent(hash)}`)).json())[0]
+      if (!t) return
+      if (!t.seq_dl) await appel('torrents/toggleSequentialDownload', { hashes: hash })
+      if (!t.f_l_piece_prio) await appel('torrents/toggleFirstLastPiecePrio', { hashes: hash })
+    },
     pause: (hash) => selon('torrents/pause', 'torrents/stop', { hashes: hash }),
     reprendre: (hash) => selon('torrents/resume', 'torrents/start', { hashes: hash }),
     supprimer: (hashes) => appel('torrents/delete', { hashes: hashes.join('|'), deleteFiles: 'true' }),

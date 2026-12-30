@@ -5,6 +5,7 @@ import { BoutonIci } from './BoutonIci.jsx'
 import { useDernier } from './Dialogue.jsx'
 import { FenetreFilm, GrandEcran } from './GrandEcran.jsx'
 import { Icone } from './Icone.jsx'
+import { BoutonRegarder, Lecteur } from './Lecteur.jsx'
 import { PanneauVersions, useVersions, VersionPrise } from './Versions.jsx'
 
 /** Ce que cherchent les sources. null si rien n'existe encore. */
@@ -16,9 +17,12 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
   const cible = useMemo(() => cibleDe(s), [cle])
   const versions = useVersions({ cible: ajoute ? null : cible, prefs, termine: () => marquer(s) })
   const [prise, setPrise] = useState('')
+  const [lecture, setLecture] = useState(null)
   const voulue = versions.liste.find((v) => v.guid === prise)
   // La version conseillée est déjà choisie.
   const choisie = voulue ?? versions.conseil
+  // Ajouté au moment de regarder : la version la mieux partagée est prise, le film reste ensuite dans la liste.
+  const regarder = () => setLecture({ n: Date.now(), titre: s.titre, chemin: 'versions/regarder', corps: { tmdbId: s.tmdbId, profil: prefs.profil, langue: prefs.langue }, prise: () => marquer(s) })
   const infos = [s.annee, dureeFilm(s.duree), s.genres?.map(genre).join(', '), s.langue && `VO ${langue(s.langue)}`]
 
   return (
@@ -42,6 +46,7 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
           <BoutonIci prendre={() => (choisie ? versions.choisir(choisie, true) : ajouter(s, true))} disabled={bloque || Boolean(versions.envoi)} />
           </div>
         )}
+        {!ajoute && !bloque && <BoutonRegarder regarder={regarder} disabled={Boolean(versions.envoi)} />}
         </>
       }
     >
@@ -51,6 +56,7 @@ function Contenu({ s, fermer, prefs, ajoute, ajouter, marquer, bloque }) {
           <PanneauVersions versions={versions} page={{ prise: choisie, prendre: (v) => setPrise(v.guid), verbe: 'Ajouter', bouton: Boolean(voulue), ici: true }} />
         </section>
       )}
+      <Lecteur demande={lecture} fermer={() => setLecture(null)} />
     </GrandEcran>
   )
 }

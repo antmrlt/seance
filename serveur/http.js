@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { basename, extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream'
+import { cleLecture } from './lecture.js'
 
 /** L'interface compilée (`npm run build` l'écrit depuis app/). */
 const INTERFACE = resolve(import.meta.dirname, '..', 'interface')
@@ -22,7 +23,7 @@ const TYPES = {
 /** Sans les deux « publickey-credentials », pas de clé d'accès. */
 const PERMISSIONS = 'camera=(), geolocation=(), microphone=(), payment=(), usb=(), publickey-credentials-create=(self), publickey-credentials-get=(self)'
 const SECURITE = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com https://static.tvmaze.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com https://static.tvmaze.com; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -51,15 +52,18 @@ async function lireCorps(req, max = 200_000) {
   return corps
 }
 
-/** Envoie une vidéo à enregistrer sur l'appareil. Les reprises (Range) marchent : un film pèse des gigaoctets. */
-async function envoyer(req, res, chemin, suivi) {
+/**
+ * Envoie une vidéo à enregistrer sur l'appareil. Les reprises (Range) marchent : un film pèse des gigaoctets.
+ * type : un morceau de lecture (HLS) à lire dans la page, pas à enregistrer.
+ */
+async function envoyer(req, res, chemin, suivi, type = null) {
   const infos = await stat(chemin).catch(() => null)
   if (!infos?.isFile()) throw Object.assign(new Error('Le fichier est introuvable sur le PC.'), { statut: 404 })
   const nom = basename(chemin)
   const entetes = {
     ...SECURITE,
-    'Content-Type': 'application/octet-stream',
-    'Content-Disposition': `attachment; filename="${nom.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nom).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+    'Content-Type': type ?? 'application/octet-stream',
+    ...(!type && { 'Content-Disposition': `attachment; filename="${nom.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nom).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}` }),
     'Accept-Ranges': 'bytes'
   }
   let debut = 0
@@ -169,6 +173,15 @@ export function creerServeur(application, { porte = null, compte = null, domaine
         const [type, id, episode] = [video[1], Number(video[2]), Number(video[3] ?? 0)]
         const suivi = compte && application.demandes.envoi(compte.utilisateur(client), type, id, episode)
         return await envoyer(req, res, await application.fichier(type, id, episode), suivi)
+      }
+      // Ce que lit le lecteur de « Regarder maintenant » : la liste HLS, ses segments, les sous-titres. Seulement à qui l'a lancée.
+      const flux = ['GET', 'HEAD'].includes(req.method) && /^\/flux\/([0-9a-f]{32})\/([a-z0-9.]{1,20})$/.exec(url.pathname)
+      if (flux) {
+        if (porte && !compte && !porte.connecte(req)) return json(401, { erreur: 'Saisis d’abord le code dans Séance.' })
+        if (compte && !compte.session(client)) return json(401, { erreur: 'Connecte-toi d’abord dans Séance.' })
+        if (![undefined, 'same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return json(403, { erreur: 'Accès refusé.' })
+        const f = await application.lectures.fichier(flux[1], flux[2], cleLecture(compte ? compte.utilisateur(client) : null))
+        return await envoyer(req, res, f.chemin, null, f.type)
       }
       // Seuls les fichiers de l'interface, d'un type connu, sont servis : rien au-dessus du dossier.
       let chemin = null
