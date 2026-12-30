@@ -397,6 +397,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     return (type === 'films' ? q?.movieId : q?.seriesId) ?? 0
   }
 
+  const flux = creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste })
   const routes = {
     'GET etat': etat,
     ...(livraisons && { 'GET livraisons': async (_, __, params) => livraisons(params) }),
@@ -605,7 +606,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
       await prowlarr('DELETE', `indexer/${id}`)
       sources.oublier()
     },
-    ...creerFlux({ config, radarr, sonarr, prowlarr, films, series: series.liste }).routes,
+    ...flux.routes,
     ...series.routes,
     ...creerSousTitres({ config, filmDe, admise: videoAdmise, enCours: async (id) => { const e = (await lireSousTitres())[id]; return e?.etat === 'debut' && Date.now() - Date.parse(e.date) < 1800_000 }, oublier: () => films.oublier() }).routes,
     ...creerDossiers({ config, radarr, sonarr, oublier: () => (films.oublier(), series.liste.oublier()) }).routes,
@@ -638,6 +639,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     fichier,
     remplacements,
     titres,
+    decouverte: { surveiller: flux.surveiller },
     menage: menageAuto,
     demandes,
     vpn,

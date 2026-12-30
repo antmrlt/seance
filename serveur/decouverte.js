@@ -105,9 +105,10 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
   async function travailler(liste) {
     let chercheEncore = true
     avancement = { fait: 0, total: liste.length, reste: 0 }
-    // Une recherche à la fois : chacune interroge toutes les sources.
-    const chercheur = (async () => {
-      for (const r of liste) {
+    // Deux recherches à la fois : chacune interroge toutes les sources, Prowlarr dose ensuite pour chacune.
+    const file = [...liste]
+    const chercher = async () => {
+      for (let r = file.shift(); r; r = file.shift()) {
         try {
           const l = await prowlarr('GET', `search?query=${encodeURIComponent(r.q)}&type=${r.type === 'film' ? 'movie' : 'search'}&categories=${r.type === 'film' ? 2000 : 5000}&limit=100`, undefined, 90000)
           const versions = l.filter((x) => (x.seeders ?? 0) >= 1 && x.protocol !== 'usenet').map((x) => [x.title, x.size ?? 0, x.seeders])
@@ -120,12 +121,14 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
           rates.set(r.cle, Date.now())
         }
         avancement.fait++
-        await pause(config.pauseFlux ?? 1500)
+        await pause(config.pauseFlux ?? 500)
       }
+    }
+    const chercheur = Promise.all([chercher(), chercher()]).then(() => {
       chercheEncore = false
-    })()
+    })
 
-    // Trois films et trois séries à la fois, chacun de leur côté : une réponse lente ne retient pas l'autre.
+    // Cinq films et cinq séries à la fois, chacun de leur côté : une réponse lente ne retient pas l'autre.
     const reste = { film: 0, serie: 0 }
     const reconnaitreTout = async (type) => {
       const passes = new Set()
@@ -142,7 +145,7 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
         reste[type] = file.length + enCours.size
         avancement.reste = reste.film + reste.serie
         if (!file.length && !enCours.size && !chercheEncore) break
-        if (!file.length || enCours.size >= 3) {
+        if (!file.length || enCours.size >= 5) {
           await (enCours.size ? Promise.race(enCours) : pause(300))
           continue
         }
@@ -218,6 +221,14 @@ export function creerFlux({ config, radarr, sonarr, prowlarr, films, series }) {
   }
 
   return {
+    /** L'exploration tourne seule, au démarrage puis chaque heure : la page trouve tout prêt au lieu de la lancer. */
+    surveiller(ms = HEURE) {
+      const d = setTimeout(explorer, 30_000)
+      const m = setInterval(explorer, ms)
+      d.unref()
+      m.unref()
+      return () => (clearTimeout(d), clearInterval(m))
+    },
     routes: {
       /** v : la version déjà reçue par l'interface ; rien n'est renvoyé tant qu'elle n'a pas changé. */
       'GET decouverte/sources': async (_, __, params) => {

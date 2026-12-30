@@ -67,6 +67,7 @@ serveur.listen(config.port, '0.0.0.0', async () => {
   imports.surveiller()
   application.titres.surveiller()
   application.menage.surveiller()
+  application.decouverte.surveiller()
   application.demandes.surveiller()
   if (!acces) {
     if (accesReseau) console.log('SEANCE_ACCES_RESEAU est ignoré : avec SEANCE_DOMAINE, on entre par le compte.')

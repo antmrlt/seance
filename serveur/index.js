@@ -54,6 +54,7 @@ serveur.on('listening', () => {
   systeme.surveiller()
   application.titres.surveiller()
   application.menage.surveiller()
+  application.decouverte.surveiller()
   application.demandes.surveiller()
   if (process.platform === 'win32') {
     montrerIcone({
