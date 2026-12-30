@@ -410,16 +410,26 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
    * choisir(fichiers placés) : le fichier à lire (la plus grosse vidéo pour un film). prioriser : un épisode, peut-être dans un
    * pack : son fichier passe en tête, les autres restent à télécharger ensuite pour que le pack se termine.
    */
+  const patienceSources = () => config.patienceSources ?? 60_000
+  const sansSources = () => Object.assign(new Erreur('Personne ne partage cette version.', 504), { sansSources: true })
+  /** Combien de versions essayer quand elles n'ont pas de sources, avant de renoncer. */
+  const ESSAIS = 3
+  /** Une version sans sources quitte la file, va dans la liste noire, et n'est pas remplacée par Radarr ou Sonarr d'eux-mêmes. */
+  const abandonner = (arr, q) => arr('DELETE', `queue/${q.id}?removeFromClient=true&blocklist=true&skipRedownload=true`).catch(() => {})
+
   async function preparerTorrent(brut, { etape, arrete, noter }, { choisir = fichierFilm, prioriser = false } = {}) {
     const hash = brut.toLowerCase()
     etape('attente')
     let t = null
     let fichiers = []
-    // Un lien magnet doit d'abord recevoir la liste des fichiers des autres pairs.
+    const depart = Date.now()
+    // Un lien magnet doit d'abord recevoir la liste des fichiers des autres pairs. Personne au bout d'une minute : la version
+    // annonçait des sources qu'elle n'a pas (certaines sources gonflent ces nombres), on n'attend pas plus.
     for (let i = 0; !arrete(); i++) {
       t = await qb.torrent(hash).catch(() => null)
       fichiers = t ? await qb.fichiers(hash).catch(() => []) : []
       if (t && fichiers.length) break
+      if (t && Date.now() - depart > patienceSources() && !(t.num_seeds || t.num_leechs)) throw sansSources()
       if (i >= 300) throw new Erreur('qBittorrent n’a pas encore reçu ce torrent. Réessaie dans un moment.', 504)
       await pause(2000)
     }
@@ -445,7 +455,15 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     const source = sourceTorrent({ qb, hash, chemin, info: { decalage: choisi.decalage, taille: choisi.size, taillePiece }, parFichier: prioriser && choisi.size < 0.9 * total })
     noter({ suivi: source })
     etape('debut')
-    while (!arrete() && !(existsSync(source.chemin) && (await source.prets(0)) > 0)) await pause(1500)
+    // Les premiers morceaux : rien de reçu en deux minutes, la version ne vaut pas mieux qu'un torrent sans sources.
+    const debut = Date.now()
+    while (!arrete() && !(existsSync(source.chemin) && (await source.prets(0)) > 0)) {
+      if (Date.now() - debut > 2 * patienceSources()) {
+        const x = await qb.torrent(hash).catch(() => null)
+        if (x && !x.downloaded && !x.dlspeed) throw sansSources()
+      }
+      await pause(1500)
+    }
     return source
   }
 
@@ -463,29 +481,41 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
         return sourceFichier(chemin, infos.size)
       }
       if ((await qb.etat()) !== 'ok') throw new Erreur('Connecte qBittorrent dans Séance pour regarder un film pendant qu’il se télécharge.', 409)
-      const dansLaFile = async () => (await file().catch(() => [])).find((q) => q.movieId === id && q.downloadId)
-      let q = await dansLaFile()
-      if (!q) {
-        if (!nouveau && !demandes.gerable(u, 'films', id)) throw new Erreur('Quelqu’un d’autre a demandé ce film : seul l’administrateur peut lancer son téléchargement.', 403)
-        const choix = choisirVersion(await releasesDe(id, true), m.runtime)
-        if (!choix) throw new Erreur('Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite.', 400)
-        if (arrete()) return null
-        noter({ version: choix.title })
-        if (!m.monitored) await surveiller(id, true)
-        await radarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
-        envoye = true
-        releases.delete(id)
-        films.oublier()
-        etape('envoi')
-        // Radarr passe le torrent à qBittorrent, puis l'inscrit dans sa file : quelques secondes.
-        for (let i = 0; i < 60 && !q && !arrete(); i++) {
-          await pause(2000)
-          q = await dansLaFile()
+      const essayees = new Set()
+      // Une version abandonnée peut rester un instant dans la file de Radarr : elle n'est pas reprise.
+      const dansLaFile = async () => (await file().catch(() => [])).find((q) => q.movieId === id && q.downloadId && !essayees.has(q.title))
+      for (let essai = 1; ; essai++) {
+        let q = await dansLaFile()
+        if (!q) {
+          if (!nouveau && !demandes.gerable(u, 'films', id)) throw new Erreur('Quelqu’un d’autre a demandé ce film : seul l’administrateur peut lancer son téléchargement.', 403)
+          const choix = choisirVersion((await releasesDe(id, true)).filter((r) => !essayees.has(r.title)), m.runtime)
+          if (!choix) throw new Erreur(essayees.size ? 'Les versions les mieux partagées n’ont en fait personne pour les envoyer. Réessaie plus tard.' : 'Aucune version acceptée par ton profil n’est assez partagée pour la regarder tout de suite.', 400)
+          if (arrete()) return null
+          noter({ version: choix.title })
+          if (!m.monitored) await surveiller(id, true)
+          await radarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
+          envoye = true
+          releases.delete(id)
+          films.oublier()
+          etape('envoi')
+          // Radarr passe le torrent à qBittorrent, puis l'inscrit dans sa file : quelques secondes.
+          for (let i = 0; i < 60 && !q && !arrete(); i++) {
+            await pause(2000)
+            q = await dansLaFile()
+          }
+          if (!q) throw new Erreur('Radarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
         }
-        if (!q) throw new Erreur('Radarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
+        noter({ version: q.title })
+        try {
+          return await preparerTorrent(q.downloadId, { etape, arrete, noter })
+        } catch (e) {
+          if (!e.sansSources || essai >= ESSAIS) throw e
+          essayees.add(q.title)
+          await abandonner(radarr, q)
+          releases.delete(id)
+          etape('autre')
+        }
       }
-      noter({ version: q.title })
-      return await preparerTorrent(q.downloadId, { etape, arrete, noter })
     } finally {
       // Un film ajouté pour être regardé, puis rien de pris : il ne reste pas dans la liste.
       if (nouveau && !envoye) await radarr('DELETE', `movie/${id}?deleteFiles=false&addImportExclusion=false`).catch(() => {}).then(() => films.oublier())
@@ -504,19 +534,21 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
    * Les packs de la saison ne sont cherchés que si aucun épisode seul n'est assez partagé et que la saison est entièrement
    * diffusée. Seul cet épisode devient suivi. Rend la version prise, ou null.
    */
-  function prendreEpisode(serieId, e, eps, s, arrete = () => false) {
+  function prendreEpisode(serieId, e, eps, s, arrete = () => false, exclues = new Set()) {
     const cle = `${serieId}:${e.id}`
+    if (exclues.size) prisesEpisodes.delete(cle)
     const deja = prisesEpisodes.get(cle)
     if (deja) return deja
+    const permises = (l) => l.filter((r) => !exclues.has(r.title))
     const oublier = () => prisesEpisodes.get(cle) === promesse && prisesEpisodes.delete(cle)
     const promesse = (async () => {
       const saison = e.seasonNumber
       const deLaSaison = eps.filter((x) => x.seasonNumber === saison)
       const regle = { saison, episode: e.episodeNumber, duree: s.runtime || 0, episodes: deLaSaison.length }
-      const seuls = await series.lecture.releasesDe(serieId, saison, true, e.id)
+      const seuls = permises(await series.lecture.releasesDe(serieId, saison, true, e.id))
       let choix = choisirEpisode(seuls, regle)
       const diffusee = deLaSaison.every((x) => x.hasFile || (x.airDateUtc && Date.parse(x.airDateUtc) <= Date.now()))
-      if (chercherPack(choix) && diffusee && !arrete()) choix = choisirEpisode([...seuls, ...(await series.lecture.releasesDe(serieId, saison, true).catch(() => []))], regle)
+      if (chercherPack(choix) && diffusee && !arrete()) choix = choisirEpisode([...seuls, ...permises(await series.lecture.releasesDe(serieId, saison, true).catch(() => []))], regle)
       if (!choix || arrete()) return null
       await series.lecture.suivreEpisodes(serieId, [e.id])
       await sonarr('POST', 'release', { guid: choix.guid, indexerId: choix.indexerId }, 60000)
@@ -528,7 +560,7 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
     promesse.then((choix) => (choix ? setTimeout(oublier, 120_000).unref() : oublier()), oublier)
     return promesse
   }
-  const dansLaFileSeries = async (serieId, episode) => (await series.file().catch(() => [])).find((q) => q.seriesId === serieId && q.episodeId === episode && q.downloadId)
+  const dansLaFileSeries = async (serieId, episode, exclues = new Set()) => (await series.file().catch(() => [])).find((q) => q.seriesId === serieId && q.episodeId === episode && q.downloadId && !exclues.has(q.title))
 
   /**
    * Ce que lit un épisode : son fichier s'il est là, son téléchargement en cours (seul ou dans un pack), sinon la version la
@@ -553,25 +585,35 @@ export function creerApplication(config, qb, systeme = null, acces = null, impor
         return sourceFichier(chemin, infos.size)
       }
       if ((await qb.etat()) !== 'ok') throw new Erreur('Connecte qBittorrent dans Séance pour regarder un épisode pendant qu’il se télécharge.', 409)
-      // Déjà en route, seul ou dans un pack : Sonarr inscrit chaque épisode d'un pack dans sa file, avec le même torrent.
-      let q = await dansLaFileSeries(serieId, e.id)
-      if (!q) {
-        const choix = await prendreEpisode(serieId, e, eps, s, arrete)
-        // Prise (même si le lecteur vient de se fermer) : l'épisode arrive, la série reste.
-        if (choix) aGarder = true
-        if (arrete()) return null
-        if (!choix) throw new Erreur('Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite.', 400)
-        noter({ version: choix.title })
-        etape('envoiSonarr')
-        for (let i = 0; i < 60 && !q && !arrete(); i++) {
-          await pause(2000)
-          q = await dansLaFileSeries(serieId, e.id)
+      const essayees = new Set()
+      for (let essai = 1; ; essai++) {
+        // Déjà en route, seul ou dans un pack : Sonarr inscrit chaque épisode d'un pack dans sa file, avec le même torrent.
+        let q = await dansLaFileSeries(serieId, e.id, essayees)
+        if (!q) {
+          const choix = await prendreEpisode(serieId, e, eps, s, arrete, essayees)
+          // Prise (même si le lecteur vient de se fermer) : l'épisode arrive, la série reste.
+          if (choix) aGarder = true
+          if (arrete()) return null
+          if (!choix) throw new Erreur(essayees.size ? 'Les versions les mieux partagées n’ont en fait personne pour les envoyer. Réessaie plus tard.' : 'Aucune version acceptée par ton profil n’est assez partagée pour regarder cet épisode tout de suite.', 400)
+          noter({ version: choix.title })
+          etape('envoiSonarr')
+          for (let i = 0; i < 60 && !q && !arrete(); i++) {
+            await pause(2000)
+            q = await dansLaFileSeries(serieId, e.id, essayees)
+          }
+          if (!q) throw new Erreur('Sonarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
         }
-        if (!q) throw new Erreur('Sonarr n’a pas encore transmis le téléchargement à qBittorrent. Réessaie dans un moment.', 504)
+        aGarder = true
+        noter({ version: q.title })
+        try {
+          return await preparerTorrent(q.downloadId, { etape, arrete, noter }, { choisir: (fichiers) => fichierEpisode(fichiers, e.seasonNumber, e.episodeNumber), prioriser: true })
+        } catch (err) {
+          if (!err.sansSources || essai >= ESSAIS) throw err
+          essayees.add(q.title)
+          await abandonner(sonarr, q)
+          etape('autre')
+        }
       }
-      aGarder = true
-      noter({ version: q.title })
-      return await preparerTorrent(q.downloadId, { etape, arrete, noter }, { choisir: (fichiers) => fichierEpisode(fichiers, e.seasonNumber, e.episodeNumber), prioriser: true })
     } finally {
       // Ajoutée pour cet épisode, puis rien de pris : elle ne reste pas dans la liste.
       if (nouveau && !aGarder) await series.lecture.retirer(serieId)

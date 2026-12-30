@@ -19,6 +19,7 @@ const ETAPES = {
   envoi: 'Radarr envoie le téléchargement à qBittorrent…',
   envoiSonarr: 'Sonarr envoie le téléchargement à qBittorrent…',
   attente: 'qBittorrent se connecte aux sources…',
+  autre: 'Personne ne partage cette version : essai de la suivante…',
   debut: 'Arrivée des premiers morceaux…',
   analyse: 'Lecture du fichier…',
   preparation: 'Mise en mémoire…'

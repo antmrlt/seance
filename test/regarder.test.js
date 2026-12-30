@@ -206,3 +206,42 @@ test('regarder une série pas encore ajoutée : ajoutée pour cet épisode seul,
   assert.ok(s.d.appels.some((a) => a.methode === 'DELETE' && a.chemin.startsWith('series/77?')), 'rien de pris : la série ne reste pas')
   assert.equal((await api('POST', 'versions/regarder-serie', { tvdbId: 371980, episodes: [] })).statut, 400)
 })
+
+test('regarder : une version que personne ne partage est abandonnée (liste noire) et la suivante est prise', async () => {
+  s.config.patienceSources = 50
+  mkdirSync(dossierDl(), { recursive: true })
+  // Le téléchargement de l'épisode déjà en route (test précédent) a perdu toutes ses sources.
+  Object.assign(s.d.torrents.find((x) => x.hash === Hx('f')), { state: 'metaDL', fichiers: [], num_seeds: 0, num_leechs: 0, dlspeed: 0 })
+  const appels = s.d.appels.length
+  s.d.releasesSonarr = (url) =>
+    url.searchParams.get('episodeId') === '201'
+      ? [
+          { guid: 'g-mort', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-MORT', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 80, rejected: false },
+          { guid: 'g-vivant', indexerId: 3, title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-VIVANT', size: 2 * Go, seasonNumber: 2, episodeNumbers: [1], fullSeason: false, protocol: 'torrent', seeders: 12, rejected: false }
+        ]
+      : []
+  s.d.surPriseSerie = (corps) => {
+    if (corps.guid === 'g-mort') {
+      // Annoncée avec 80 sources, mais personne : qBittorrent attend ses informations sans jamais les recevoir.
+      s.d.torrents.push({ hash: Hx('9'), name: 'MORT', progress: 0, dlspeed: 0, state: 'metaDL', category: 'sonarr', size: 0, save_path: dossierDl(), num_seeds: 0, num_leechs: 0, fichiers: [] })
+      s.d.fileSeries.push({ id: 52, seriesId: 2, episodeId: 201, downloadId: Hx('9'), title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-MORT', size: 0, sizeleft: 0, status: 'queued', episode: { seasonNumber: 2, episodeNumber: 1 } })
+    } else {
+      writeFileSync(join(dossierDl(), 'Bureau.S02E01.VIVANT.mkv'), Buffer.alloc(2 * Mo, 1))
+      s.d.torrents.push({ hash: Hx('8'), name: 'VIVANT', progress: 0.5, dlspeed: Mo, state: 'downloading', category: 'sonarr', size: 2 * Mo, save_path: dossierDl(), taillePiece: Mo, num_seeds: 12, fichiers: [{ index: 0, name: 'Bureau.S02E01.VIVANT.mkv', size: 2 * Mo, priority: 1 }], morceaux: [2, 0] })
+      s.d.fileSeries.push({ id: 53, seriesId: 2, episodeId: 201, downloadId: Hx('8'), title: 'Le.Bureau.des.Legendes.S02E01.1080p.WEB.x264-VIVANT', size: 2 * Go, sizeleft: Go, status: 'downloading', episode: { seasonNumber: 2, episodeNumber: 1 } })
+    }
+    return {}
+  }
+  try {
+    const { lecture, e } = await lectureLancee('series/2/episodes/201/regarder')
+    assert.equal(e.etat, 'preparation', e.erreur)
+    const nouveaux = s.d.appels.slice(appels)
+    assert.deepEqual(nouveaux.filter((a) => a.chemin === 'release').map((a) => a.corps.guid), ['g-mort', 'g-vivant'])
+    const retraits = nouveaux.filter((a) => a.methode === 'DELETE' && a.chemin.startsWith('queue/'))
+    assert.deepEqual(retraits.map((a) => a.chemin.split('?')[0]), ['queue/41', 'queue/52'], 'celle déjà en route, puis la première prise')
+    assert.ok(retraits.every((a) => /blocklist=true/.test(a.chemin) && /skipRedownload=true/.test(a.chemin)), 'liste noire, sans recherche automatique')
+    await api('DELETE', `lecture/${lecture}`)
+  } finally {
+    delete s.config.patienceSources
+  }
+})
